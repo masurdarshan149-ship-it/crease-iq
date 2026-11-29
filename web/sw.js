@@ -1,7 +1,7 @@
 /* Crease IQ service worker: makes the app installable.
    Network first: when the app is running you always get the newest page, styles and scripts;
    the saved copy is only used if the server can't be reached (offline). Predictions (/api/...) are never cached. */
-const CACHE = "crease-iq-v4";
+const CACHE = "crease-iq-v5";
 const SHELL = ["/", "/static/app.css", "/static/app.js", "/manifest.webmanifest", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
