@@ -4030,7 +4030,7 @@
         <span class="muted small">Newest ${h.n} matches of each kind</span></div>
       <p class="muted small">The model's call at the innings break on the newest matches in the downloaded data (it never trained on
         them), against how it did on the earlier unseen matches since ${esc(h.since)}. Over ${h.n} matches a gap of 15 points or so
-        is still ordinary ups and downs.</p>
+        is still ordinary ups and downs.${h.held_back_from ? ` Matches from ${esc(fd(h.held_back_from))} are held back for a later honest check.` : ""}</p>
       <ul class="health-rows">${h.rows.map((r) => {
         const [cls, word] = WORD[r.status] || WORD.normal;
         return `<li class="hl-${cls}"><i aria-hidden="true"></i>

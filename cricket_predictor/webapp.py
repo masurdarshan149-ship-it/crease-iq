@@ -506,7 +506,7 @@ def sure_odi_note(fmt: str, stage: str, fav_pct: float) -> dict[str, Any] | None
         key = (len(index), (ML_DIR / "odi_confidence_experiment.json").stat().st_mtime
                if (ML_DIR / "odi_confidence_experiment.json").exists() else 0)
         if _SURE_CACHE.get("key") != key:
-            recent = [m for m in index if m.get("m") and m["competition"] == "odi" and m["date"] >= replay.TEST_START
+            recent = [m for m in index if m.get("m") and m["competition"] == "odi" and replay.reported(m)
                       and m["m"]["brk_conf"] >= SURE]
             now = None
             if recent:
@@ -1677,13 +1677,14 @@ def accuracy() -> dict[str, Any]:
 def model_health(n: int = 30) -> dict[str, Any]:
     """Is the model still as good as usual? Its innings-break call on the latest n unseen matches of each kind (the
     replay index has every match in the downloaded data with the model's call) against its rate on the earlier unseen
-    ones. 30 matches is a small sample (about +-8 points is ordinary ups and downs), so only a big gap is a "dip"."""
+    ones. 30 matches is a small sample (about +-8 points is ordinary ups and downs), so only a big gap is a "dip".
+    Matches from replay.HOLDOUT_START are left out (held back, Dec 2026)."""
     from . import replay
 
     rows_out = []
     index = replay._quick_index() or []
     for code, label in (("ipl", "IPL"), ("t20i", "T20 internationals"), ("odi", "ODIs")):
-        rows = sorted((m for m in index if m.get("m") and m["date"] >= replay.TEST_START and m.get("competition") == code),
+        rows = sorted((m for m in index if m.get("m") and replay.reported(m) and m.get("competition") == code),
                       key=lambda m: m["date"], reverse=True)
         if len(rows) < 10:
             continue
@@ -1698,7 +1699,7 @@ def model_health(n: int = 30) -> dict[str, Any]:
         rows_out.append({"kind": code, "label": label, "matches": k, "right": right, "pct": round(100 * right / k, 1),
                          "usual": round(100 * usual, 1), "usual_matches": len(base), "band": round(200 * sd, 1),
                          "status": status, "from": recent[-1]["date"], "to": recent[0]["date"]})
-    return {"rows": rows_out, "n": n, "since": replay.TEST_START[:4]}
+    return {"rows": rows_out, "n": n, "since": replay.TEST_START[:4], "held_back_from": replay.HOLDOUT_START}
 
 
 # --------------------------------------------------------------------------- data status + retrain
@@ -3120,7 +3121,7 @@ def _band_rows(calls: list[tuple[float, bool]]) -> list[dict[str, Any]]:
 def _index_calls(kind: str = "") -> dict[str, list[tuple[float, bool]]]:
     from . import replay
     index = replay._quick_index() or []
-    rows = [m for m in index if m.get("m") and m["date"] >= replay.TEST_START and (not kind or m["competition"] == kind)]
+    rows = [m for m in index if m.get("m") and replay.reported(m) and (not kind or m["competition"] == kind)]
     return {"pre_match": [(m["m"]["fav"], not m["m"]["upset"]) for m in rows],
             "innings_break": [(m["m"]["brk_conf"], not m["m"]["brk_wrong"]) for m in rows]}
 

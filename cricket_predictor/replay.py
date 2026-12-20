@@ -24,6 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 ROWS_PATH = ROOT / "data" / "ml" / "training_rows.csv.gz"
 CHASE_PATH = ROOT / "data" / "ml" / "chase_rows.csv.gz"
 TEST_START = "2025-01-01"  # same split as scripts/train_win_model.py
+HOLDOUT_START = "2026-12-01"  # matches from here are held back from accuracy figures (scripts/train_win_model.py)
+
+
+def reported(match: dict) -> bool:
+    """In the unseen period the app's accuracy figures use: from TEST_START, before the held-back matches. (Replay,
+    History and match checks still use every match; only figures that judge the model leave the held-back ones out.)"""
+    return TEST_START <= str(match.get("date") or "") < HOLDOUT_START
 COMPETITIONS = {"ipl": "IPL", "t20i": "T20 internationals", "odi": "ODIs"}
 
 
