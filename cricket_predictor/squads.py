@@ -33,7 +33,9 @@ def _infer_role(pid: str, store: dict[str, Any]) -> str:
     balls_faced = sum(s.get("balls", 0) for s in stats) / matches
     balls_bowled = sum(s.get("balls_bowled", 0) for s in stats) / matches
     stumpings = sum(s.get("stumpings", 0) for s in stats)
-    if stumpings >= 1 and balls_bowled < 3:
+    # one or two stumpings in a long career is usually a stand-in (Asa Tribe 2 in 58, Sahibzada Farhan 2 in 113);
+    # real keepers have more (Phil Salt 11 in 334) or make one at least every 20 matches
+    if (stumpings >= 3 or stumpings / matches >= 0.05) and stumpings >= 1 and balls_bowled < 3:
         return "wicket_keeper"
     bowls = balls_bowled >= 9  # about 1.5 overs a game
     bats = balls_faced >= 10
@@ -96,7 +98,13 @@ def build(preset: dict[str, Any], is_club: bool) -> dict[str, Any] | None:
         role = preset_by_id[pid]["role"] if pid in preset_by_id else _infer_role(pid, store)
         squad.append({"name": display(pid), "role": role, "recent": True, "games": apps[pid], "last": last_seen[pid]})
     listed = {s["name"] for s in squad}
+    shown_ids = set(apps)
     for p in preset.get("squad", []):
+        pid = next((x for x in (ml_model.resolve_id(p["name"], f, preset["name"]) for f in ("t20", "odi")) if x), None)
+        if pid and pid in shown_ids:  # the same person under another spelling ("Matthew Short" / "Matt Short")
+            continue
+        if pid:
+            shown_ids.add(pid)
         if p["name"] not in listed:
             squad.append({"name": p["name"], "role": p["role"], "recent": False, "games": 0, "last": None})
 

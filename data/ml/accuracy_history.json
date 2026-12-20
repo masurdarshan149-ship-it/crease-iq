@@ -238,5 +238,41 @@
   "accuracy_ipl_innings_break": 0.7,
   "log_loss": 0.4969,
   "formula_accuracy_all_states": 0.5915
+ },
+ {
+  "trained_at": "2026-12-20 10:45",
+  "label": "Rebuilt after an interrupted update",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-12-17",
+  "test_matches": 1358,
+  "accuracy_all_states": 0.7422,
+  "accuracy_innings_break": 0.7817,
+  "accuracy_ipl_innings_break": 0.6857,
+  "log_loss": 0.4987,
+  "formula_accuracy_all_states": 0.5917
+ },
+ {
+  "trained_at": "2026-12-20 11:00",
+  "label": "Rebuilt after an interrupted update",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-12-17",
+  "test_matches": 1358,
+  "accuracy_all_states": 0.7424,
+  "accuracy_innings_break": 0.7824,
+  "accuracy_ipl_innings_break": 0.6929,
+  "log_loss": 0.4989,
+  "formula_accuracy_all_states": 0.5917
+ },
+ {
+  "trained_at": "2026-12-20 11:32",
+  "label": "Held-back period from 1 Dec 2026",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-11-29",
+  "test_matches": 1313,
+  "accuracy_all_states": 0.7432,
+  "accuracy_innings_break": 0.7857,
+  "accuracy_ipl_innings_break": 0.6929,
+  "log_loss": 0.4979,
+  "formula_accuracy_all_states": 0.5911
  }
 ]

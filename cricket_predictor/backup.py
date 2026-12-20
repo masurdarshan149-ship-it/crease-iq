@@ -56,7 +56,7 @@ def onedrive() -> Path | None:
 def personal_files() -> list[tuple[Path, str]]:
     """(the file, where it goes in the backup) for every personal file that exists."""
     main = [(ROOT / "prediction_history.json", "crease-iq/prediction_history.json")]
-    for name in ("squad_additions.json", "archive_checks.json", "drops_log.json", "settings.json"):
+    for name in ("squad_additions.json", "player_links.json", "archive_checks.json", "drops_log.json", "settings.json"):
         main.append((ROOT / "data" / name, f"crease-iq/data/{name}"))
     bbl = []
     for league in ("bbl", "wbbl"):

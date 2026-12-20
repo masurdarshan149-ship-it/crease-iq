@@ -1,152 +1,214 @@
 {
- "made": "2026-11-27 11:45",
+ "made": "2026-12-20 11:56",
  "test_from": "2025-01-01",
- "data_through": "2026-11-24",
+ "data_through": "2026-11-29",
  "trained_before": "2024-01-01",
  "groups": {
   "IPL": {
    "matches": 140,
    "innings_break": {
-    "right": 98,
+    "right": 97,
     "n": 140,
-    "pct": 70.0
+    "pct": 69.3,
+    "lo": 61.2,
+    "hi": 76.3
    },
    "pre_match": {
-    "right": 79,
+    "right": 73,
     "n": 140,
-    "pct": 56.4
+    "pct": 52.1,
+    "lo": 43.9,
+    "hi": 60.2
    },
    "mid_innings": {
-    "pct": 62.1
+    "pct": 61.5
    },
    "seasons": {
     "2025": {
      "matches": 69,
      "innings_break": {
-      "right": 53,
+      "right": 54,
       "n": 69,
-      "pct": 76.8
+      "pct": 78.3,
+      "lo": 67.2,
+      "hi": 86.4
      },
      "pre_match": {
-      "right": 39,
+      "right": 37,
       "n": 69,
-      "pct": 56.5
+      "pct": 53.6,
+      "lo": 42.0,
+      "hi": 64.9
      },
      "mid_innings": {
-      "pct": 66.2
+      "pct": 67.5
      },
      "chase_10": {
       "right": 54,
       "n": 68,
-      "pct": 79.4
+      "pct": 79.4,
+      "lo": 68.4,
+      "hi": 87.3
      }
     },
     "2026": {
      "matches": 71,
      "innings_break": {
-      "right": 45,
+      "right": 43,
       "n": 71,
-      "pct": 63.4
+      "pct": 60.6,
+      "lo": 48.9,
+      "hi": 71.1
      },
      "pre_match": {
-      "right": 40,
+      "right": 36,
       "n": 71,
-      "pct": 56.3
+      "pct": 50.7,
+      "lo": 39.3,
+      "hi": 62.0
      },
      "mid_innings": {
-      "pct": 58.2
+      "pct": 55.6
      },
      "chase_10": {
-      "right": 63,
+      "right": 62,
       "n": 70,
-      "pct": 90.0
+      "pct": 88.6,
+      "lo": 79.0,
+      "hi": 94.1
      }
     }
    },
-   "chase_late": 91.0,
+   "chase_late": 92.9,
    "chase_10": {
-    "right": 117,
+    "right": 116,
     "n": 138,
-    "pct": 84.8
+    "pct": 84.1,
+    "lo": 77.0,
+    "hi": 89.2
+   },
+   "pre_toss": {
+    "last_xi": {
+     "right": 82,
+     "n": 140,
+     "pct": 58.6,
+     "lo": 50.3,
+     "hi": 66.4
+    },
+    "confirmed_same_matches": 52.1,
+    "xi_kept": 9.1
    }
   },
   "T20I \u00b7 full members": {
-   "matches": 166,
+   "matches": 167,
    "innings_break": {
-    "right": 126,
-    "n": 166,
-    "pct": 75.9
+    "right": 128,
+    "n": 167,
+    "pct": 76.6,
+    "lo": 69.7,
+    "hi": 82.4
    },
    "pre_match": {
-    "right": 117,
-    "n": 166,
-    "pct": 70.5
+    "right": 119,
+    "n": 167,
+    "pct": 71.3,
+    "lo": 64.0,
+    "hi": 77.6
    },
    "mid_innings": {
-    "pct": 72.1
+    "pct": 71.9
    },
    "seasons": {
     "2025": {
      "matches": 85,
      "innings_break": {
-      "right": 67,
+      "right": 68,
       "n": 85,
-      "pct": 78.8
+      "pct": 80.0,
+      "lo": 70.3,
+      "hi": 87.1
      },
      "pre_match": {
-      "right": 62,
+      "right": 64,
       "n": 85,
-      "pct": 72.9
+      "pct": 75.3,
+      "lo": 65.2,
+      "hi": 83.2
      },
      "mid_innings": {
-      "pct": 76.3
+      "pct": 76.0
      },
      "chase_10": {
-      "right": 74,
+      "right": 75,
       "n": 84,
-      "pct": 88.1
+      "pct": 89.3,
+      "lo": 80.9,
+      "hi": 94.3
      }
     },
     "2026": {
-     "matches": 81,
+     "matches": 82,
      "innings_break": {
-      "right": 59,
-      "n": 81,
-      "pct": 72.8
+      "right": 60,
+      "n": 82,
+      "pct": 73.2,
+      "lo": 62.7,
+      "hi": 81.6
      },
      "pre_match": {
       "right": 55,
-      "n": 81,
-      "pct": 67.9
+      "n": 82,
+      "pct": 67.1,
+      "lo": 56.3,
+      "hi": 76.3
      },
      "mid_innings": {
       "pct": 67.6
      },
      "chase_10": {
-      "right": 66,
-      "n": 78,
-      "pct": 84.6
+      "right": 67,
+      "n": 79,
+      "pct": 84.8,
+      "lo": 75.3,
+      "hi": 91.1
      }
     }
    },
-   "chase_late": 91.3,
+   "chase_late": 92.4,
    "chase_10": {
-    "right": 140,
-    "n": 162,
-    "pct": 86.4
+    "right": 142,
+    "n": 163,
+    "pct": 87.1,
+    "lo": 81.1,
+    "hi": 91.4
+   },
+   "pre_toss": {
+    "last_xi": {
+     "right": 113,
+     "n": 167,
+     "pct": 67.7,
+     "lo": 60.2,
+     "hi": 74.3
+    },
+    "confirmed_same_matches": 71.3,
+    "xi_kept": 8.9
    }
   },
   "T20I \u00b7 with associates": {
    "matches": 811,
    "innings_break": {
-    "right": 661,
+    "right": 664,
     "n": 811,
-    "pct": 81.5
+    "pct": 81.9,
+    "lo": 79.1,
+    "hi": 84.4
    },
    "pre_match": {
-    "right": 598,
+    "right": 602,
     "n": 811,
-    "pct": 73.7
+    "pct": 74.2,
+    "lo": 71.1,
+    "hi": 77.1
    },
    "mid_innings": {
     "pct": 79.4
@@ -155,51 +217,76 @@
     "2025": {
      "matches": 389,
      "innings_break": {
-      "right": 306,
+      "right": 308,
       "n": 389,
-      "pct": 78.7
+      "pct": 79.2,
+      "lo": 74.9,
+      "hi": 82.9
      },
      "pre_match": {
-      "right": 291,
+      "right": 293,
       "n": 389,
-      "pct": 74.8
+      "pct": 75.3,
+      "lo": 70.8,
+      "hi": 79.3
      },
      "mid_innings": {
-      "pct": 78.4
+      "pct": 78.6
      },
      "chase_10": {
-      "right": 324,
+      "right": 321,
       "n": 360,
-      "pct": 90.0
+      "pct": 89.2,
+      "lo": 85.5,
+      "hi": 92.0
      }
     },
     "2026": {
      "matches": 422,
      "innings_break": {
-      "right": 355,
+      "right": 356,
       "n": 422,
-      "pct": 84.1
+      "pct": 84.4,
+      "lo": 80.6,
+      "hi": 87.5
      },
      "pre_match": {
-      "right": 307,
+      "right": 309,
       "n": 422,
-      "pct": 72.7
+      "pct": 73.2,
+      "lo": 68.8,
+      "hi": 77.2
      },
      "mid_innings": {
       "pct": 80.2
      },
      "chase_10": {
-      "right": 318,
+      "right": 317,
       "n": 364,
-      "pct": 87.4
+      "pct": 87.1,
+      "lo": 83.3,
+      "hi": 90.1
      }
     }
    },
-   "chase_late": 91.3,
+   "chase_late": 92.5,
    "chase_10": {
-    "right": 642,
+    "right": 638,
     "n": 724,
-    "pct": 88.7
+    "pct": 88.1,
+    "lo": 85.6,
+    "hi": 90.3
+   },
+   "pre_toss": {
+    "last_xi": {
+     "right": 584,
+     "n": 806,
+     "pct": 72.5,
+     "lo": 69.3,
+     "hi": 75.4
+    },
+    "confirmed_same_matches": 74.2,
+    "xi_kept": 9.0
    }
   },
   "ODI \u00b7 full members": {
@@ -207,15 +294,19 @@
    "innings_break": {
     "right": 83,
     "n": 112,
-    "pct": 74.1
+    "pct": 74.1,
+    "lo": 65.3,
+    "hi": 81.3
    },
    "pre_match": {
     "right": 66,
     "n": 112,
-    "pct": 58.9
+    "pct": 58.9,
+    "lo": 49.7,
+    "hi": 67.6
    },
    "mid_innings": {
-    "pct": 62.4
+    "pct": 62.7
    },
    "seasons": {
     "2025": {
@@ -223,20 +314,26 @@
      "innings_break": {
       "right": 46,
       "n": 61,
-      "pct": 75.4
+      "pct": 75.4,
+      "lo": 63.3,
+      "hi": 84.5
      },
      "pre_match": {
-      "right": 38,
+      "right": 39,
       "n": 61,
-      "pct": 62.3
+      "pct": 63.9,
+      "lo": 51.4,
+      "hi": 74.8
      },
      "mid_innings": {
-      "pct": 64.2
+      "pct": 64.6
      },
      "chase_10": {
-      "right": 49,
+      "right": 50,
       "n": 57,
-      "pct": 86.0
+      "pct": 87.7,
+      "lo": 76.8,
+      "hi": 93.9
      }
     },
     "2026": {
@@ -244,28 +341,47 @@
      "innings_break": {
       "right": 37,
       "n": 51,
-      "pct": 72.5
+      "pct": 72.5,
+      "lo": 59.1,
+      "hi": 82.9
      },
      "pre_match": {
-      "right": 28,
+      "right": 27,
       "n": 51,
-      "pct": 54.9
+      "pct": 52.9,
+      "lo": 39.5,
+      "hi": 65.9
      },
      "mid_innings": {
-      "pct": 60.2
+      "pct": 60.5
      },
      "chase_10": {
-      "right": 34,
+      "right": 33,
       "n": 48,
-      "pct": 70.8
+      "pct": 68.8,
+      "lo": 54.7,
+      "hi": 80.1
      }
     }
    },
-   "chase_late": 88.0,
+   "chase_late": 90.7,
    "chase_10": {
     "right": 83,
     "n": 105,
-    "pct": 79.0
+    "pct": 79.0,
+    "lo": 70.3,
+    "hi": 85.7
+   },
+   "pre_toss": {
+    "last_xi": {
+     "right": 68,
+     "n": 112,
+     "pct": 60.7,
+     "lo": 51.5,
+     "hi": 69.3
+    },
+    "confirmed_same_matches": 58.9,
+    "xi_kept": 8.7
    }
   },
   "ODI \u00b7 with associates": {
@@ -273,15 +389,19 @@
    "innings_break": {
     "right": 60,
     "n": 83,
-    "pct": 72.3
+    "pct": 72.3,
+    "lo": 61.8,
+    "hi": 80.8
    },
    "pre_match": {
-    "right": 51,
+    "right": 47,
     "n": 83,
-    "pct": 61.4
+    "pct": 56.6,
+    "lo": 45.9,
+    "hi": 66.8
    },
    "mid_innings": {
-    "pct": 67.8
+    "pct": 67.3
    },
    "seasons": {
     "2025": {
@@ -289,20 +409,26 @@
      "innings_break": {
       "right": 24,
       "n": 33,
-      "pct": 72.7
+      "pct": 72.7,
+      "lo": 55.8,
+      "hi": 84.9
      },
      "pre_match": {
-      "right": 19,
+      "right": 17,
       "n": 33,
-      "pct": 57.6
+      "pct": 51.5,
+      "lo": 35.2,
+      "hi": 67.5
      },
      "mid_innings": {
-      "pct": 64.6
+      "pct": 64.3
      },
      "chase_10": {
       "right": 23,
       "n": 30,
-      "pct": 76.7
+      "pct": 76.7,
+      "lo": 59.1,
+      "hi": 88.2
      }
     },
     "2026": {
@@ -310,28 +436,47 @@
      "innings_break": {
       "right": 36,
       "n": 50,
-      "pct": 72.0
+      "pct": 72.0,
+      "lo": 58.3,
+      "hi": 82.5
      },
      "pre_match": {
-      "right": 32,
+      "right": 30,
       "n": 50,
-      "pct": 64.0
+      "pct": 60.0,
+      "lo": 46.2,
+      "hi": 72.4
      },
      "mid_innings": {
-      "pct": 70.0
+      "pct": 69.3
      },
      "chase_10": {
       "right": 37,
       "n": 47,
-      "pct": 78.7
+      "pct": 78.7,
+      "lo": 65.1,
+      "hi": 88.0
      }
     }
    },
-   "chase_late": 92.9,
+   "chase_late": 94.8,
    "chase_10": {
     "right": 60,
     "n": 77,
-    "pct": 77.9
+    "pct": 77.9,
+    "lo": 67.5,
+    "hi": 85.7
+   },
+   "pre_toss": {
+    "last_xi": {
+     "right": 49,
+     "n": 83,
+     "pct": 59.0,
+     "lo": 48.3,
+     "hi": 69.0
+    },
+    "confirmed_same_matches": 56.6,
+    "xi_kept": 9.1
    }
   }
  }

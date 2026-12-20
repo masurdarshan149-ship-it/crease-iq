@@ -10,7 +10,10 @@ original formula.
 
 from __future__ import annotations
 
+import difflib
 import json
+import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +42,89 @@ from .once import locked_cache
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / "data" / "ml" / "win_model.joblib"
 STORE_PATH = ROOT / "data" / "ml" / "feature_store.json"
+
+# ---- records you linked yourself: "this squad name is that player in the data" (Find record, on the result)
+_LINKS: dict[str, Any] = {"path": None, "data": {}}
+_LINKS_LOCK = threading.Lock()
+
+
+def links_path() -> Path:
+    hist = os.environ.get("CRICKET_HISTORY_PATH")
+    if hist:  # a test copy keeps its own
+        return Path(hist).with_name(Path(hist).stem + "_player_links.json")
+    return ROOT / "data" / "player_links.json"
+
+
+def player_links() -> dict[str, dict[str, str]]:
+    """{normalized squad name: {"name": squad name, "id": Cricsheet id}}, read once and kept until you change it."""
+    path = links_path()
+    if _LINKS["path"] != path:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        _LINKS.update(path=path, data=data if isinstance(data, dict) else {})
+    return _LINKS["data"]
+
+
+def set_player_link(name: str, pid: str | None) -> None:
+    """Link a squad name to a player in the data (pid), or remove the link (pid None)."""
+    with _LINKS_LOCK:
+        data = dict(player_links())
+        key = normalize_name(name)
+        if pid:
+            data[key] = {"name": name, "id": pid}
+        else:
+            data.pop(key, None)
+        path = links_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+        _LINKS.update(path=path, data=data)
+
+
+def linked_id(name: str) -> str | None:
+    link = player_links().get(normalize_name(name))
+    return link.get("id") if isinstance(link, dict) else None
+
+
+def record_candidates(name: str, team_name: str | None = None, limit: int = 8) -> list[dict[str, Any]]:
+    """Players in the data who could be this squad name: same surname first, then close spellings. Each with
+    T20 / ODI matches, when they last played and their teams, so you can tell which one is right."""
+    loaded = load_store()
+    if not loaded:
+        return []
+    store = loaded["store"]
+    parts = [p for p in name.replace(".", " ").split() if p]
+    if not parts:
+        return []
+    ids: list[str] = list(loaded["by_last"].get(normalize_name(parts[-1]), []))
+    for alias in _aliases(name):
+        ids += loaded["by_name"].get(normalize_name(alias), [])
+    if len(ids) < limit:  # a spelling that differs ("Tribe" / "Tribes"): the closest names in the data
+        names = store["player_names"]
+        close = set(difflib.get_close_matches(name, list(names.values()), n=limit, cutoff=0.75))
+        ids += [pid for pid, n in names.items() if n in close]
+    team = _team_key(team_name) if team_name else None
+    teams_of = store.get("player_teams", {})
+    seen, out = set(), []
+    for pid in ids:
+        if pid in seen:
+            continue
+        seen.add(pid)
+        matches = {fam: int(store["players"][fam][pid].get("matches", 0)) for fam in FORMAT_MAX_BALLS if pid in store["players"].get(fam, {})}
+        if not matches:
+            continue
+        played = list(teams_of.get(pid, []))
+        out.append({"id": pid, "name": store["player_names"].get(pid, pid), "matches": matches,
+                    "last": store["player_last_seen"].get(pid), "teams": played[:4], "for_team": bool(team and team in played)})
+    first = normalize_name(parts[0])[:1]
+    # played for this team first, then the same first initial, then the most recent and most experienced
+    out.sort(key=lambda c: (c["last"] or "", sum(c["matches"].values())), reverse=True)
+    out.sort(key=lambda c: (not c["for_team"], normalize_name(c["name"])[:1] != first))
+    return out[:limit]
+
 
 # Cricsheet spellings that the simple initials rule can't derive
 MANUAL_NAME_ALIASES: dict[str, list[str]] = {
@@ -74,7 +160,19 @@ MANUAL_NAME_ALIASES: dict[str, list[str]] = {
     "Shahbaz Ahamad": ["Shahbaz Ahmed"],
     "Dushmantha Chameera": ["PVD Chameera"],
     "Rassie van der Dussen": ["HE van der Dussen"],
+    # found missing in the Dec 2026 player audit (squad spelling v Cricsheet's)
+    "Avishka Fernando": ["WIA Fernando"],
+    "Hassan Ali": ["Hasan Ali"],
+    "Ebadot Hossain": ["Ebadat Hossain"],
+    "Naim Sheikh": ["Mohammad Naim"],
+    "Digvesh Singh": ["DS Rathi"],
+    "Digvesh Rathi": ["DS Rathi"],
+    "Gus Atkinson": ["AAP Atkinson"],
+    "Ollie Robinson": ["OE Robinson"],  # England's seamer (Sussex), not OG Robinson of Durham
+    "Aman Khan": ["Aman Hakim Khan"],
+    "Mehidy Hasan Miraz": ["Mehedi Hasan Miraz"],
 }
+NAME_SUFFIXES = {"jr", "jnr", "junior", "sr", "snr", "senior"}  # "Mohammad Wasim Jr" is "Mohammad Wasim" in Cricsheet
 
 _TEAM_LOOKUP = {normalize_name(a): canonical for canonical, aliases in TEAM_NAME_ALIASES.items() for a in aliases}
 
@@ -146,6 +244,9 @@ def model_info() -> dict[str, Any] | None:
 def _aliases(full_name: str) -> list[str]:
     parts = [p for p in full_name.replace(".", " ").split() if p]
     aliases = [full_name, *MANUAL_NAME_ALIASES.get(full_name, [])]
+    if len(parts) > 2 and parts[-1].lower() in NAME_SUFFIXES:  # drop "Jr" / "Sr"
+        parts = parts[:-1]
+        aliases.append(" ".join(parts))
     if len(parts) >= 2:
         surname = parts[-1]
         aliases.append(f"{''.join(p[0] for p in parts[:-1])} {surname}")
@@ -165,19 +266,97 @@ def resolve_id(name: str, fam: str, team_name: str | None = None) -> str | None:
     return _resolve_id(name, fam, loaded, _team_key(team_name) if team_name else None)
 
 
+def _initials_fit(first: str, cricsheet_name: str) -> bool:
+    """Could this squad first name be the person behind this Cricsheet name? "Thomas" fits "THS Rew" and "Charith"
+    fits "KIC Asalanka" (the initial is among the initials); "Zak" doesn't fit "AM Tribe" (Asa, his brother)."""
+    tokens = cricsheet_name.split()[:-1]  # everything before the surname
+    first = normalize_name(first)
+    if not tokens or not first:
+        return False
+    spelled = [normalize_name(t) for t in tokens if not (t.isupper() and t.isalpha() and len(t) <= 6)]
+    if spelled:  # given names written out ("M Prasidh Krishna"): the squad's first name must be one of them
+        return any(sp.startswith(first) or first.startswith(sp)  # "Tom" / "Thomas" style short forms
+                   or difflib.SequenceMatcher(None, first, sp).ratio() >= 0.75 for sp in spelled)  # "Aamir" / "Aamer"
+    return first[0].upper() in tokens[0]  # initials only ("CBRLS Kumara" for Lahiru)
+
+
 def _resolve_id(name: str, fam: str, loaded: dict[str, Any], team: str | None = None) -> str | None:
+    """The Cricsheet id for a squad name, in this format. The person is worked out once from all formats together
+    (so a name is never one player in T20 and another in ODI) and returned only if they have a record in `fam`;
+    otherwise None (new in this format). Dec 2026 player audit."""
+    pid = _identify(name, loaded, team)
+    return pid if pid is not None and pid in loaded["store"]["players"][fam] else None
+
+
+REGISTER_PATH = ROOT / "data" / "register" / "people.csv"  # Cricsheet's player register (scripts/download_data.py)
+_REGISTER: dict[str, Any] = {"mtime": None, "ids": {}}
+
+
+def cricinfo_to_cricsheet(cricinfo_id: str | int | None) -> str | None:
+    """The Cricsheet id for a Cricinfo player id (from the squad page's player links), or None if unknown."""
+    if not cricinfo_id:
+        return None
+    try:
+        mtime = REGISTER_PATH.stat().st_mtime
+    except OSError:
+        return None
+    if _REGISTER["mtime"] != mtime:
+        import csv
+
+        ids: dict[str, str] = {}
+        try:
+            with REGISTER_PATH.open(encoding="utf-8", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    for col in ("key_cricinfo", "key_cricinfo_2", "key_cricinfo_3"):
+                        if row.get(col):
+                            ids[row[col].strip()] = row["identifier"].strip()
+        except (OSError, ValueError, KeyError):
+            ids = {}
+        _REGISTER.update(mtime=mtime, ids=ids)
+    return _REGISTER["ids"].get(str(cricinfo_id).strip())
+
+
+NEWCOMER = "new"  # a link meaning "nobody in the data is this player" (Player check: Not this player)
+
+
+def _identify(name: str, loaded: dict[str, Any], team: str | None = None) -> str | None:
+    return _identify_how(name, loaded, team)[0]
+
+
+def identify(name: str, team_name: str | None = None) -> tuple[str | None, str]:
+    """(Cricsheet id or None, how it was found) for the Player check. How: linked, newcomer (you said not this
+    player), exact, spelling (an alias or close spelling), initials (surname + first initial at this team),
+    surname (the only teammate with that surname), other_team (someone who never played for this team), none."""
+    loaded = load_store()
+    if not loaded:
+        return None, "none"
+    return _identify_how(name, loaded, _team_key(team_name) if team_name else None)
+
+
+def _identify_how(name: str, loaded: dict[str, Any], team: str | None = None) -> tuple[str | None, str]:
     store = loaded["store"]
-    table = store["players"][fam]
+    t20, odi = store["players"].get("t20", {}), store["players"].get("odi", {})
+    table = loaded.get("all_players")
+    if table is None:  # every player in any format, with their matches over both (made once)
+        table = {pid: {"matches": t20.get(pid, {}).get("matches", 0) + odi.get(pid, {}).get("matches", 0)}
+                 for pid in set(t20) | set(odi)}
+        loaded["all_players"] = table
     teams_of = store.get("player_teams", {})
 
     # Exact Cricsheet spelling first (squads built from match data use these names), but only if that
     # player actually played for this team: "Rohit Sharma" is also the exact name of an Indonesia player,
     # while India's Rohit is "RG Sharma" in Cricsheet.
+    linked = linked_id(name)  # you linked this name yourself (Find record): that decides it
+    if linked == NEWCOMER:
+        return None, "newcomer"
+    if linked:
+        return (linked, "linked") if linked in table else (None, "none")
+
     exact = [pid for pid in loaded["by_name"].get(normalize_name(name), [])
              if pid in table and name == store["player_names"].get(pid)]
     exact_for_team = [pid for pid in exact if team is None or team in teams_of.get(pid, [])]
     if exact_for_team:
-        return max(exact_for_team, key=lambda pid: (table[pid].get("matches", 0), store["player_last_seen"].get(pid, "")))
+        return max(exact_for_team, key=lambda pid: (table[pid].get("matches", 0), store["player_last_seen"].get(pid, ""))), "exact"
 
     def best(ids: list[str]) -> str | None:
         ids = [pid for pid in ids if pid in table]
@@ -196,8 +375,9 @@ def _resolve_id(name: str, fam: str, loaded: dict[str, Any], team: str | None = 
     for alias in _aliases(name):
         found = best(loaded["by_name"].get(normalize_name(alias), []))
         if for_team(found):
-            return found
+            return found, ("exact" if store["player_names"].get(found) == name else "spelling")
         fallback = fallback or found
+    from_alias = fallback is not None  # a spelled-out alias is better evidence than a shared initial
 
     # Same surname and same first initial ("Rajat Patidar" -> "RM Patidar")
     parts = [p for p in name.replace(".", " ").split() if p]
@@ -212,7 +392,14 @@ def _resolve_id(name: str, fam: str, loaded: dict[str, Any], team: str | None = 
         ]
         found = best(ids)
         if for_team(found):
-            return found
+            return found, "initials"
+        rivals = {pid for pid in ids if pid in table}
+        if team and store.get("team_types", {}).get(team) == "club":  # an IPL squad: someone who has played IPL
+            types = store.get("team_types", {})                       # ("Prashant Solanki" is CSK's PH, not PI)
+            rivals = {pid for pid in rivals if any(types.get(t) == "club" for t in teams_of.get(pid, []))} or rivals
+            found = best(list(rivals)) if rivals else found
+        if not from_alias and len(rivals) > 1:
+            found = None  # two other-team players fit the initial ("Ollie Robinson": OE or OG): can't tell which
         fallback = fallback or found
 
         # Last resort: a player who played for THIS team with the same surname,
@@ -223,18 +410,49 @@ def _resolve_id(name: str, fam: str, loaded: dict[str, Any], team: str | None = 
             # (a look-up made once when the data loads: scanning every name here cost about 2 ms per new player,
             # over a second each time the page opened)
             same_team = [pid for pid in loaded["by_last"].get(last, []) if pid in table and team in teams_of.get(pid, [])]
+            # only someone whose initials fit: the only Tribe who played for England is Asa, but that doesn't make
+            # "Zak Tribe" Asa (Dec 2026 player audit: brothers Tribe and Rew, K / N Pooran, Aman / Sarfaraz Khan)
+            same_team = [pid for pid in same_team if _initials_fit(parts[0], store["player_names"][pid])]
             with_first = [pid for pid in same_team if first in normalize_name(store["player_names"][pid])]
             for group in (with_first, same_team):
                 if len(group) == 1:
-                    return group[0]
+                    return group[0], "surname"
     # A namesake who only ever played for associate national sides (e.g. "Naman Tiwari" of Cyprus for an
-    # uncapped IPL player) is almost certainly someone else: better to treat the player as a newcomer.
+    # uncapped IPL player) is almost certainly someone else: better to treat the player as a newcomer. League and
+    # county sides count as real cricket (until Dec 2026 they counted as associates, so county-only players such as
+    # Eddie Jack, Dan Lawrence or Mir Hamza got no record at all).
     if fallback and team:
         types = store.get("team_types", {})
         played = teams_of.get(fallback, [])
-        if played and all(types.get(t) != "club" and t not in FULL_MEMBERS for t in played):
-            return None
-    return fallback
+        if played and all(types.get(t) not in ("club", "league") and t not in FULL_MEMBERS for t in played):
+            return None, "none"
+        # someone who played for a different IPL side in its latest season is in that squad, not this one
+        # ("Mangesh Yadav" of RCB is not LSG's Mayank, MP Yadav)
+        if types.get(team) == "club" and _current_club(loaded).get(fallback, team) != team:
+            return None, "none"
+    return fallback, ("other_team" if fallback else "none")
+
+
+def _current_club(loaded: dict[str, Any]) -> dict[str, str]:
+    """{player id: the IPL-type side he played for in that side's latest season} (made once per load)."""
+    got = loaded.get("current_club")
+    if got is None:
+        store = loaded["store"]
+        types = store.get("team_types", {})
+        got = {}
+        for team, recent in store.get("team_recent", {}).items():
+            if types.get(team) != "club":
+                continue
+            rows = [e for fam in ("t20", "odi") for e in recent.get(fam, [])]
+            if not rows:
+                continue
+            year = max(e["date"][:4] for e in rows)
+            for e in rows:
+                if e["date"][:4] == year:
+                    for pid in e["xi"]:
+                        got[pid] = team
+        loaded["current_club"] = got
+    return got
 
 
 def venue_catalog(kind: str) -> dict[str, dict[str, Any]]:
@@ -409,6 +627,11 @@ def build_features(context: MatchContext) -> tuple[dict[str, Any], dict[str, Any
         "bat_elo": elo_table.get(bat_name), "chase_elo": elo_table.get(chase_name),
         "bat_matched": sum(s is not None for s in bat_stats), "bat_total": len(bat_stats),
         "chase_matched": sum(s is not None for s in chase_stats), "chase_total": len(chase_stats),
+        # who has no record (counted as an average player) and whose record you linked yourself, per side
+        "bat_missing": [p.name for p, s in zip(context.batting_first_team.players, bat_stats) if s is None],
+        "chase_missing": [p.name for p, s in zip(context.chasing_team.players, chase_stats) if s is None],
+        "bat_linked": [p.name for p in context.batting_first_team.players if linked_id(p.name)],
+        "chase_linked": [p.name for p in context.chasing_team.players if linked_id(p.name)],
     }
     return row, meta
 
@@ -533,6 +756,8 @@ def predict(context: MatchContext, formula_probability: float | None = None):
             "bat_elo": round(meta["bat_elo"]) if meta["bat_elo"] is not None else None,
             "chase_elo": round(meta["chase_elo"]) if meta["chase_elo"] is not None else None,
             "players_found": {"batting": [meta["bat_matched"], meta["bat_total"]], "chasing": [meta["chase_matched"], meta["chase_total"]]},
+            "players_missing": {"batting": meta["bat_missing"], "chasing": meta["chase_missing"]},
+            "players_linked": {"batting": meta["bat_linked"], "chasing": meta["chase_linked"]},
             "formula_probability": formula_probability,
         },
     )

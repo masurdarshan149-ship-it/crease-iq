@@ -7,8 +7,10 @@ wickets and balls.
 
 from __future__ import annotations
 
+import contextvars
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from . import ml_model
 from .ml_features import FORMAT_MAX_BALLS, add_chase_derived, app_lineup, app_lineup_known, crease_set, expected_set
@@ -18,6 +20,24 @@ from .once import locked_cache
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "data" / "ml" / "chase_model.joblib"
 LABELS = {"ensemble_lr_lgbm": "LightGBM + logistic regression", "lightgbm": "LightGBM", "logistic_regression": "logistic regression"}
+
+
+_HELD_OUT: contextvars.ContextVar[bool] = contextvars.ContextVar("chase_held_out", default=False)
+
+
+@contextmanager
+def held_out_for(played: str | None) -> Iterator[bool]:
+    """Re-scoring a past match: the live model is refitted on every match up to its data end, so for a match on or
+    before that day (or with no date) use the copy that never saw 2025 on, as Replay and the accuracy figures do
+    (data leakage audit, 20 Dec 2026). Yields whether the held-out copy is in use."""
+    loaded = _load() or {}
+    end = str(loaded.get("data_through") or "")[:10]
+    use = bool(loaded.get("held_out")) and (not played or not end or str(played)[:10] <= end)
+    token = _HELD_OUT.set(use or _HELD_OUT.get())
+    try:
+        yield use
+    finally:
+        _HELD_OUT.reset(token)
 
 
 @locked_cache  # one shared load even when several requests ask at once (see once.py)
@@ -40,10 +60,13 @@ def is_available() -> bool:
     return _load() is not None
 
 
-def _probabilities(rows: list[dict[str, Any]]) -> tuple[list[float], list[float]]:
+def _probabilities(rows: list[dict[str, Any]], held_out: bool = False) -> tuple[list[float], list[float]]:
+    """Chasing side's chance for each row. held_out=True uses the copy that never saw 2025 on (accuracy figures, Replay)."""
     import pandas as pd
 
-    bundle = _load()
+    loaded = _load()
+    held_out = held_out or _HELD_OUT.get()  # (held_out_for: re-scoring a match the live copy learned from)
+    bundle = {**loaded, **loaded["held_out"]} if held_out and loaded.get("held_out") else loaded
     X = pd.DataFrame(rows)
     full = X[bundle["features"]]
     gbm = bundle["model"].predict_proba(full)[:, 1]
@@ -187,6 +210,8 @@ def predict(context: MatchContext, target: int, runs: int, wickets: int, overs: 
         "bat_elo": round(meta["bat_elo"]) if meta.get("bat_elo") is not None else None,
         "chase_elo": round(meta["chase_elo"]) if meta.get("chase_elo") is not None else None,
         "players_found": {"batting": [meta["bat_matched"], meta["bat_total"]], "chasing": [meta["chase_matched"], meta["chase_total"]]},
+        "players_missing": {"batting": meta.get("bat_missing", []), "chasing": meta.get("chase_missing", [])},
+        "players_linked": {"batting": meta.get("bat_linked", []), "chasing": meta.get("chase_linked", [])},
         "par": round(first["venue_avg"]),
         "model_label": LABELS.get(bundle.get("chosen"), bundle.get("chosen")),
         "test_accuracy": overall.get("accuracy"),

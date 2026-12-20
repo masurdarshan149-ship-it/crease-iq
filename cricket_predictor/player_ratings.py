@@ -41,6 +41,10 @@ PRIOR = {
     "odi": {"sr": 0.84, "bpd": 34.0, "ec": 0.90, "wk": 0.032},
 }
 COLUMNS = ["prb_sr", "prb_bpd", "prb_ec", "prb_wk", "prc_sr", "prc_bpd", "prc_ec", "prc_wk"]
+# the same before any substitute came in (starting XIs): a row uses these until its side's substitute is on
+START_COLUMNS = [c + "_start" for c in COLUMNS]
+# the same for each side's XI in its previous match (the app's guess before the team sheets): before-the-toss rows
+LAST_COLUMNS = [c + "_last" for c in COLUMNS]
 MONOTONE = {"prb_sr": 1, "prb_bpd": 1, "prb_ec": -1, "prb_wk": 1, "prc_sr": -1, "prc_bpd": -1, "prc_ec": 1, "prc_wk": -1}
 # pairs for "even teams" / "what the playing XIs add" (same quantity for the two sides)
 PAIRS = [("prb_sr", "prc_sr"), ("prb_bpd", "prc_bpd"), ("prb_ec", "prc_ec"), ("prb_wk", "prc_wk")]
@@ -96,6 +100,7 @@ def build(log=print) -> int:
     order = sorted(found.items(), key=lambda kv: (kv[1][0], kv[0]))
     state: dict[str, dict[str, list[float]]] = {"t20": {}, "odi": {}}
     rows = []
+    last_xi: dict[tuple[str, str], list[str]] = {}  # (team, format) -> starting XI in its previous match
     open_zips: dict[Path, zipfile.ZipFile] = {}
     try:
         for j, (mid, (d, fam, arc, name)) in enumerate(order):
@@ -108,13 +113,23 @@ def build(log=print) -> int:
             reg = (info.get("registry") or {}).get("people", {})
             xi = {t: [reg.get(n, n) for n in ps] for t, ps in (info.get("players") or {}).items()}
             inns = [x for x in data.get("innings", []) if not x.get("super_over")]
+            subs = {reg.get(r["in"], r["in"]) for inn in inns for over in inn.get("overs", []) for dl in over.get("deliveries", [])
+                    for r in (dl.get("replacements") or {}).get("match", []) or [] if r.get("in")}
             tab = state[fam]
             if inns and len(xi) == 2:
                 bat = inns[0]["team"]
                 chase = next((t for t in xi if t != bat), None)
                 if chase and bat in xi:
                     tot = lambda ids: [_decay(tab[p], day) if p in tab else None for p in ids]  # noqa: E731
-                    rows.append({"match_id": mid, **dict(zip(COLUMNS, side(tot(xi[bat]), fam) + side(tot(xi[chase]), fam)))})
+                    start = lambda ids: [p for p in ids if p not in subs]  # noqa: E731 - before any substitute came in
+                    row = {"match_id": mid, **dict(zip(COLUMNS, side(tot(xi[bat]), fam) + side(tot(xi[chase]), fam))),
+                           **dict(zip(START_COLUMNS, side(tot(start(xi[bat])), fam) + side(tot(start(xi[chase])), fam)))}
+                    lb, lc = last_xi.get((bat, fam)), last_xi.get((chase, fam))
+                    if lb and lc:
+                        row.update(zip(LAST_COLUMNS, side(tot(lb), fam) + side(tot(lc), fam)))
+                    rows.append(row)
+                    for t in (bat, chase):
+                        last_xi[(t, fam)] = [p_ for p_ in xi[t] if p_ not in subs][:11]
             delta: dict[str, list[float]] = {}
             for inn in inns:
                 for over in inn.get("overs", []):
@@ -156,6 +171,7 @@ def build(log=print) -> int:
 # --------------------------------------------------------------------------- training / Replay
 def add_columns(df):
     """The 8 rating inputs for a frame of match states (by match_id); matches without ratings get average players."""
+    import numpy as np
     import pandas as pd
 
     if MATCHES_PATH.exists():
@@ -163,6 +179,18 @@ def add_columns(df):
         df = df.drop(columns=[c for c in COLUMNS if c in df.columns])
         ids = df["match_id"].astype(str)
         df = df.assign(_mid=ids).merge(pr.rename(columns={"match_id": "_mid"}), on="_mid", how="left").drop(columns="_mid")
+        if all(c in df.columns for c in START_COLUMNS):  # substitutes count only once they have come in (rows say when)
+            for flag, pre in (("bat_sub_in", "prb_"), ("chase_sub_in", "prc_")):
+                before = (df[flag] != 1) if flag in df.columns else np.ones(len(df), bool)
+                for c in COLUMNS:
+                    if c.startswith(pre):
+                        df.loc[before, c] = df.loc[before, c + "_start"]
+            df = df.drop(columns=START_COLUMNS)
+        if "xi_guessed" in df.columns and all(c in df.columns for c in LAST_COLUMNS):  # before-the-toss rows: last XIs
+            guess = (df["xi_guessed"] == 1) & df[LAST_COLUMNS[0]].notna()
+            for c in COLUMNS:
+                df.loc[guess, c] = df.loc[guess, c + "_last"]
+        df = df.drop(columns=[c for c in LAST_COLUMNS if c in df.columns])
     for c in COLUMNS:
         if c not in df.columns:
             df[c] = float("nan")

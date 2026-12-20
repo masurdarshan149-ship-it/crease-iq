@@ -121,7 +121,7 @@ def _add_metrics(first, chase, first_span, chase_span, ratings, index: list[dict
         p_first = _all_probs(first, ratings, add_derived, ml_model.predict_probability)
         p_chase: list[float] = []
         if chase is not None and len(chase) and chase_model.is_available():
-            p_chase = [1.0 - p for p in _all_probs(chase, ratings, add_chase_derived, lambda rows: chase_model._probabilities(rows)[0])]
+            p_chase = [1.0 - p for p in _all_probs(chase, ratings, add_chase_derived, lambda rows: chase_model._probabilities(rows, held_out=True)[0])]
     except Exception:  # noqa: BLE001 - the lists are an extra; the replay itself doesn't depend on them
         return
     for m in index:
@@ -356,7 +356,7 @@ def _chase_probs(rows: list[dict[str, Any]], rating: tuple[float, float]) -> lis
         if int(row.get("is_ipl") or 0):
             row["home_diff"] = 0
         feats.append(add_chase_derived(row))
-    probs, _simple = chase_model._probabilities(feats)
+    probs, _simple = chase_model._probabilities(feats, held_out=True)
     return probs
 
 

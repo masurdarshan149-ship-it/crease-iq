@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/app.css">
-  <script>try { var t = localStorage.getItem("cwp.theme"); if (t === '"dark"' || (t === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark"; } catch (e) {}</script>
+  <script>try { var t = localStorage.getItem("cwp.theme"); if (t === '"dark"' || (t === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark"; if (localStorage.getItem("cwp.motion") === '"full"') document.documentElement.classList.add("full-motion"); } catch (e) {}</script>
   <meta name="theme-color" content="#4a4a36">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png?v=5">
@@ -464,7 +464,7 @@
                   <button type="button" class="chip-btn suggest" data-suggest-xi="bat" title="Strongest balanced XI from form, record and matchups">&#10024; Suggest XI</button>
                   <button type="button" class="chip-btn" data-reset-xi="bat">Latest XI</button>
                   <button type="button" class="chip-btn danger" data-clear-xi="bat">Remove all</button>
-                  <button type="button" class="chip-btn" data-sq-open="bat" title="Add new players to this squad: from the team's latest match, or by name">&#128101; Update squad</button>
+                  <button type="button" class="chip-btn" data-sq-open="bat" title="Compare this team's squad with CREX">&#128101; Update Squad</button>
                   <button type="button" class="chip-btn" data-xi-read="bat" title="Fill the XI from a picture or a pasted list of the playing XI">&#128247; Team sheet…</button>
                   <input class="xi-find" data-xi-find="bat" type="search" placeholder="Find a player…" aria-label="Find a player in the batting-first squad">
                 </div>
@@ -476,7 +476,7 @@
                 </div>
                 <div class="xi-suggest" id="xi-bat-suggest" hidden></div>
                 <div class="xi-sq" id="xi-sq-bat" hidden>
-                  <div class="xr-head"><strong>Update squad</strong><button type="button" class="xr-close" data-sq-close="bat" aria-label="Close">&times;</button></div>
+                  <div class="xr-head"><strong>Update Squad</strong><button type="button" class="xr-close" data-sq-close="bat" aria-label="Close">&times;</button></div>
                   <div class="pr-row"><button type="button" class="chip-btn" data-sq-latest="bat">Players from the latest match</button>
                     <span class="muted small" data-sq-status="bat" aria-live="polite"></span></div>
                   <div class="sq-out" data-sq-out="bat"></div>
@@ -492,6 +492,8 @@
                     <label class="chip-btn pr-pic xr-pic">Picture…<input type="file" accept="image/*" data-xr-pic="bat" hidden></label>
                     <span class="muted small" data-xr-status="bat" aria-live="polite"></span>
                   </div>
+                  <div class="pr-row sq-add xr-link"><input type="url" data-xr-link="bat" maxlength="300" placeholder="After the toss: paste the CREX match link to fill both XIs" aria-label="CREX match link">
+                    <button type="button" class="chip-btn" data-xr-linkgo="bat" title="Reads both Playing XIs from the match's CREX page (crex.com/cricket-live-score/…), once they are announced at the toss">Read link</button></div>
                   <div class="xr-out" data-xr-out="bat" aria-label="Players read from the batting-first team sheet"></div>
                 </div>
                 <div class="seg-tabs small xi-filter" data-xi-filter="bat" role="group" aria-label="Show which players in the batting-first squad">
@@ -509,7 +511,7 @@
                   <button type="button" class="chip-btn suggest" data-suggest-xi="chase" title="Strongest balanced XI from form, record and matchups">&#10024; Suggest XI</button>
                   <button type="button" class="chip-btn" data-reset-xi="chase">Latest XI</button>
                   <button type="button" class="chip-btn danger" data-clear-xi="chase">Remove all</button>
-                  <button type="button" class="chip-btn" data-sq-open="chase" title="Add new players to this squad: from the team's latest match, or by name">&#128101; Update squad</button>
+                  <button type="button" class="chip-btn" data-sq-open="chase" title="Compare this team's squad with CREX">&#128101; Update Squad</button>
                   <button type="button" class="chip-btn" data-xi-read="chase" title="Fill the XI from a picture or a pasted list of the playing XI">&#128247; Team sheet…</button>
                   <input class="xi-find" data-xi-find="chase" type="search" placeholder="Find a player…" aria-label="Find a player in the chasing squad">
                 </div>
@@ -521,7 +523,7 @@
                 </div>
                 <div class="xi-suggest" id="xi-chase-suggest" hidden></div>
                 <div class="xi-sq" id="xi-sq-chase" hidden>
-                  <div class="xr-head"><strong>Update squad</strong><button type="button" class="xr-close" data-sq-close="chase" aria-label="Close">&times;</button></div>
+                  <div class="xr-head"><strong>Update Squad</strong><button type="button" class="xr-close" data-sq-close="chase" aria-label="Close">&times;</button></div>
                   <div class="pr-row"><button type="button" class="chip-btn" data-sq-latest="chase">Players from the latest match</button>
                     <span class="muted small" data-sq-status="chase" aria-live="polite"></span></div>
                   <div class="sq-out" data-sq-out="chase"></div>
@@ -537,6 +539,8 @@
                     <label class="chip-btn pr-pic xr-pic">Picture…<input type="file" accept="image/*" data-xr-pic="chase" hidden></label>
                     <span class="muted small" data-xr-status="chase" aria-live="polite"></span>
                   </div>
+                  <div class="pr-row sq-add xr-link"><input type="url" data-xr-link="chase" maxlength="300" placeholder="After the toss: paste the CREX match link to fill both XIs" aria-label="CREX match link">
+                    <button type="button" class="chip-btn" data-xr-linkgo="chase" title="Reads both Playing XIs from the match's CREX page (crex.com/cricket-live-score/…), once they are announced at the toss">Read link</button></div>
                   <div class="xr-out" data-xr-out="chase" aria-label="Players read from the chasing team sheet"></div>
                 </div>
                 <div class="seg-tabs small xi-filter" data-xi-filter="chase" role="group" aria-label="Show which players in the chasing squad">
@@ -549,6 +553,7 @@
               </div>
             </div>
             <p class="muted small"><span class="dot found"></span> has a match record the model uses · <span class="dot"></span> no record yet (treated as a newcomer) · greyed = not picked recently</p>
+            <details class="pcheck" id="player-check" hidden></details>
           </div>
 
           <button type="submit" class="predict-btn" id="predict-btn">
@@ -574,6 +579,8 @@
             <p class="eyebrow" id="c-verdict">Live chase</p>
             <h2 class="r-winner"><span class="team-badge lg" id="c-badge"></span><span id="c-winner"></span></h2>
             <p class="equation" id="c-equation"></p>
+            <p class="muted small blend-note" id="c-blend-note" hidden></p>
+            <p class="sure-note" id="c-data-note" hidden></p>
             <div class="prob">
               <div class="prob-labels"><span id="c-bat-name"></span><span id="c-chase-name"></span></div>
               <div class="prob-bar">
@@ -619,6 +626,7 @@
             <div class="worm" id="c-worm"></div>
             <h3 class="sub">What moved the needle</h3>
             <ul class="factors" id="c-factors"></ul>
+            <div class="missing-box" id="c-missing" hidden></div>
             <div class="why" id="chase-why" data-why="chase">
               <div class="why-head"><span class="why-label">Ask why</span><div class="why-qs"></div></div>
               <div class="why-answer" aria-live="polite" hidden></div>
@@ -635,9 +643,12 @@
           <div class="result" id="result" hidden>
             <p class="trust" id="r-trust" hidden></p>
             <p class="sure-note" id="r-sure-note" hidden></p>
+            <p class="muted small blend-note" id="r-blend-note" hidden></p>
+            <p class="sure-note" id="r-data-note" hidden></p>
             <p class="eyebrow" id="r-verdict">Clear favourite</p>
             <h2 class="r-winner"><span class="team-badge lg" id="r-badge"></span><span id="r-winner"></span></h2>
             <p class="muted" id="r-situation"></p>
+            <section class="agree-card" id="r-agree" hidden aria-live="polite"></section>
 
             <div class="prob">
               <div class="prob-labels">
@@ -649,6 +660,7 @@
               </div>
               <div class="prob-caption"><span>bats first</span><span>chasing</span></div>
             </div>
+            <div class="changed-box" id="r-changed" hidden aria-live="polite"></div>
 
             <div class="phases" id="first-phases" hidden>
               <div class="phases-head"><h3 class="sub" style="margin:0">Phase tracker</h3><small class="muted phases-src"></small></div>
@@ -692,6 +704,7 @@
 
             <h3 class="sub">What moved the needle</h3>
             <ul class="factors" id="r-factors"></ul>
+            <div class="missing-box" id="r-missing" hidden></div>
 
             <div class="whatif">
               <span class="muted small">What if…</span>
@@ -883,6 +896,11 @@
         <h1 id="data-title">Data &amp; model</h1>
         <p class="lede"><b>Update now</b> downloads the newest matches and retrains every model. Turn on <b>automatic updates</b> and it happens by itself every few days.</p>
       </div>
+      <section class="panel motion-panel" aria-labelledby="motion-title">
+        <div><h2 id="motion-title" class="sub" style="margin:0">Animations</h2>
+          <p class="muted small" style="margin:4px 0 0"><b>Calm</b> keeps the page still when you're not using it: a cooler, quieter laptop. <b>Full</b> brings back the drifting glows and moving light.</p></div>
+        <div class="seg-tabs small" data-motion-mode><button type="button" data-motion="calm">Calm</button><button type="button" data-motion="full">Full</button></div>
+      </section>
       <div id="data-body"><div class="loading skel rows" role="status" aria-label="Loading the data status…"><span class="sk-label">Loading the data status…</span><i></i><i></i><i></i></div></div>
       <section class="panel section how-panel" aria-labelledby="how-title">
         <div>

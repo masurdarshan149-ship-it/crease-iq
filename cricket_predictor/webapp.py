@@ -129,6 +129,8 @@ def config(app: ModuleType, mode: str) -> dict[str, Any]:
                 "role_label": ROLE_LABELS.get(p["role"], p["role"]),
                 "in_data": matches is not None,
                 "matches": matches,
+                **({"record_matches": {"t20": matches, "odi": ml_model.player_matches(p["name"], "odi", preset["name"])}}
+                   if p.get("added") else {}),
                 "recent": p.get("recent", True),
                 "games": p.get("games", 0),
                 "added": bool(p.get("added")),  # you added this player (Update squad)
@@ -209,6 +211,20 @@ def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         out["chase_pct"] = round(_dew_shift(before / 100, shift) * 100, 1)
         dew_info = {"key": dew_key, "label": DEW[dew_key][0], "chase_pts": round(out["chase_pct"] - before, 1)}
     out["conditions"] = {"dew": dew_info, "pitch": _pk if _pk != "balanced" else None}
+    # Before the first ball of the chase: the same averaged number the Predict page shows at the innings break, when
+    # the page knows how the first innings ended (its wickets and overs); from the first ball the chase model alone.
+    out["blend"] = None
+    if (out["status"] == "live" and runs == 0 and wickets == 0 and overs == 0 and payload.get("first_wickets") is not None
+            and not payload.get("_no_blend")):
+        try:
+            brk = predict(app, {**payload, "runs": target - 1, "wickets": int(payload["first_wickets"]),
+                                "overs": payload.get("first_overs") or FORMAT_MAX_BALLS[fmt] / 6,
+                                "save": False, "_no_agree": True, "_no_warm": True})
+            if brk.get("blend"):
+                out["chase_pct"] = brk["blend"]["chasing_pct"]
+                out["blend"] = brk["blend"]
+        except Exception:  # noqa: BLE001 - the chase model's own number still stands
+            logging.getLogger(__name__).warning("Could not average at the start of the chase", exc_info=True)
     pct = out["chase_pct"]
     if out["status"] == "won":
         verdict, winner = f"{chase_team} have won", chase_team
@@ -241,12 +257,14 @@ def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             "model": f"ML chase ({out.get('model_label', '')})", "mode": mode, "stage": "chase",
             "pitch": _pk, "dew": dew_key, "setup": _setup(payload),
             "trust": trust["level"] if trust else None,  # Strong / Lean / Toss-up when saved (History cheers a right Strong pick)
+            "no_call_pct": _no_call_pct(app, payload, "chase"),  # (History: did your pitch / dew call help the pick?)
         }
         items = app._read_history()
         items.insert(0, entry)
         app._write_history(items[: app.HISTORY_LIMIT])
     return {**out, "batting_team": bat, "chasing_team": chase_team, "batting_code": form["batting_first_team_code"],
-            "chasing_code": form["chasing_team_code"], "verdict": verdict, "winner": winner, "format": fmt, "trust": trust}
+            "chasing_code": form["chasing_team_code"], "verdict": verdict, "winner": winner, "format": fmt, "trust": trust,
+            "data_note": stand_in_note(fmt, bat, chase_team)}
 
 
 def chase_scenarios(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
@@ -276,11 +294,20 @@ def chase_scenarios(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
 
 def _side_players(app: ModuleType, mode: str, payload: dict[str, Any], side: str) -> list[str]:
     """The ticked XI plus the impact player (IPL), who joins as a 12th name: the model then picks the best
-    7 batters and 5 bowlers from all 12, which is exactly the extra depth an impact substitute gives."""
+    7 batters and 5 bowlers from all 12, which is exactly the extra depth an impact substitute gives.
+
+    Only from the innings break on (the first innings is over: the innings break and the chase), the way the models
+    learned it: training rows count a substitute only from the ball he came in, and most come in at the break.
+    Before the match and during the first innings the model sees the starting XI (data leakage audit, 20 Dec 2026)."""
     xi = list(payload.get(f"{side}_xi") or [])[:11] or _team_default_xi(app, mode, payload.get(side))
     impact = payload.get(f"{side}_impact") or {}
     sub = str(impact.get("in") or "").strip() if isinstance(impact, dict) else ""
-    if sub and sub not in xi and mode == "ipl":
+    fmt = payload.get("format") if payload.get("format") in {"t20", "odi"} else "t20"
+    try:
+        over = int(payload.get("wickets") or 0) >= 10 or _clean_overs(payload.get("overs"), fmt) >= FORMAT_MAX_BALLS[fmt] // 6
+    except (TypeError, ValueError):
+        over = True
+    if sub and sub not in xi and mode == "ipl" and over:
         xi = xi + [sub]
     return xi
 
@@ -377,6 +404,78 @@ def _apply_pitch(app: ModuleType, mode: str, fmt: str, payload: dict[str, Any]) 
     return {**payload, "par": par}, {"key": pitch, "label": PITCH[pitch][0], "par_from": base, "par": par}
 
 
+def _no_call_pct(app: ModuleType, payload: dict[str, Any], kind: str) -> float | None:
+    """The chasing side's chance for this same prediction with the pitch Balanced and no dew call: kept with a save that
+    used a call, so History can show whether the calls helped the pick. None when no call was made (or it fails)."""
+    pitch, dew = _conditions(payload)
+    if pitch == "balanced" and dew == "none":
+        return None
+    neutral = {**payload, "pitch": "balanced", "dew": "none", "save": False, "_no_agree": True, "_no_warm": True}
+    try:
+        r = chase(app, neutral) if kind == "chase" else predict(app, neutral)
+        return r.get("chase_pct") if kind == "chase" else r.get("chasing_pct")
+    except Exception:  # noqa: BLE001 - an extra; the save works without it
+        return None
+
+
+_CALLS_CACHE: dict[str, tuple[float | None, float | None]] = {}
+
+
+def conditions_check(app: ModuleType) -> dict[str, Any]:
+    """History card "Did your pitch & dew calls help the pick?": every settled save of yours that used a pitch or dew
+    call, its pick with the call against the same prediction without it. A save made since 19 Dec 2026 keeps both
+    numbers (same model); an older one is worked out again with today's model, both ways, once per run of the app.
+    A match saved several times with the same setup counts once."""
+    items, _ = _with_model_checks(app)
+    stamp = "|".join(str(p.stat().st_mtime) for p in (ML_DIR / "win_model.joblib", ML_DIR / "chase_model.joblib",
+                                                        settings.PATH) if p.exists())
+    seen: set[str] = set()
+    rows, waiting = [], 0
+    for e in items:
+        pitch, dew = e.get("pitch") or "balanced", e.get("dew") or "none"
+        if e.get("auto") or e.get("replay_report") or e.get("is_practice") or (pitch == "balanced" and dew == "none"):
+            continue
+        status = (e.get("outcome") or {}).get("status")
+        if status == "waiting":
+            waiting += 1
+        if status not in ("right", "wrong") or not e.get("setup"):
+            continue
+        kind = "chase" if e.get("type") == "chase" else "first"
+        key = json.dumps([kind, e["setup"]], sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
+        if e.get("no_call_pct") is not None:
+            with_pct, without = e.get("chasing_win_probability"), e["no_call_pct"]
+        else:
+            if key + stamp not in _CALLS_CACHE:
+                base = {**e["setup"], "save": False, "_no_agree": True, "_no_warm": True}
+                try:
+                    from . import chase_model, kalman
+                    day = str(e.get("timestamp") or "")[:10] or None
+                    # ratings as they were that day; the chase copy that never saw the match (the live one learned from it)
+                    with kalman.as_of(day), chase_model.held_out_for(day):
+                        r = chase(app, base) if kind == "chase" else predict(app, base)
+                        _CALLS_CACHE[key + stamp] = (r.get("chase_pct") if kind == "chase" else r.get("chasing_pct"),
+                                                     _no_call_pct(app, base, kind))
+                except Exception:  # noqa: BLE001 - a save that can't be worked out again is left out
+                    _CALLS_CACHE[key + stamp] = (None, None)
+            with_pct, without = _CALLS_CACHE[key + stamp]
+        if with_pct is None or without is None:
+            continue
+        picked_chase = e.get("predicted_winner") == e.get("chasing_team")
+        chase_won = picked_chase == (status == "right")
+        rows.append({"teams": f"{e.get('batting_first_team')} v {e.get('chasing_team')}", "date": str(e.get("timestamp", ""))[:10],
+                     "stage": e.get("stage"), "pitch": PITCH.get(pitch, (pitch,))[0], "dew": DEW.get(dew, (dew,))[0],
+                     "with": round(float(with_pct), 1), "without": round(float(without), 1), "chase_won": chase_won,
+                     "right_with": (with_pct >= 50) == chase_won, "right_without": (without >= 50) == chase_won})
+    changed = [r for r in rows if (r["with"] >= 50) != (r["without"] >= 50)]
+    return {"matches": len(rows), "right_with": sum(r["right_with"] for r in rows),
+            "right_without": sum(r["right_without"] for r in rows), "waiting": waiting, "enough": 100,
+            "changed": [{**r, "helped": r["right_with"]} for r in changed],
+            "avg_shift": round(sum(abs(r["with"] - r["without"]) for r in rows) / len(rows), 1) if rows else None}
+
+
 def _dew_shift(prob_chase: float, shift: float) -> float:
     """Move the chasing side's chance by `shift` on the log-odds scale (bigger effect near 50%, small near 0/100)."""
     import math
@@ -385,7 +484,8 @@ def _dew_shift(prob_chase: float, shift: float) -> float:
 
 
 _TRUST_CACHE: dict[str, Any] = {}
-TRUST_STAGE_LABEL = {"pre_match": "before the match", "mid_innings": "during the first innings", "innings_break": "at the innings break",
+TRUST_STAGE_LABEL = {"pre_match": "before the match", "pre_match_last_xi": "before the match, with each side's last XI",
+                     "mid_innings": "during the first innings", "innings_break": "at the innings break",
                      "start": "at the start of a chase", "early": "early in a chase", "middle": "in the middle of a chase",
                      "late": "late in a chase"}
 
@@ -440,9 +540,9 @@ _VERDICT_RANK = {"Too close to call": 0, "Slight edge": 1, "Clear favourite": 2,
 
 
 def verdict_for_trust(verdict: str, trust: dict[str, Any] | None) -> str:
-    """The heading never sounds surer than the trust badge under it: with a Lean badge (e.g. an IPL call before the
-    match, capped at Lean) "Clear / Strong favourite" becomes "Lean pick"; with a Toss-up badge anything above "Slight
-    edge" becomes "Toss-up". Any " · 73% chance" ending is kept."""
+    """The heading never sounds surer than the trust badge under it: with a Lean badge "Clear / Strong favourite"
+    becomes "Lean pick"; with a Toss-up badge anything above "Slight edge" becomes "Toss-up". Any " · 73% chance"
+    ending is kept (after a Toss-up it reads " · model says 73%")."""
     if not trust:
         return verdict
     head, sep, tail = verdict.partition(" · ")
@@ -453,6 +553,8 @@ def verdict_for_trust(verdict: str, trust: dict[str, Any] | None) -> str:
         head = "Lean pick"
     elif trust.get("level") == "toss-up" and rank >= 2:
         head = "Toss-up"
+        if tail.endswith("% chance"):  # "Toss-up · 71% chance" reads as a contradiction: it is the model's number
+            tail = "model says " + tail[: -len(" chance")]
     return head + sep + tail
 
 
@@ -473,15 +575,20 @@ def trust_level(model: str, stage: str, mode: str, fav_pct: float) -> dict[str, 
     comp = "ipl" if mode == "ipl" else "international"
     cell = (groups.get(comp) or {}).get(band) or {}
     whole = (groups.get("all") or {}).get(band) or {}
-    if comp == "ipl" and stage == "pre_match" and band == "strong":
-        # IPL before the match is close to a coin flip season after season (45-55% right in 2022-2025/26), so it is
-        # never called a "Strong pick" there: at most a Lean, with the record of all its confident calls together
-        lean, strong = (groups.get("ipl") or {}).get("lean") or {}, cell
-        n_l, n_s = lean.get("matches") or 0, strong.get("matches") or 0
-        band = "lean"
-        whole = (groups.get("all") or {}).get("lean") or {}
-        cell = ({"matches": n_l + n_s, "right_pct": (n_l * lean["right_pct"] + n_s * strong["right_pct"]) / (n_l + n_s)}
-                if n_l + n_s and lean.get("right_pct") is not None and strong.get("right_pct") is not None else lean)
+    if comp == "ipl" and stage in ("pre_match", "pre_match_last_xi"):
+        # IPL before the match is close to a coin flip season after season (45-56% right in 2022-2026, and its
+        # 60-70% calls won only 46% of 41 unseen matches), so every IPL pre-match call is a Toss-up, shown with the
+        # IPL's own record of all its pre-match calls (not pulled toward the internationals' better one)
+        cells = [c for c in (groups.get("ipl") or {}).values() if c.get("matches") and c.get("right_pct") is not None]
+        n = sum(c["matches"] for c in cells)
+        if not n:
+            return None
+        right = sum(c["matches"] * c["right_pct"] for c in cells) / n
+        return {"level": "toss-up", "label": "Toss-up", "right_pct": round(right, 1), "matches": n, "few": False,
+                "competition": "IPL", "stage_text": TRUST_STAGE_LABEL.get(stage, ""), "test_from": t.get("test_from", "")[:4],
+                "note": f"IPL calls before the match: the favourite won {right:.0f}% of {n} unseen IPL matches since "
+                        f"{t.get('test_from', '')[:4]}, close to a coin flip, so they are never called Lean or Strong. "
+                        "The innings-break call tells far more."}
     if whole.get("right_pct") is None:
         return None
     n = cell.get("matches") or 0
@@ -528,10 +635,37 @@ def _tag_latest(app: ModuleType, extra: dict[str, Any]) -> None:
         app._write_history(items)
 
 
-def _track_innings_break(context, result, mode: str, dew_key: str, now: datetime) -> None:
-    """Record the paired forecasts without changing the prediction or History."""
+def stand_in_note(fmt: str, *teams: str) -> str | None:
+    """A note when a side has no match data of its own (kalman.STAND_IN: Cricsheet doesn't publish its matches)."""
+    from . import kalman
+
+    names = [t for t in teams if t and kalman.stand_in(fmt, ml_model._team_key(t))]
+    if not names:
+        return None
+    return (f"No {' or '.join(names)} match data: Cricsheet doesn't publish {'its' if len(names) == 1 else 'their'} "
+            "matches, so team strength is a stand-in (about the level of Bangladesh, Sri Lanka and West Indies) and "
+            "some player records are missing. Treat this call as rough.")
+
+
+def _chase_opening_pct(context, dew_key: str) -> float:
+    """The live chase model's chasing-side chance at 0 balls of the chase (your dew call included)."""
     from dataclasses import replace
 
+    from . import chase_model
+
+    # The chase has yet to start, so do not carry crease entries from a previous chase.
+    opening = chase_model.predict(replace(context, crease=None), context.first_innings_score + 1, 0, 0, 0)
+    chasing_pct = opening["chase_pct"]
+    shift = settings.dew_shift(dew_key)
+    if shift:
+        chasing_pct = round(_dew_shift(chasing_pct / 100, shift) * 100, 1)
+    return chasing_pct
+
+
+def _track_innings_break(context, result, mode: str, dew_key: str, now: datetime, bat_prob: float | None = None,
+                         chasing_pct: float | None = None) -> None:
+    """Record the paired forecasts (each model's own number, before averaging) without changing the prediction or
+    History."""
     from . import chase_model, innings_trial
 
     path = innings_trial.database_path()
@@ -547,14 +681,12 @@ def _track_innings_break(context, result, mode: str, dew_key: str, now: datetime
     )
     balls = chase_model.balls_from_overs(context.overs_faced, FORMAT_MAX_BALLS[context.format])
     checkpoint = innings_trial.Checkpoint(fixture, context.first_innings_score, context.wickets_lost, balls)
-    # The chase has yet to start, so do not carry crease entries from a previous chase.
-    opening = chase_model.predict(replace(context, crease=None), context.first_innings_score + 1, 0, 0, 0)
-    chasing_pct = opening["chase_pct"]
-    shift = settings.dew_shift(dew_key)
-    if shift:
-        chasing_pct = round(_dew_shift(chasing_pct / 100, shift) * 100, 1)
+    if chasing_pct is None:
+        chasing_pct = _chase_opening_pct(context, dew_key)
+    if bat_prob is None:
+        bat_prob = result.batting_first_win_probability
     innings_trial.record(
-        path, now, checkpoint, result.batting_first_win_probability / 100, (100 - chasing_pct) / 100,
+        path, now, checkpoint, bat_prob / 100, (100 - chasing_pct) / 100,
         (ml_model.model_info() or {}).get("trained_at"), chase_version.get("trained_at"),
     )
 
@@ -605,25 +737,63 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         result.confidence = round(abs(after - 50) * 2, 2)
         dew_info = {"key": dew_key, "label": DEW[dew_key][0], "chase_pts": round(after - before, 1)}
     stage = _stage_of(context.overs_faced, context.wickets_lost, fmt)
+    # Innings break: the first-innings model and the live chase model (at 0 balls) answer the same moment, so the app
+    # shows their average, here and on Live chase before the first ball (item 8, Dec 2026 audit; 1,310 unseen
+    # matches: they picked different winners 6.9% of the time, the average was right 79.3% v 78.3% / 79.4%, log loss
+    # 0.433 v 0.434 / 0.440 - scripts/break_agreement_experiment.py). The trial below still gets each model's own number.
+    blend, own_bat, opening = None, result.batting_first_win_probability, None
+    if stage == "innings_break" and (result.details or {}).get("engine") == "ml" and not payload.get("_no_blend"):
+        try:
+            opening = _chase_opening_pct(context, dew_key)
+            first_chase = result.chasing_win_probability
+            after = round((first_chase + opening) / 2, 2)
+            result.chasing_win_probability = after
+            result.batting_first_win_probability = round(100 - after, 2)
+            result.predicted_winner = result.chasing_team if after >= 50 else result.batting_first_team
+            result.confidence = round(abs(after - 50) * 2, 2)
+            blend = {"first_innings": round(first_chase, 1), "chase_model": round(opening, 1), "chasing_pct": round(after, 1)}
+            result.explanation = [*(result.explanation or []),
+                                  f"At the innings break this is the average of the first-innings model ({result.chasing_team} "
+                                  f"{first_chase:.1f}%) and the live chase model before the first ball ({opening:.1f}%)."]
+        except Exception:  # noqa: BLE001 - the first-innings model's own number still stands
+            logging.getLogger(__name__).warning("Could not average with the chase model", exc_info=True)
     bat_pct = result.batting_first_win_probability
-    trust = trust_level("win", stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
+    # before the match the figures depend on whether the XIs are the announced ones (from a CREX link or a pasted team
+    # sheet) or each side's last XI, which the app fills in until then: those calls are right less often (leakage
+    # audit, 20 Dec 2026; scripts/trust_levels.py "pre_match_last_xi")
+    trust_stage = "pre_match_last_xi" if stage == "pre_match" and not payload.get("xi_confirmed") else stage
+    trust = trust_level("win", trust_stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
+    if trust is None and trust_stage != stage:  # trust levels made before 20 Dec 2026 don't have the last-XI figures
+        trust = trust_level("win", stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
+    # what the preview (before the first ball) picks for this same match: kept with your save (History counts it in
+    # the "Before the match" pie and shows it beside your call) and, in T20 internationals at the innings break, used
+    # for the "agree" / "careful" card. One extra model run; nothing about this prediction changes.
+    pre = None
+    t20i_break = stage == "innings_break" and mode != "ipl" and fmt == "t20"
+    if stage != "pre_match" and "ML" in str(result.model_used) and not payload.get("_no_agree") and (payload.get("save", True) or t20i_break):
+        pre = _preview_pick(app, payload)
     if payload.get("save", True):
         app._save_prediction(context, result)
+        missing = (result.details or {}).get("players_missing")
         _tag_latest(app, {"pitch": _pitch_key, "dew": dew_key, "setup": _setup(payload),
+                          "missing": missing if missing and any(missing.values()) else None,  # (for "What changed")
                           "trust": trust["level"] if trust else None,  # (History cheers a right Strong pick)
                           # "preview": saved from the match preview at the toss (Predict offers to continue it)
-                          "saved_from": "preview" if payload.get("saved_from") == "preview" else None})
+                          "saved_from": "preview" if payload.get("saved_from") == "preview" else None,
+                          "preview_call": pre,
+                          "no_call_pct": _no_call_pct(app, payload, "first")})  # (History: did your call help the pick?)
         _tag_latest(app, {"mode": mode, "venue": (app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}).get("name"),
                           "wickets": context.wickets_lost, "overs": context.overs_faced,
                           "stage": stage})
     if trial_time is not None and stage == "innings_break":
         try:
-            _track_innings_break(context, result, mode, dew_key, trial_time)
+            _track_innings_break(context, result, mode, dew_key, trial_time, own_bat, opening)
         except Exception:
             logging.getLogger(__name__).warning("Could not record the innings-break trial forecast", exc_info=True)
     margin = abs(bat_pct - 50)
     verdict = "Too close to call" if margin < 5 else "Slight edge" if margin < 12 else "Clear favourite" if margin < 25 else "Strong favourite"
     verdict = verdict_for_trust(verdict, trust)
+    agree = _preview_agreement(pre, result) if t20i_break and pre else None
     return {
         "batting_team": result.batting_first_team,
         "chasing_team": result.chasing_team,
@@ -642,7 +812,60 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
                   "format": fmt, "par": round(context.pitch_report.average_first_innings_score)},
         "projection": _projection(context),
         "conditions": {"pitch": pitch_info, "dew": dew_info},
+        "agree": agree,
+        "blend": blend,
+        "data_note": stand_in_note(fmt, result.batting_first_team, result.chasing_team),
     }
+
+
+# ---- "Preview and innings break agree" / "Careful" cards (T20 internationals only). Measured on 1,310 unseen matches
+# (Jan 2025 - Nov 2026, saved model, checked 12 Dec 2026): in T20 internationals, when the preview's pick (before the
+# first ball) and the innings-break pick were the same team, that team won more often than the innings-break pick on
+# its own; when they were different teams, the innings-break team won less often. In IPL and ODIs it made no real
+# difference, so nothing is shown there. Nothing here changes the model.
+# (right, matches) by group and by how sure the innings-break call is.
+AGREE_RECORD = {
+    "full": {0: (100, 123), 65: (84, 97), 70: (80, 88)},
+    "associate": {0: (539, 632), 65: (499, 552), 70: (480, 515)},
+}
+DISAGREE_RECORD = {  # the innings-break team's record when the preview picked the other side
+    "full": {0: (26, 43), 65: (14, 22), 70: (11, 16)},
+    "associate": {0: (120, 177), 65: (83, 108), 70: (63, 80)},
+}
+
+
+def _preview_pick(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """The preview's pick for the same match: same teams, XIs, ground, pitch and dew, score 0/0 (as the match preview
+    works it out). {"team", "pct", "bat_pct"}; None if it can't be worked out."""
+    try:
+        base = {k: v for k, v in payload.items() if k not in ("runs", "wickets", "overs", "batting_crease", "chasing_crease",
+                                                               "batting_surge", "chasing_surge", "track_innings_break")}
+        base.update(save=False, runs=0, wickets=0, overs=0, _no_agree=True, _no_warm=True)
+        pre = predict(app, base)
+        bat = float(pre["batting_pct"])
+        return {"team": pre["batting_team"] if bat >= 50 else pre["chasing_team"], "pct": round(max(bat, 100 - bat), 1),
+                "bat_pct": round(bat, 1)}
+    except Exception:  # noqa: BLE001 - an extra; the prediction never depends on it
+        logging.getLogger(__name__).warning("Preview pick failed", exc_info=True)
+        return None
+
+
+def _preview_agreement(pre: dict[str, Any], result: Any) -> dict[str, Any] | None:
+    """kind "agree" (both picks the same team) or "careful" (they differ), with how such T20 internationals went."""
+    from .ml_features import FULL_MEMBERS
+
+    bat_pct = float(result.batting_first_win_probability)
+    same = (pre["bat_pct"] >= 50) == (bat_pct >= 50)
+    fav_pct = max(bat_pct, 100 - bat_pct)
+    group = "full" if (result.batting_first_team in FULL_MEMBERS and result.chasing_team in FULL_MEMBERS) else "associate"
+    band = 70 if fav_pct >= 70 else 65 if fav_pct >= 65 else 0
+    record = AGREE_RECORD if same else DISAGREE_RECORD
+    right, matches = record[group][band]
+    base_right, base_matches = record[group][0]
+    return {"kind": "agree" if same else "careful", "team": result.predicted_winner, "preview_team": pre["team"],
+            "preview_pct": pre["pct"], "break_pct": round(fav_pct, 1), "group": group, "band": band,
+            "right": right, "matches": matches, "pct": round(100 * right / matches, 1),
+            "base_right": base_right, "base_matches": base_matches, "base_pct": round(100 * base_right / base_matches, 1)}
 
 
 def _projection(context) -> dict[str, Any] | None:
@@ -972,6 +1195,27 @@ def xi_read(app: ModuleType, payload: dict[str, Any], picture: bool = False) -> 
     return out
 
 
+def xi_link(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    """Both Playing XIs from a CREX match link after the toss (crex_xi.py), matched like a pasted team sheet."""
+    from . import crex_xi, match_link
+
+    url = str(payload.get("url") or "").strip()
+    if not url:
+        raise ValueError("Paste the CREX match link first.")
+    got = crex_xi.read(url)
+    mode = app._mode_key(payload.get("mode"))
+    names = {**match_link.SHORT, **{str(c).lower(): t.get("name", c) for c, t in app._team_bank(mode).items()}}
+    picked = {_team_name(app, mode, payload.get(k)) for k in ("batting", "chasing")}
+    on_page = [names.get(t["code"].lower(), t["code"]) for t in got["teams"]]
+    if not picked & set(on_page):
+        raise ValueError(f"That page is for {' v '.join(on_page)}. Pick those teams first.")
+    out = xi_read(app, {**payload, "text": crex_xi.as_sheet(got, names)})
+    out["link"] = {"confirmed": got["confirmed"], "heading": got["heading"], "url": got["url"], "teams": on_page}
+    if not got["confirmed"]:
+        out["note"] = "CREX hasn't published the Playing XIs yet (it shows the squads), so your XIs weren't changed. Try again after the toss."
+    return out
+
+
 def toss_advice(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Bat or bowl first? The model's pre-match chance for each team batting first and chasing (your pitch and dew
     calls included), plus how batting first has gone at this ground."""
@@ -1247,6 +1491,23 @@ def _attach_pre_calls(items: list[dict[str, Any]]) -> None:
         e["pre_call"] = {"team": winner if right else loser, "pct": round(float(m["m"]["fav"]), 1), "right": right}
 
 
+def _attach_preview_calls(items: list[dict[str, Any]]) -> None:
+    """Your own saves keep what the preview picked for that match when you saved it (predict: "preview_call"). That is
+    the pick History shows as "Preview before the match" beside your call, and counts in the "Before the match" pie
+    straight away, before the match data has the match. right: None while the result isn't in."""
+    for e in items:
+        pc = e.get("preview_call")
+        if e.get("auto") or not isinstance(pc, dict) or not pc.get("team"):
+            continue
+        status = (e.get("outcome") or {}).get("status")
+        right = None
+        if status in ("right", "wrong"):
+            pick, bat, chs = e.get("predicted_winner"), e.get("batting_first_team"), e.get("chasing_team")
+            winner = pick if status == "right" else (chs if pick == bat else bat)
+            right = pc["team"] == winner
+        e["pre_call"] = {"team": pc["team"], "pct": pc.get("pct"), "right": right, "yours": True}
+
+
 def history(app: ModuleType) -> dict[str, Any]:
     """Saved predictions, each checked against the real result where one is known."""
 
@@ -1255,6 +1516,7 @@ def history(app: ModuleType) -> dict[str, Any]:
         _attach_pre_calls(items)  # the model's own call before the first ball, from the replay archive
     except Exception:  # noqa: BLE001 - an extra; History works without it
         logging.getLogger(__name__).warning("Before-the-match calls failed", exc_info=True)
+    _attach_preview_calls(items)
     # the model's own score on unseen matches, for comparison with yours
     bench: dict[str, float] = {}
     try:
@@ -1405,7 +1667,11 @@ def accuracy() -> dict[str, Any]:
     chase = json.loads(chase_path.read_text(encoding="utf-8")) if chase_path.exists() else None
     score_path = ML_DIR / "score_accuracy.json"
     score = json.loads(score_path.read_text(encoding="utf-8")) if score_path.exists() else None
-    return {"report": report, "versions": versions, "chase": chase, "score": score, "health": model_health()}
+    try:  # per competition and season, with 95% ranges (scripts/scorecard.py)
+        ranges = json.loads((ML_DIR / "scorecard.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        ranges = None
+    return {"report": report, "versions": versions, "chase": chase, "score": score, "health": model_health(), "ranges": ranges}
 
 
 def model_health(n: int = 30) -> dict[str, Any]:
@@ -1481,7 +1747,9 @@ class Retrainer:
         for no, (label, cmd) in enumerate(steps, 1):
             with self.lock:
                 self.state.update(step=label, step_no=no, steps=len(steps))
-            proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+            from . import cool_run  # 2 cores, below-normal priority: a cooler, quieter laptop while it retrains
+            proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                    errors="replace", **cool_run.popen_kwargs())
             assert proc.stdout is not None
             for line in proc.stdout:
                 line = line.rstrip()
@@ -1711,7 +1979,13 @@ def health() -> dict[str, Any]:
     try:
         k = json.loads((ML_DIR / "kalman_ratings.json").read_text(encoding="utf-8"))
         n_teams = sum(len(v) for v in k.get("teams", {}).values())
-        add("Team ratings", n_teams > 0, f"{n_teams} teams rated", "ratings")
+        from datetime import date as _date
+
+        from . import kalman
+        newer = kalman.newer_results()
+        extra = (f" · plus {len(newer)} newer results from CricketData, to {_date.fromordinal(newer[-1][0]):%d %b}"
+                 if newer else "")
+        add("Team ratings", n_teams > 0, f"{n_teams} teams rated{extra}", "ratings")
     except (OSError, ValueError):
         add("Team ratings", False, "missing or unreadable", "ratings")
     try:
@@ -1881,7 +2155,13 @@ def innings_break_check(app: ModuleType, match_id: str) -> dict[str, Any]:
     payload = {"mode": mode, "format": fmt, "batting": bat, "chasing": chs, "venue": venue or "", "save": False,
                "runs": int(first.get("runs") or 0), "wickets": min(10, wk), "overs": str(overs),
                "batting_xi": bat_xi, "chasing_xi": chs_xi, "_no_warm": True}
-    r = predict(app, payload)
+    from . import kalman
+    played = card.get("date") or next((m.get("date") for m in live_results.load().get("matches", []) if m.get("id") == match_id), None)
+    from . import chase_model
+    # team ratings without this match's own result or anything later (no date: none); the chase copy that never saw
+    # it, if the live chase model (refitted on every match up to its data end) already learned from it
+    with kalman.as_of(played or 1), chase_model.held_out_for(played or None):
+        r = predict(app, payload)
     bat_pct = float(r.get("batting_pct") or 50)
     pick = bat_name if bat_pct >= 50 else chase_name
     winner = card.get("winner") or ""
@@ -1909,19 +2189,99 @@ def _is_shortened(match_id: str) -> bool:
     return bool((m and m.get("shortened")) or live_results.shortened(card.get("status")))
 
 
+def _inputs_end() -> str:
+    """The last match day the app's team and player inputs already include (the downloaded data), 'YYYY-MM-DD'."""
+    from datetime import date as _date
+
+    from . import kalman
+    ends = [str(_store_head().get("latest_match") or "")[:10]]
+    try:
+        end = kalman._data_end(kalman.load_state().get("teams", {}))
+        if end:
+            ends.append(_date.fromordinal(end).isoformat())
+    except Exception:  # noqa: BLE001 - the store's date alone still works
+        pass
+    return max(ends)
+
+
+def _replay_bat_pct(played: str, fmt: str, bat: str, chase: str) -> float | None:
+    """The batting side's chance at the innings break from Replay (the inputs as they stood on the day, unseen
+    matches only), for this match: same teams and format, within a day."""
+    from datetime import date as _date
+
+    from . import replay
+    key = ml_model._team_key
+    teams = {key(bat), key(chase)}
+    try:
+        d0 = _date.fromisoformat(played[:10])
+    except ValueError:
+        return None
+    best = None
+    for m in replay._quick_index() or []:
+        if (not m.get("m") or m.get("date", "") < replay.TEST_START or str(m.get("format") or "").lower() != fmt
+                or {key(m["bat"]), key(m["chase"])} != teams or m.get("bat_won") not in (0, 1)):
+            continue
+        gap = abs((_date.fromisoformat(m["date"][:10]) - d0).days)
+        if gap <= 1 and (best is None or gap < best[0]):
+            best = (gap, m)
+    if not best:
+        return None
+    m = best[1]
+    won_side = m["bat"] if m["bat_won"] else m["chase"]
+    lost_side = m["chase"] if m["bat_won"] else m["bat"]
+    pick = lost_side if m["m"]["brk_wrong"] else won_side
+    conf = float(m["m"]["brk_conf"])
+    pct = conf if pick == m["bat"] else 100 - conf
+    return pct if key(m["bat"]) == key(bat) else 100 - pct
+
+
 def cached_check(app: ModuleType, match_id: str) -> dict[str, Any]:
-    """innings_break_check, saved per match and model version (rerun only after a retrain)."""
+    """innings_break_check, kept once it was worked out fairly.
+
+    Fair means the app's team and player inputs didn't include the match yet. That holds for a match played after the
+    downloaded data ends (worked out with today's inputs, kalman.as_of keeping its own result out). Once a data update
+    takes the match in, today's inputs include its result and its players' performances, so it is never worked out
+    again that way: a check saved while it was fair is kept (even across retrains), and otherwise the number comes
+    from Replay, which has the inputs as they stood on the day. (Before 20 Dec 2026 checks were re-run after every
+    retrain, with inputs that already included the match.)"""
     from . import live_results
     if _is_shortened(match_id):  # rain-shortened: the models are for full-length matches (even if a check was saved)
         return {"available": False, "reason": "shortened"}
     stamp = str((_model_head() or {}).get("trained_at") or "")
-    got = live_results.saved_check(match_id, stamp)
-    if got:
+    card = live_results.scorecard(match_id) or {}
+    played = str(card.get("date") or next((m.get("date") for m in live_results.load().get("matches", [])
+                                           if m.get("id") == str(match_id)), "") or "")[:10]
+    end = _inputs_end()
+    after = bool(played) and played > end
+    got = live_results.saved_check(match_id, None)
+    if got and (got.get("fair") or after):  # (an older save with no "fair" mark is fair while the match is after the data)
         return got
     chk = innings_break_check(app, match_id)
-    if chk.get("available"):
-        live_results.save_check(match_id, chk, stamp)
+    if not chk.get("available"):
+        return chk
+    if not after:
+        pct = _replay_bat_pct(played, str(chk.get("format") or ""), chk["batting"], chk["chasing"]) if played else None
+        if pct is None:
+            return {"available": False, "reason": "This match is already in the downloaded data and isn't in Replay, "
+                                                  "so it can't be checked fairly."}
+        pick = chk["batting"] if pct >= 50 else chk["chasing"]
+        chk.update(bat_pct=round(pct, 1), pick=pick, pick_pct=round(max(pct, 100 - pct), 1), source="replay",
+                   right=(pick.lower() == chk["winner"].lower()) if chk.get("winner") else None)
+    chk["fair"] = True
+    live_results.save_check(match_id, chk, stamp)
     return chk
+
+
+def _recent_entry(m, c):
+    bat_pct = float(c["bat_pct"])
+    return {
+        "timestamp": f"{m['date']} 00:00:00", "auto": True, "match_id": m["id"], "mode": c["mode"],
+        "format": str(c["format"]).upper(), "batting_first_team": c["batting"], "chasing_team": c["chasing"],
+        "first_innings_score": c["score"], "stage": "innings_break", "model": "Model check at the innings break",
+        "predicted_winner": c["pick"], "batting_first_win_probability": round(bat_pct, 1),
+        "chasing_win_probability": round(100 - bat_pct, 1),
+        "actual": {"winner": c["winner"], "note": f"{c['result']} · model check, result from CricketData"},
+    }
 
 
 def model_check_entries(app: ModuleType, user_items: list[dict[str, Any]], include_archive: bool = True) -> list[dict[str, Any]]:
@@ -1954,15 +2314,7 @@ def model_check_entries(app: ModuleType, user_items: list[dict[str, Any]], inclu
         if not c.get("available") or c.get("right") is None:
             continue
         seen.add(m["id"])
-        bat_pct = float(c.get("bat_pct") or 50)
-        out.append({
-            "timestamp": f"{m['date']} 00:00:00", "auto": True, "match_id": m["id"], "mode": c["mode"],
-            "format": str(c["format"]).upper(), "batting_first_team": c["batting"], "chasing_team": c["chasing"],
-            "first_innings_score": c["score"], "stage": "innings_break", "model": "Model check at the innings break",
-            "predicted_winner": c["pick"], "batting_first_win_probability": round(bat_pct, 1),
-            "chasing_win_probability": round(100 - bat_pct, 1),
-            "actual": {"winner": c["winner"], "note": f"{c['result']} · model check, result from CricketData"},
-        })
+        out.append(_recent_entry(m, c))
     if include_archive:  # matches you fetched from the downloaded data ("Fetch older matches into History")
         ids = set(_archive_ids())
         if ids:
@@ -1991,9 +2343,28 @@ def set_view(source: Any) -> None:
 def _with_model_checks(app: ModuleType) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Your saved predictions plus the model's checked matches, through the same record (one per match)."""
     from . import tracking
-    user = app._read_history()
+    stored = app._read_history()
+    user = [e for e in stored if not e.get("replay_report")]
     source = getattr(_VIEW, "source", "both")
-    checks = [] if source == "yours" else model_check_entries(app, user)
+    checks = []
+    if source != "yours":
+        saved = [e for e in stored if e.get("replay_report")]
+        auto = model_check_entries(app, user)
+        if saved:
+            # A Replay check you saved stays in History even when you predicted that match yourself: it is shown as its
+            # own card next to yours, and yours is the one that counts (tracking.enrich). The automatic checks still
+            # skip your matches, and one match never gets two model checks.
+            keys = tracking.assign_matches(user + saved + auto, tracking._results()[0], tracking._live())
+            yours = {keys[id(e)][0] for e in user}
+            seen = set()
+            for entry in saved + auto:
+                key = keys[id(entry)][0]
+                if key in seen or (key in yours and not entry.get("replay_report")):
+                    continue
+                checks.append(entry)
+                seen.add(key)
+        else:
+            checks = auto
     items, summary = tracking.enrich((user if source != "model" else []) + checks)
     summary["view"] = source
     for e in items:
@@ -2249,6 +2620,263 @@ def go_back(app: ModuleType, kind: str) -> dict[str, Any]:
         "left": left, "in_history": sum(1 for m in pool if str(m["id"]) in have), "newest_data": newest,
         "hits_today": st["hits_today"], "budget": st["budget"], "enabled": st.get("enabled", False), "note": note,
     }
+
+
+# ---- Find record: link a squad name with no record to the right player in the data
+def player_candidates(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    name = str(payload.get("name") or "").strip()[:80]
+    if not name:
+        raise ValueError("Which player?")
+    mode = app._mode_key(payload.get("mode"))
+    team = app._team_bank(mode).get(str(payload.get("team") or ""), {}).get("name")
+    return {"name": name, "linked": ml_model.linked_id(name), "candidates": ml_model.record_candidates(name, team)}
+
+
+def player_link(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    name = str(payload.get("name") or "").strip()[:80]
+    pid = payload.get("id")
+    if not name:
+        raise ValueError("Which player?")
+    if pid is not None:
+        pid = str(pid)
+        if pid != ml_model.NEWCOMER and pid not in (ml_model.load_store() or {}).get("store", {}).get("player_names", {}):
+            raise ValueError("That player isn't in the match data.")
+    ml_model.set_player_link(name, pid)
+    app._TEAM_BANK_CACHE.clear()  # squads show who has a record: rebuild them with the link
+    return {"ok": True, "name": name, "id": pid}
+
+
+# ---- Player check: before predicting, which record each of the 22 (or 24) players gets, and how sure that is
+_HOW_TEXT = {
+    "linked": "you linked this record", "newcomer": "you said nobody in the data is this player",
+    "exact": "exact name", "spelling": "known spelling or initials", "initials": "surname and first initial",
+    "surname": "only teammate with this surname", "other_team": "never played for this team", "none": "no record",
+}
+
+
+def player_check(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    """payload: {"mode", "format", "batting_team", "chasing_team", "batting_xi", "chasing_xi",
+    "batting_impact", "chasing_impact"}. Each player: the record used, how it was found, T20 / ODI matches, last
+    game and status: ok (green), new (grey: no record in this format, counted as an average newcomer), check (amber:
+    a guess worth a look) or missing (red: no record at all, or the same record as a teammate)."""
+    mode = app._mode_key(payload.get("mode"))
+    fam = "odi" if payload.get("format") == "odi" else "t20"
+    loaded = ml_model.load_store()
+    if not loaded:
+        return {"available": False}
+    store = loaded["store"]
+    names = store.get("player_names", {})
+    teams_of = store.get("player_teams", {})
+    bank = app._team_bank(mode)
+    sides = []
+    for side in ("batting", "chasing"):
+        code = str(payload.get(f"{side}_team") or "")
+        team = bank.get(code)
+        if not team:
+            raise ValueError("Pick both teams first.")
+        key = ml_model._team_key(team["name"])
+        xi = [str(n) for n in (payload.get(f"{side}_xi") or [])][:11]
+        impact = str(payload.get(f"{side}_impact") or "").strip()
+        if mode == "ipl" and impact and impact not in xi:
+            xi.append(impact)
+        roles = {p["name"]: p.get("role") for p in team.get("squad", [])}
+        rows = []
+        for n in xi:
+            pid, how = ml_model.identify(n, team["name"])
+            counts = {f: store["players"][f][pid]["matches"] for f in ("t20", "odi") if pid and pid in store["players"][f]}
+            words = n.replace(".", " ").split()
+            namesakes = []
+            if words and how in ("initials", "surname"):  # a teammate whose initials fit just as well
+                namesakes = [x for x in loaded["by_last"].get(ml_model.normalize_name(words[-1]), [])
+                             if x != pid and key in teams_of.get(x, []) and ml_model._initials_fit(words[0], names.get(x, ""))]
+            notes = []
+            if how == "none":
+                status = "missing"
+            elif namesakes or (how == "other_team" and names.get(pid) != n):  # an exact full name elsewhere is fine
+                status = "check"
+            elif how == "newcomer" or fam not in counts:
+                status = "new"  # nobody to doubt: just no record in this format, so the model counts an average player
+            else:
+                status = "ok"
+            if pid and fam not in counts:
+                notes.append(f"no {fam.upper()} record: counts as an average newcomer in this format")
+            if how == "other_team":
+                notes.append("record from other teams: " + ", ".join((teams_of.get(pid) or [])[-3:]))
+            if namesakes:
+                notes.append("could also be " + ", ".join(sorted({names.get(x, x) for x in namesakes})[:3]))
+            rows.append({"name": n, "id": pid, "record": names.get(pid) if pid else None, "how": how,
+                         "how_text": _HOW_TEXT.get(how, how), "matches": counts,
+                         "last": store.get("player_last_seen", {}).get(pid) if pid else None,
+                         "teams": (teams_of.get(pid) or [])[-4:] if pid else [],
+                         "role": roles.get(n), "impact": n == impact and mode == "ipl", "status": status, "notes": notes})
+        seen: dict[str, list[dict[str, Any]]] = {}
+        for r in rows:
+            if r["id"]:
+                seen.setdefault(r["id"], []).append(r)
+        for group in seen.values():
+            if len(group) > 1:
+                for r in group:
+                    r["status"] = "missing"
+                    r["notes"].append("same record as " + ", ".join(x["name"] for x in group if x is not r))
+        sides.append({"side": side, "team": team["name"], "code": code, "players": rows})
+    every = [r for sd in sides for r in sd["players"]]
+    covered = sum(1 for r in every if fam in r["matches"])
+    return {"available": True, "format": fam, "sides": sides, "players": len(every), "covered": covered,
+            "new": sum(1 for r in every if r["status"] == "new"),
+            "check": sum(1 for r in every if r["status"] == "check"),
+            "missing": sum(1 for r in every if r["status"] == "missing")}
+
+
+# ---- What changed: the same match predicted again, compared with your last save of it
+_CHANGE_GROUPS = (
+    ("score", ("runs", "wickets", "overs", "target")),
+    ("xi", ("batting_xi", "chasing_xi", "batting_order_set", "chasing_order_set", "batting_impact", "chasing_impact")),
+    ("conditions", ("venue", "par", "pitch", "dew", "pitch_report")),
+)
+
+
+def _xi_text(team: str, old: list[str], new: list[str]) -> str:
+    out_, in_ = [n for n in old if n not in new], [n for n in new if n not in old]
+    if not out_ and not in_:
+        return f"{team} batting order"
+    return f"{team} XI: " + "; ".join(x for x in (", ".join(out_) + " out" if out_ else "", ", ".join(in_) + " in" if in_ else "") if x)
+
+
+def _change_text(app: ModuleType, group: str, old: dict[str, Any], new: dict[str, Any], names: dict[str, str]) -> str:
+    if group == "score":
+        fmt = lambda s: f"{s.get('runs', 0)}/{s.get('wickets', 0)} ({s.get('overs', 0)} ov)"  # noqa: E731
+        return f"Score {fmt(old)} → {fmt(new)}"
+    if group == "xi":
+        parts = [_xi_text(names[side], old.get(f"{side}_xi") or [], new.get(f"{side}_xi") or [])
+                 for side in ("batting", "chasing")
+                 if (old.get(f"{side}_xi") or []) != (new.get(f"{side}_xi") or [])
+                 or bool(old.get(f"{side}_order_set")) != bool(new.get(f"{side}_order_set"))
+                 or old.get(f"{side}_impact") != new.get(f"{side}_impact")]
+        return " · ".join(parts) or "Playing XIs"
+    labels = {"venue": "ground", "par": "your par", "pitch": "pitch", "dew": "dew / second innings", "pitch_report": "pitch report"}
+    bits = []
+    for k in ("venue", "par", "pitch", "dew", "pitch_report"):
+        if old.get(k) != new.get(k):
+            if k in ("pitch", "dew", "par") and (old.get(k) or new.get(k)):
+                bits.append(f"{labels[k]} {old.get(k) or 'none'} → {new.get(k) or 'none'}")
+            else:
+                bits.append(labels[k])
+    return "Conditions: " + ", ".join(bits)
+
+
+def what_changed(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    """Your last save of this match (same teams, format and stage, in the last two days) against the inputs now, with
+    the points each change moved: the same inputs again today (player records or data changed since), then the score,
+    the XIs and the conditions, one at a time, in that order."""
+    cur = _setup({**payload, "mode": app._mode_key(payload.get("mode"))})
+    need = ("mode", "format", "batting", "chasing")
+    if any(not cur.get(k) for k in need):
+        return {"found": False}
+    stage_of = lambda s: _stage_of(_clean_overs(s.get("overs"), s.get("format") or "t20"), int(s.get("wickets") or 0), s.get("format") or "t20")  # noqa: E731
+    stage = stage_of(cur)
+    now = datetime.now()
+    prev = None
+    for e in app._read_history():
+        s = e.get("setup") or {}
+        if e.get("auto") or e.get("type") == "chase" or any(s.get(k) != cur.get(k) for k in need) or stage_of(s) != stage:
+            continue
+        try:
+            age = (now - datetime.strptime(str(e.get("timestamp")), "%Y-%m-%d %H:%M:%S")).total_seconds()
+        except ValueError:
+            continue
+        if age > 2 * 86400:
+            break  # History is newest first
+        if age < 20 and s == cur:
+            continue  # the save you just made
+        prev = e
+        break
+    if not prev or prev.get("batting_first_win_probability") is None:
+        return {"found": False}
+    old = dict(prev["setup"])
+
+    def pct(setup: dict[str, Any]) -> float:
+        return float(predict(app, {**setup, "save": False})["batting_pct"])
+
+    bank = app._team_bank(cur["mode"])
+    names = {side: (bank.get(cur[side]) or {}).get("name", cur[side]) for side in ("batting", "chasing")}
+    saved = float(prev["batting_first_win_probability"])
+    steps = []
+    first = predict(app, {**old, "save": False})
+    last = float(first["batting_pct"])
+    if abs(last - saved) >= 0.5:
+        then = prev.get("missing") or {}
+        now_missing = (first.get("details") or {}).get("players_missing") or {}
+        found = [n for side in ("batting", "chasing") for n in then.get(side, []) if n not in now_missing.get(side, [])]
+        steps.append({"what": "records", "pts": round(last - saved, 1),
+                      "text": (f"Records now found for {', '.join(found)}" if found else
+                               "Same inputs, different answer today: player records or match data changed since")})
+    for group, keys in _CHANGE_GROUPS:
+        if all(old.get(k) == cur.get(k) for k in keys):
+            continue
+        text = _change_text(app, group, old, cur, names)
+        for k in keys:
+            if k in cur:
+                old[k] = cur[k]
+            else:
+                old.pop(k, None)
+        new = pct(old)
+        steps.append({"what": group, "pts": round(new - last, 1), "text": text})
+        last = new
+    return {"found": True, "at": prev["timestamp"], "then_pct": saved, "now_pct": last,
+            "batting": names["batting"], "chasing": names["chasing"], "steps": steps}
+
+
+_REPLAY_SAVE_LOCK = threading.Lock()
+
+
+def save_replay_report(app, payload):
+    from . import live_results, replay, tracking
+
+    mid = str(payload.get("id") or "")
+    provider = payload.get("provider")
+    if provider == "recent" and any(e.get("replay_report") and e.get("match_id") == mid for e in app._read_history()):
+        return {"already": True}
+    if provider == "archive":
+        match = replay.replay(mid)
+        call = next((c for c in match["calls"] if c["stage"] == "At the innings break"), None)
+        if not call or live_results.shortened(match["result"]):
+            raise ValueError("This replay has no eligible innings-break prediction to score.")
+        bat_pct = call["pct"] if call["team"] == match["bat"] else 100 - call["pct"]
+        entry = {
+            "match_id": f"cs:{mid}", "timestamp": match["date"] + " 00:00:00",
+            "mode": "ipl" if match["competition"] == replay.COMPETITIONS["ipl"] else "international",
+            "format": match["format"], "batting_first_team": match["bat"], "chasing_team": match["chase"],
+            "first_innings_score": match["total"], "predicted_winner": call["team"],
+            "batting_first_win_probability": round(bat_pct, 1), "chasing_win_probability": round(100 - bat_pct, 1),
+            "actual": {"winner": match["winner"], "note": match["result"] + " · model check from Replay"},
+            "model": "Replay model check" if match["unseen"] else "Replay model check (training match)",
+        }
+    elif provider == "recent":
+        if getattr(app, "PUBLIC", False):
+            raise ValueError("Recent CricketData checks are available in the desktop app.")
+        match = next((m for m in live_results.load().get("matches", []) if m.get("id") == mid), None)
+        if not match or not match.get("winner") or _is_shortened(mid):
+            raise ValueError("This match needs a confirmed winner and a full-length innings-break check.")
+        if not live_results.scorecard(mid) and payload.get("fetch") is not True:
+            return {"needs_scorecard": True, "cost": live_results.SCORECARD_COST}
+        result = live_check(app, mid, fetch=payload.get("fetch") is True)
+        check = result["check"]
+        if not check.get("available") or check.get("right") is None:
+            raise ValueError(result.get("error") or "The scorecard has no innings-break report to save yet.")
+        entry = _recent_entry(match, check)
+    else:
+        raise ValueError("Select a match in Replay.")
+    entry.update(auto=True, replay_report=True, stage="innings_break")
+    with _REPLAY_SAVE_LOCK:
+        stored = app._read_history()
+        keys = tracking.assign_matches(stored + [entry], tracking._results()[0], tracking._live())
+        # one saved model check per match; your own prediction of the match doesn't stop it (it is shown beside yours)
+        if any(e.get("replay_report") and (e.get("match_id") == entry["match_id"] or keys[id(e)][0] == keys[id(entry)][0])
+               for e in stored):
+            return {"already": True}
+        beside_yours = any(not e.get("auto") and keys[id(e)][0] == keys[id(entry)][0] for e in stored)
+        app._write_history([entry, *stored])
+    return {"saved": True, "beside_yours": beside_yours}
 
 
 def live_check(app: ModuleType, match_id: str, fetch: bool = False) -> dict[str, Any]:
@@ -2524,11 +3152,29 @@ def squad_update(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         data[mode][code] = [n for n in names if n != gone]
         note = f"{gone} taken out of the squad."
     else:
-        squad = {p["name"] for p in app._team_bank(mode)[code]["squad"]}
+        team = app._team_bank(mode)[code]
+        squad = {p["name"] for p in team["squad"]}
+
+        def record(n: str) -> str | None:
+            return ml_model.resolve_id(n, "t20", team["name"]) or ml_model.resolve_id(n, "odi", team["name"])
+
+        by_record = {pid: p["name"] for p in team["squad"] if (pid := record(p["name"]))}
         new = [str(n).strip() for n in (payload.get("add") or []) if str(n).strip()]
-        fresh = [n for n in dict.fromkeys(new) if n not in squad and n not in names][:20]
+        fresh, known = [], []
+        for n in dict.fromkeys(new):
+            if n in squad or n in names:
+                continue
+            listed = by_record.get(record(n) or "")
+            if listed:  # the same player under the data's spelling ("Thomas Rew" is "THS Rew"): no second entry
+                known.append(f"{n} (listed as {listed})")
+                continue
+            fresh.append(n)
+        fresh = fresh[:20]
         names.extend(fresh)
-        note = f"Added to the squad: {', '.join(fresh)}." if fresh else "They're already in the squad."
+        parts = [f"Added to the squad: {', '.join(fresh)}." if fresh else ""]
+        if known:
+            parts.append(f"Already in the squad: {', '.join(known)}.")
+        note = " ".join(x for x in parts if x) or "They're already in the squad."
     app._save_squad_additions(data)
     return {"ok": True, "note": note, "added": app._squad_additions().get(mode, {}).get(code, [])}
 
@@ -2576,19 +3222,17 @@ def latest_players(app: ModuleType, payload: dict[str, Any], fetch: bool = False
                                      "result": card.get("status") or latest.get("status")},
             "players": players, "calls_left": max(0, live_results.status()["budget"] - live_results.status()["hits_today"])}
 def official_squad(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
-    """The team's official IPL squad from Wikipedia (official_squads.py), each player matched to the app: in the
-    squad already, in the match data (his record is used once added), or new (no record yet). Withdrawn players are
-    listed apart and never offered. Nothing is saved here: the page adds the ones you tick (squad_update)."""
-    from . import official_squads, xi_reader
+    from . import crex_squads, cricinfo_squads, xi_reader
     mode = app._mode_key(payload.get("mode"))
     code = str(payload.get("team") or "")
     team = app._team_bank(mode).get(code)
     if not team:
         raise ValueError("Pick the team first.")
-    if mode != "ipl":
-        return {"found": False, "note": "Official squads load automatically for IPL teams. For internationals, open the "
-                                        "official squad page, copy or screenshot it, and use Team sheet."}
-    got = official_squads.ipl_squad(team["name"])
+    url = payload.get("series_url")
+    if cricinfo_squads.handles(url):
+        got = cricinfo_squads.squad(team["name"], url)
+    else:
+        got = crex_squads.squad(team["name"], mode, url, payload.get("format", "t20"))
     if not got.get("found"):
         return got
     squad = [p["name"] for p in team["squad"]]
@@ -2598,12 +3242,22 @@ def official_squad(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         if p["withdrawn"]:
             withdrawn.append(p["name"])
             continue
+        exact = ml_model.cricinfo_to_cricsheet(p.get("cricinfo_id"))  # Cricinfo's own player id: no guessing by name
+        if exact:
+            mine = next((n for n in squad if ml_model.identify(n, team["name"])[0] == exact), None)
+            if mine:
+                players.append({"name": p["name"], "in_squad": mine, "status": "squad", "exact": True})
+                continue
+            known = (store.get("player_names") or {}).get(exact)
+            players.append({"name": known or p["name"], "in_squad": None, "status": "data" if known else "new", "exact": True})
+            continue
         best, strength, _ = xi_reader._best(p["name"], squad)
         mine = best if best and strength >= xi_reader.SURE else _match_player(p["name"], squad)
         if mine:
             players.append({"name": p["name"], "in_squad": mine, "status": "squad"})
             continue
-        pid = ml_model.resolve_id(p["name"], "t20", team["name"])
+        fmt = "odi" if payload.get("format") == "odi" else "t20"  # a record in either format counts (the chosen one first)
+        pid = ml_model.resolve_id(p["name"], fmt, team["name"]) or ml_model.resolve_id(p["name"], "t20" if fmt == "odi" else "odi", team["name"])
         known = (store.get("player_names") or {}).get(pid) if pid else None
         players.append({"name": known or p["name"], "in_squad": None, "status": "data" if known else "new"})
     return {"found": True, "team": team["name"], "season": got["season"], "source": got["title"], "url": got["url"],
@@ -2673,7 +3327,7 @@ def link_check(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         got = live_results.fetch_scorecard(m["id"])
         if not live_results.scorecard(m["id"]):
             return {**base, "state": "error", "match": summary, "note": got.get("error") or "Couldn't get the scorecard."}
-    chk = innings_break_check(app, m["id"])
+    chk = cached_check(app, m["id"])  # fair: never with inputs that already include this match
     if not chk.get("available"):
         return {**base, "state": "unsupported", "match": summary, "note": chk.get("reason") or "This match can't be checked."}
     pct = float(chk["pick_pct"])

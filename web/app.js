@@ -88,7 +88,7 @@
       if (body === undefined) path += `${path.includes("?") ? "&" : "?"}source=${histSource}`;
       else body = { ...body, source: histSource };
     }
-    if (PUBLIC && body && (body.save === true || path.startsWith("/api/history"))) body = { ...body, client_history: store.get("pub.history", []) };
+    if (PUBLIC && body && (body.save === true || path.startsWith("/api/history") || path === "/api/what-changed")) body = { ...body, client_history: store.get("pub.history", []) };
     let res;
     try {
       res = await fetch(path, body === undefined ? {} : {
@@ -146,10 +146,21 @@
     config: null, format: "t20", batting: null, chasing: null, venue: null, country: "all",
     runs: 175, wickets: 6, balls: 120, par: null, xi: { bat: [], chase: [] }, hasResult: false,
     order: { bat: false, chase: false },  // true once you drag a Selected XI into your own batting order
+    // the XI each side got from a CREX link or a pasted team sheet (announced): while the ticked XI is still that one,
+    // the pre-match trust label uses the confirmed-XI figures, otherwise the "last XIs" ones (leakage audit, Dec 2026)
+    sheet: { bat: "", chase: "" },
   };
+  const sheetKey = (names) => [...names].sort().join("|");
+  const xiConfirmed = () => ["bat", "chase"].every((s) => state.sheet[s] && state.sheet[s] === sheetKey(state.xi[s]));
   const maxBalls = () => (state.format === "odi" ? 300 : 120);
   const oversText = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
-  const team = (code) => state.config?.teams.find((t) => t.code === code) || { code, name: code || "", squad: [], latest_xi: {} };  // safe before the team list loads
+  const team = (code) => {
+    const base = state.config?.teams.find(t => t.code === code) || { code, name: code || "", squad: [], latest_xi: {} };
+    if (!PUBLIC) return base;
+    const names = store.get(`squad.${state.mode}.${code}`, []);
+    const extra = names.filter(n => !base.squad.some(p => p.name === n));
+    return { ...base, squad: [...base.squad, ...extra.map(name => ({ name, added: true, recent: true, role_label: "" }))] };
+  };
   const venue = () => {
     if (String(state.venue).startsWith("custom:")) {  // a ground that isn't in the data yet
       const name = state.venue.slice(7); const cp = state.config.custom_par;
@@ -440,7 +451,7 @@
     pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null,
     batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase"),
     batting_xi: state.xi.bat, chasing_xi: state.xi.chase,
-    batting_order_set: state.order.bat, chasing_order_set: state.order.chase,
+    batting_order_set: state.order.bat, chasing_order_set: state.order.chase, xi_confirmed: xiConfirmed(),
     batting_impact: state.mode === "ipl" && state.impact.bat.in ? state.impact.bat : null,
     chasing_impact: state.mode === "ipl" && state.impact.chase.in ? state.impact.chase : null,
   });
@@ -548,14 +559,21 @@
       const firstOld = items.findIndex((p) => !p.recent);
       const listEl = $(`#xi-${side}`); const keepScroll = listEl.scrollTop;  // don't jump to the top on every tick
       requestAnimationFrame(() => { listEl.scrollTop = keepScroll; });
-      listEl.innerHTML = items.map((p, i) => `
+      listEl.innerHTML = items.map((p, i) => {
+        const count = p.record_matches?.[state.format];
+        const hasRecord = p.record_matches ? count != null : p.in_data;
+        const detail = p.record_matches
+          ? (hasRecord ? `${count} ${state.format.toUpperCase()} matches` : `No ${state.format.toUpperCase()} record`)
+          : (p.recent && p.games ? `${p.games} gm` : "");
+        return `
         ${i === firstOld ? `<li class="xi-divider">Not picked in the ${esc(team(code).squad_window || "recent matches")}</li>` : ""}
         <li class="${p.recent ? "" : "old"}"><label>
           <input type="checkbox" data-side="${side}" value="${esc(p.name)}" ${chosen.has(p.name) ? "checked" : ""}>
-          <span class="dot ${p.in_data ? "found" : ""}" title="${p.in_data ? "Has match record" : "No match record found"}"></span>
+          <span class="dot ${hasRecord ? "found" : ""}" title="${hasRecord ? "Has match record" : "No match record found"}"></span>
           <span>${esc(p.name)}</span>
-          <span class="role">${esc(p.role_label)}${p.recent && p.games ? ` · ${p.games} gm` : ""}</span>
-        </label></li>`).join("");
+          <span class="role">${esc(p.role_label)}${detail ? ` · ${esc(detail)}` : ""}</span>
+        </label></li>`;
+      }).join("");
       renderPicked(side, items);
       const count = $(`#xi-${side}-count`);
       count.textContent = `${state.xi[side].length}/11`;
@@ -569,6 +587,60 @@
       const box = $(`#xi-${s}-suggest`); if (box && !box.hidden && box.dataset.key !== suggestKey(s)) box.hidden = true;
     }
     scheduleInsights();  // matchups & form follow the ticked XIs
+    schedulePlayerCheck();
+  }
+
+  // ---- Player check: which record each picked player gets (and how sure that is), before you predict
+  let pcheckTimer = null, pcheckKey = "", pcheckSeq = 0;
+  const PC_LABEL = { ok: "fine", new: "new here", check: "check", missing: "no record" };
+  function schedulePlayerCheck(force = false) {
+    const box = $("#player-check"); if (!box) return;
+    const imp = (s) => (state.mode === "ipl" ? state.impact[s].in || "" : "");
+    const body = { mode: state.mode, format: state.format, batting_team: state.batting, chasing_team: state.chasing,
+      batting_xi: state.xi.bat, chasing_xi: state.xi.chase, batting_impact: imp("bat"), chasing_impact: imp("chase") };
+    const key = JSON.stringify(body);
+    if (!force && key === pcheckKey) return;
+    pcheckKey = key; clearTimeout(pcheckTimer);
+    if (!state.batting || !state.chasing || !state.xi.bat.length || !state.xi.chase.length) { box.hidden = true; return; }
+    pcheckTimer = setTimeout(async () => {
+      const seq = ++pcheckSeq;
+      let r; try { r = await api("/api/player-check", body); } catch { return; }
+      if (seq !== pcheckSeq || !r.available) return;
+      renderPlayerCheck(box, r);
+    }, 400);
+  }
+  function renderPlayerCheck(box, r) {
+    const F = r.format.toUpperCase();
+    const bits = [`<b>${r.covered} of ${r.players}</b> have ${F === "ODI" ? "an" : "a"} ${F} record`];
+    if (r.new) bits.push(`${r.new} new in ${F}`);
+    if (r.check) bits.push(`<span class="pc-amber">${r.check} to check</span>`);
+    if (r.missing) bits.push(`<span class="pc-red">${r.missing} with no record</span>`);
+    const level = r.missing ? "missing" : r.check ? "check" : "ok";
+    const fmtCounts = (m) => ["t20", "odi"].map((f) => `${m[f] ?? 0} ${f.toUpperCase()}`).join(" · ");
+    const row = (p, code) => {
+      const acts = PUBLIC ? "" : [
+        p.status !== "ok" && p.how !== "newcomer" ? `<button type="button" class="chip-btn" data-rec-find="${esc(p.name)}" data-rec-team="${esc(code)}">Find record</button>` : "",
+        p.status === "check" && p.id ? `<button type="button" class="chip-btn" data-rec-use="${esc(p.id)}" data-rec-name="${esc(p.name)}">Confirm</button>` : "",
+        p.id && p.status === "check" ? `<button type="button" class="link-btn" data-rec-use="new" data-rec-name="${esc(p.name)}">Not this player</button>` : "",
+        ["linked", "newcomer"].includes(p.how) ? `<button type="button" class="link-btn" data-rec-undo="${esc(p.name)}">undo</button>` : "",
+      ].join("");
+      return `<li class="pc-row pc-${p.status}">
+        <span class="pc-dot" title="${esc(PC_LABEL[p.status])}"></span>
+        <div class="pc-main">
+          <div><b>${esc(p.name)}</b>${p.impact ? ` <span class="pc-tag">Impact</span>` : ""}${p.record && p.record !== p.name ? ` <span class="muted">→ ${esc(p.record)}</span>` : ""}
+            <span class="pc-tag pc-tag-${p.status}">${esc(PC_LABEL[p.status])}</span></div>
+          <div class="small muted">${p.id ? `${esc(fmtCounts(p.matches))} · last played ${esc(recDate(p.last))} · ` : ""}${esc(p.how_text)}${p.notes.length ? ` · ${p.notes.map(esc).join(" · ")}` : ""}</div>
+          ${acts ? `<div class="pc-acts">${acts}<div class="rec-out"></div></div>` : ""}
+        </div></li>`;
+    };
+    // Find record puts its list in the next sibling: keep each Find button right before its own output box
+    const open = box.open;
+    box.innerHTML = `<summary class="pc-sum pc-sum-${level}"><span class="pc-dot"></span><span><b>Player check</b> · ${bits.join(" · ")}</span></summary>
+      <div class="pc-grid">${r.sides.map((sd) => `<div><h4>${esc(sd.team)}</h4><ul class="pc-list">${sd.players.map((p) => row(p, sd.code)).join("")}</ul></div>`).join("")}</div>
+      <p class="muted small">Green: the record is sure · grey: no record in ${F}, counted as an average newcomer · amber: a guess worth a look (Confirm or pick another with Find record) · red: no record at all, or two players on one record.</p>`;
+    box.open = open || level === "missing";
+    box.querySelectorAll(".pc-acts [data-rec-find]").forEach((b) => { const out = b.parentElement.querySelector(".rec-out"); if (out && b.nextElementSibling !== out) b.after(out); });
+    box.hidden = false;
   }
 
   // ------------------------------------------------------------------ share card (feature 12)
@@ -1330,6 +1402,8 @@
       const root = $(cfg.root); if (!root || root.querySelector(".rtabs")) continue;
       const prob = root.querySelector(".prob");
       const strip = document.createElement("div"); strip.className = "rstrip"; strip.id = `${kind}-strip`; prob.after(strip);
+      // "What changed" and the no-record warning sit right under the win bar, in Simple view too
+      for (const id of ["missing", "changed"]) { const el = root.querySelector(`#${kind === "first" ? "r" : "c"}-${id}`); if (el) prob.after(el); }
       const bar = document.createElement("div"); bar.className = "seg-tabs rtabs"; bar.dataset.rtabs = kind;
       bar.innerHTML = cfg.tabs.map(([k, l]) => `<button type="button" data-rtab="${k}">${l}</button>`).join("");
       strip.after(bar);
@@ -1796,8 +1870,8 @@
     el.innerHTML = t.level === "toss-up"
       ? `<b>${esc(t.label)}</b><span>close to a coin flip: the favourite won ${Math.round(t.right_pct)}% ${esc(t.stage_text)}</span>`
       : `<b>${esc(t.label)}</b><span>right ${Math.round(t.right_pct)}% of the time ${esc(t.stage_text)}</span>`;
-    el.title = `When the app gave the favourite this much of a chance ${t.stage_text}, the favourite won ${t.right_pct}% of ${t.matches} ${where} since ${t.test_from}`
-      + (t.few ? ". Few matches, so treat this as a rough guide." : ".");
+    el.title = t.note || (`When the app gave the favourite this much of a chance ${t.stage_text}, the favourite won ${t.right_pct}% of ${t.matches} ${where} since ${t.test_from}`
+      + (t.few ? ". Few matches, so treat this as a rough guide." : "."));
     if (t.few) el.insertAdjacentHTML("beforeend", `<i>few matches</i>`);
   }
   function syncScore() {
@@ -1836,10 +1910,81 @@
       if (record) recordFirstPoint(r, at, seq === predictSeq);  // "what if" previews don't go on the innings chart
       if (seq !== predictSeq) return;  // a newer ball was tapped while this was on its way: show only the latest
       renderResult(r); renderFirstWorm(r);
+      if (save) showWhatChanged(r, seq); else $("#r-changed").hidden = true;
       if (save && window.matchMedia("(max-width: 1020px)").matches) $("#result-panel").scrollIntoView({ behavior: "smooth" });
     } catch (err) { showError(`Prediction failed: ${err.message}`); }
     finally { btn.disabled = false; }
   }
+  // ---- What changed: the same match predicted again, against your last save of it (score, XIs, conditions,
+  // and player records that were found or linked since), each with the points it moved
+  async function showWhatChanged(r, seq) {
+    const box = $("#r-changed"); box.hidden = true;
+    let w;
+    try { w = await api("/api/what-changed", payload(false)); } catch { return; }
+    if (seq !== predictSeq || !w.found || !w.steps.length || state.stage === "chase") return;
+    const bs = teamStyle(r.batting_code), cs = teamStyle(r.chasing_code);
+    const pill = (pts) => {
+      if (Math.abs(pts) < 0.5) return `<span class="pill neutral">no change</span>`;
+      const s = pts > 0 ? bs : cs;
+      return `<span class="pill" style="background:linear-gradient(135deg, ${s.c1}, ${s.c2})">+${Math.abs(pts).toFixed(1)} ${esc(s.code)}</span>`;
+    };
+    const when = w.at.slice(11, 16); const day = w.at.slice(0, 10) === new Date().toLocaleDateString("en-CA") ? "" : ` on ${fmtDate(w.at.slice(0, 10))}`;
+    box.innerHTML = `<p class="small"><b>What changed</b> since your save at ${esc(when)}${esc(day)}:
+        ${esc(w.batting)} ${w.then_pct.toFixed(0)}% then, ${w.now_pct.toFixed(0)}% now</p>
+      <ul class="changed-list">${w.steps.map((s) => `<li><span>${esc(s.text)}</span>${pill(s.pts)}</li>`).join("")}</ul>`;
+    box.hidden = false;
+  }
+
+  // ---- players with no record: named on the result, with Find record to link the right player in the data
+  function renderMissing(id, r, details) {
+    const box = $(id); if (!box) return;
+    const miss = details?.players_missing || {}, linked = details?.players_linked || {};
+    const sides = [["batting", r.batting_team, r.batting_code], ["chasing", r.chasing_team, r.chasing_code]];
+    const rows = [];
+    for (const [side, name, code] of sides) {
+      const m = miss[side] || [];
+      if (m.length) rows.push(`<p class="small miss-warn"><b>No record for ${m.length} ${esc(name)} player${m.length === 1 ? "" : "s"}:</b> ${m.map(esc).join(", ")}.
+        ${m.length === 1 ? "This player counts" : "They count"} as an average player, so a real record could move this by several points.</p>
+        ${PUBLIC ? "" : `<div class="rec-list">${m.map((n) => `<div class="rec-item"><button type="button" class="chip-btn" data-rec-find="${esc(n)}" data-rec-team="${esc(code)}">Find record: ${esc(n)}</button><div class="rec-out"></div></div>`).join("")}</div>`}`);
+      const l = linked[side] || [];
+      if (l.length && !PUBLIC) rows.push(`<p class="small muted">Records you linked (${esc(name)}): ${l.map((n) => `${esc(n)} <button type="button" class="link-btn" data-rec-undo="${esc(n)}">undo</button>`).join(" · ")}</p>`);
+    }
+    box.innerHTML = rows.join(""); box.hidden = !rows.length;
+    box.classList.toggle("info-only", !box.querySelector(".miss-warn"));  // only links you made: a plain note, not a warning
+  }
+  const recDate = (d) => d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "–";
+  async function relinkDone(msg) {
+    toast(msg); pcheckKey = "";  // the Player check shows the new link
+    try { state.config = await api(`/api/config?mode=${state.mode}`); } catch { /* the prediction below still uses the link */ }
+    if (typeof renderXI === "function") renderXI();
+    if (state.stage === "chase") scheduleChase(); else if (state.hasResult) predict(false);
+  }
+  document.addEventListener("click", async (e) => {
+    let b;
+    if ((b = e.target.closest?.("[data-rec-find]"))) {
+      const out = b.nextElementSibling; out.innerHTML = `<p class="muted small">Looking in the match data…</p>`;
+      try {
+        const r = await api("/api/player-candidates", { name: b.dataset.recFind, team: b.dataset.recTeam, mode: state.mode });
+        out.innerHTML = r.candidates.length ? `<ul class="rec-cands">${r.candidates.map((c) => `<li><span><b>${esc(c.name)}</b>
+            · ${Object.entries(c.matches).map(([f, n]) => `${n} ${f.toUpperCase()}${n === 1 ? "" : "s"}`).join(", ")} · last played ${esc(recDate(c.last))}
+            ${c.teams.length ? `· ${c.teams.map(esc).join(", ")}` : ""}${c.for_team ? ` <span class="xr-tag ok">played for this team</span>` : ""}</span>
+            <button type="button" class="chip-btn" data-rec-use="${esc(c.id)}" data-rec-name="${esc(r.name)}">Use this record</button></li>`).join("")}</ul>
+            <p class="muted small">Not one of these? Leave it: the player stays counted as average.</p>`
+          : `<p class="muted small">Nobody with this name is in the match data yet, so the player stays counted as average.</p>`;
+      } catch (err) { out.innerHTML = `<p class="small">${esc(err.message)}</p>`; }
+      return;
+    }
+    if ((b = e.target.closest?.("[data-rec-use]"))) {
+      try { await api("/api/player-link", { name: b.dataset.recName, id: b.dataset.recUse }); await relinkDone(b.dataset.recUse === "new" ? `${b.dataset.recName}: counted as a newcomer` : `${b.dataset.recName}: record linked`); }
+      catch (err) { toast(err.message); }
+      return;
+    }
+    if ((b = e.target.closest?.("[data-rec-undo]"))) {
+      try { await api("/api/player-link", { name: b.dataset.recUndo, id: null }); await relinkDone(`${b.dataset.recUndo}: link removed`); }
+      catch (err) { toast(err.message); }
+    }
+  });
+
   let liveTimer = null;
   function livePredict() {
     if (state.stage === "chase") {  // live chase: teams / venue / format / XI changes refresh the chase
@@ -1856,6 +2001,33 @@
 
   function clearResult() { state.hasResult = false; $("#result").hidden = true; $("#chase-result").hidden = true; $("#result-empty").hidden = false; }
 
+  // "Preview and innings break agree" / "Careful" (T20 internationals only, server: webapp._preview_agreement): a big
+  // card saying whether the preview's pick and the innings-break pick are the same team, and how such matches went.
+  function renderAgree(a, code) {
+    const box = $("#r-agree"); if (!box) return;
+    if (!a) { box.hidden = true; box.innerHTML = ""; return; }
+    const agree = a.kind !== "careful";
+    const s = teamStyle(code);
+    const per10 = Math.round(a.pct / 10);
+    const groupWord = a.group === "full" ? "between full members" : "with an associate side";
+    const band = a.band ? ` and the innings break said ${a.band}% or more` : "";
+    box.classList.toggle("careful", !agree);
+    box.style.setProperty("--c1", s.c1); box.style.setProperty("--c2", s.c2);
+    const text = agree
+      ? `In unseen T20 internationals ${groupWord}, when both picks were the same team${band}, that team won
+        ${a.right} of ${a.matches} (${Math.round(a.pct)}%).${a.band ? ` All agreeing matches: ${a.base_right} of ${a.base_matches} (${Math.round(a.base_pct)}%).` : ""}`
+      : `The preview picked ${esc(a.preview_team)}. In unseen T20 internationals ${groupWord}, when the two picks were different teams${band},
+        the innings-break team won only ${a.right} of ${a.matches} (${Math.round(a.pct)}%), less often than usual.${a.band ? ` All such matches: ${a.base_right} of ${a.base_matches} (${Math.round(a.base_pct)}%).` : ""}`;
+    box.innerHTML = `
+      <div class="ag-top"><span class="ag-tick" aria-hidden="true">${agree ? "✓" : "!"}</span>
+        <div><p class="ag-eyebrow">${agree ? "Preview and innings break agree" : "Careful: preview and innings break disagree"}</p>
+          <h3 class="ag-team"><span class="team-badge" id="r-agree-badge"></span>${esc(a.team)}</h3></div></div>
+      <div class="ag-nums"><b>${a.right}</b><span>of ${a.matches} won</span><em>about ${per10} in 10</em></div>
+      <p class="ag-text">${text}</p>
+      <p class="ag-foot">Before the first ball ${esc(a.preview_team)} ${Math.round(a.preview_pct)}% · now ${esc(a.team)} ${Math.round(a.break_pct)}% · matches Jan 2025 – Nov 2026 · doesn't change the prediction</p>`;
+    paintBadge($("#r-agree-badge"), code);
+    box.hidden = false;
+  }
   function renderResult(r) {
     // same for a first-innings answer that arrives after you moved to Live chase or picked other teams
     if (state.stage === "chase" || r.batting_code !== state.batting || r.chasing_code !== state.chasing) return;
@@ -1863,10 +2035,13 @@
     $("#result-empty").hidden = true; $("#result").hidden = false;
     const winnerCode = r.winner === r.batting_team ? r.batting_code : r.chasing_code;
     const winPct = Math.max(r.batting_pct, r.chasing_pct);
-    $("#r-verdict").textContent = `${r.verdict} · ${winPct.toFixed(0)}% chance`;
+    $("#r-verdict").textContent = r.trust && r.trust.level === "toss-up" && r.verdict === "Toss-up"  // the badge says coin flip: the % is only the model's
+      ? `${r.verdict} · model says ${winPct.toFixed(0)}%` : `${r.verdict} · ${winPct.toFixed(0)}% chance`;
     paintTrust("#r-trust", r.trust);
     const sure = $("#r-sure-note");  // very sure ODI calls: how such calls really went (an honest note, see webapp.sure_odi_note)
     if (sure) { sure.hidden = !r.sure_note; sure.textContent = r.sure_note ? r.sure_note.text : ""; }
+    paintBlend("#r-blend-note", r.blend, r.chasing_team);
+    paintNote("#r-data-note", r.data_note);
     paintBadge($("#r-badge"), winnerCode); setHero("first", winnerCode, winPct);
     $("#r-winner").textContent = r.winner;
     const fmt = r.input.format.toUpperCase();
@@ -1882,6 +2057,7 @@
     bb.style.width = `${r.batting_pct}%`; cb.style.width = `${r.chasing_pct}%`;
     $("#r-bat-pct").textContent = r.batting_pct >= 12 ? `${r.batting_pct.toFixed(0)}%` : "";
     $("#r-chase-pct").textContent = r.chasing_pct >= 12 ? `${r.chasing_pct.toFixed(0)}%` : "";
+    renderAgree(r.agree, winnerCode);
 
     const d = r.details || {};
     const f = d.factors || {};
@@ -1913,6 +2089,7 @@
       $("#r-factors").innerHTML = `<li><span class="factor-icon">${ICONS.score}</span><span class="factor-text"><strong>Original formula</strong><span>The ML model doesn't cover this case, so the hand-tuned formula was used.</span></span><span class="pill neutral">formula</span></li>`;
       $("#r-model").innerHTML = `Predicted by the <b>original formula</b>. <a href="#accuracy">See model accuracy →</a>`;
     }
+    renderMissing("#r-missing", r, d.engine === "ml" ? d : null);
     $("#r-explain").innerHTML = (r.explanation || []).map((t) => `<li>${esc(t)}</li>`).join("");
     renderProjection(r);
     renderPhaseTracker("first"); renderBowlLog("first"); scheduleResources("first"); schedulePar("first", PG.first ? 50 : 400);
@@ -2062,6 +2239,7 @@
   // get the grid ready as soon as teams / XIs / venue are set (before Predict), so its numbers appear straight away
   let pgPrefetchTimer = null;
   function prefetchPar() {
+    if (!PUBLIC) return; // Desktop calculates the grid when a prediction needs it.
     clearTimeout(pgPrefetchTimer);
     pgPrefetchTimer = setTimeout(async () => {
       if (!state.config || !state.batting || !state.chasing) return;
@@ -2778,11 +2956,32 @@
     try {  // (browsers only allow a buzz right after a real tap)
       if (document.documentElement.classList.contains("m-phone") && navigator.userActivation?.isActive !== false) navigator.vibrate?.(kind === "W" ? [35, 50, 35] : kind === "6" ? 30 : 12);
     } catch { /* no vibration */ }
+    const pad = $(stage === "chase" ? "#chase-step .ball-pad" : "#first-ball-pad");
+    if (pad) (kind === "W" ? stumpsFx : boundaryArc)(pad, kind);
     if (kind === "4") return;
     const res = $(stage === "chase" ? "#chase-result" : "#result");  // .result is position: relative on every screen
     if (!res || res.hidden) return;
     const fx = document.createElement("i"); fx.className = `ball-flash ${kind === "W" ? "wkt" : "six"}`; fx.setAttribute("aria-hidden", "true");
     res.append(fx); setTimeout(() => fx.remove(), 800);
+  }
+  // a boundary draws the ball's flight above the ball buttons: a four skims low to the rope, a six climbs over it
+  function boundaryArc(pad, kind) {
+    const six = kind === "6";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", `bound-arc ${six ? "six" : "four"}`); svg.setAttribute("viewBox", "0 0 200 60");
+    svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+    const d = six ? "M14 56 Q 100 -34 190 22" : "M14 56 Q 100 40 190 50";
+    svg.innerHTML = `<path d="${d}" pathLength="100" /><circle r="3.2" cx="0" cy="0"><animateMotion dur=".7s" fill="freeze" path="${d}" calcMode="spline" keyTimes="0;1" keySplines=".25 .6 .4 1" /></circle>`;
+    pad.append(svg); setTimeout(() => svg.remove(), 1100);
+  }
+  // a wicket knocks the stumps and bails flying
+  function stumpsFx(pad) {
+    const box = document.createElement("div"); box.className = "stumps-fx"; box.setAttribute("aria-hidden", "true");
+    box.innerHTML = [["-14px", "-30deg", "-26px"], ["2px", "8deg", "-36px"], ["16px", "34deg", "-24px"]]
+      .map(([x, r, y]) => `<i class="stump" style="--x:${x};--r:${r};--y:${y}"></i>`).join("")
+      + [["-30px", "-200deg", "-46px"], ["30px", "220deg", "-50px"]]
+        .map(([x, r, y]) => `<i class="bail" style="--x:${x};--r:${r};--y:${y}"></i>`).join("");
+    pad.append(box); setTimeout(() => box.remove(), 1000);
   }
   function burst(text, kind, pad) {  // a short "FOUR!" / "SIX!" / "OUT!" pop above the ball buttons
     const el = document.createElement("div");
@@ -2854,7 +3053,7 @@
       const r = await api("/api/chase", {
         mode: state.mode, format: state.format, batting: state.batting, chasing: state.chasing, venue: state.venue,
         par: state.par || null, target: chase.target, runs: at.runs, wickets: at.wickets, overs: Number(oversText(at.balls)),
-        ...xiPayload(), save,
+        ...xiPayload(), ...firstEnd(), save,
       });
       // timeline: one point per ball count, in ball order; going back (undo) removes later points
       if (seq === chase.seq) chase.timeline = chase.timeline.filter((p) => p.balls < at.balls);
@@ -3038,6 +3237,21 @@
     } catch (err) { btn.disabled = false; btn.textContent = "Save this match"; toast(`Couldn't save (${err.message}).`); }
   }
 
+  // innings break: the number shown is the average of the first-innings model and the live chase model before the
+  // first ball (the same on Predict and on Live chase at 0 balls; webapp.predict)
+  // a side with no match data of its own (Afghanistan: Cricsheet doesn't publish its matches; webapp.stand_in_note)
+  function paintNote(sel, text) { const el = $(sel); if (el) { el.hidden = !text; el.textContent = text || ""; } }
+  function paintBlend(sel, b, chasing) {
+    const el = $(sel); if (!el) return;
+    el.hidden = !b;
+    el.textContent = b ? `Average of the two models: first-innings ${chasing} ${b.first_innings.toFixed(0)}%, live chase ${b.chase_model.toFixed(0)}%. From the first ball of the chase, the chase model alone.` : "";
+  }
+  // how the first innings ended, when the chase target came from it (Live chase before the first ball shows the same
+  // averaged number as Predict at the innings break)
+  function firstEnd() {
+    const done = state.wickets >= 10 || state.balls >= maxBalls();
+    return done && state.runs + 1 === chase.target ? { first_wickets: state.wickets, first_overs: Number(oversText(state.balls)) } : {};
+  }
   function renderChase(r) {
     // an answer that arrives late (you switched to First innings, or picked other teams meanwhile) is out of date: drop it
     if (state.stage !== "chase" || r.batting_code !== state.batting || r.chasing_code !== state.chasing) return;
@@ -3051,6 +3265,8 @@
     if (winnerCode) paintBadge($("#c-badge"), winnerCode); $("#c-badge").hidden = !winnerCode;
     setHero("chase", winnerCode, r.status === "live" ? (winnerCode === r.chasing_code ? r.chase_pct : 100 - r.chase_pct) : null);
     $("#c-winner").textContent = r.status === "live" ? r.winner : r.verdict;
+    paintBlend("#c-blend-note", r.status === "live" ? r.blend : null, r.chasing_team);
+    paintNote("#c-data-note", r.status === "live" ? r.data_note : null);
     const prevEq = chase.eqShown; chase.eqShown = r.status === "live" ? { need: e.runs_needed, left: e.balls_left, key: chaseKey() } : null;
     $("#c-equation").innerHTML = r.status === "live"
       ? `${esc(r.chasing_team)} <b>${e.runs}/${e.wickets}</b> (${e.overs_text}) · need <b class="eq-need">${e.runs_needed}</b> off <b class="eq-left">${e.balls_left}</b> balls · RRR <b>${e.required_rate ?? "–"}</b> · CRR <b>${e.current_rate ?? "–"}</b> · <b>${e.wickets_in_hand}</b> wickets left`
@@ -3090,9 +3306,10 @@
           `<span class="pill neutral">par ${state.par - modelPar() >= 0 ? "+" : ""}${state.par - modelPar()}</span>`]] : []),
         ...(r.conditions?.dew ? [[ICONS.rating, `${r.conditions.dew.label} (your input)`, "Fades as the chase goes on", r.conditions.dew.chase_pts]] : []),
       ].map(([icon, title, sub, pts, pill]) => `<li><span class="factor-icon">${icon}</span><span class="factor-text"><strong>${title}</strong><span>${esc(sub)}</span></span>${pill || toward(pts)}</li>`).join("");
+      renderMissing("#c-missing", r, r);
       $("#c-model").innerHTML = `Live chase model (<b>${esc(r.model_label)}</b>)${r.test_accuracy ? `, right <b>${(r.test_accuracy * 100).toFixed(1)}%</b> of the time across unseen 2025–26 chases` : ""}. <a href="#accuracy">See chase accuracy →</a>`;
     } else {
-      $("#c-factors").innerHTML = ""; $("#c-model").innerHTML = `Press <b>New chase</b> to start another one.`;
+      $("#c-factors").innerHTML = ""; $("#c-missing").hidden = true; $("#c-model").innerHTML = `Press <b>New chase</b> to start another one.`;
     }
   }
 
@@ -3823,6 +4040,24 @@
       }).join("")}</ul>`;
     box.hidden = false;
   }
+  // 95% ranges: how far each "right" figure could move by luck alone, given how many unseen matches it rests on
+  function rangesSection() {
+    const R = accCache.ranges; const groups = Object.entries(R?.groups || {});
+    if (!groups.length) return "";
+    const cell = (x) => x && x.n ? `<b>${Math.round(x.pct)}%</b> <span class="n">${Math.round(x.lo)}–${Math.round(x.hi)}%</span>` : "–";
+    const rows = groups.map(([comp, g]) => {
+      const seasons = Object.entries(g.seasons || {}).map(([yr, s]) => `<tr class="sub"><td>${esc(yr)} <span class="n">· ${s.matches} matches</span></td><td>${cell(s.innings_break)}</td><td>${cell(s.pre_match)}</td><td>${cell(s.chase_10)}</td></tr>`).join("");
+      return `<tr><td><b>${esc(comp)}</b> <span class="n">· ${g.matches} matches</span></td><td>${cell(g.innings_break)}</td><td>${cell(g.pre_match)}</td><td>${cell(g.chase_10)}</td></tr>${seasons}`;
+    }).join("");
+    const ipl = R.groups.IPL?.innings_break;
+    return `<section class="panel section">
+        <h2>How sure are these figures?</h2>
+        <p class="muted">Each figure with its 95% range: how far it could move by luck alone with that many matches (unseen matches ${esc(fd(R.test_from))} → ${esc(fd(R.data_through))}).
+        ${ipl ? `The IPL's ${ipl.n} matches give a wide range (${Math.round(ipl.lo)}–${Math.round(ipl.hi)}%), so a few points' change there can be luck. ` : ""}Judge changes over several seasons, not one.</p>
+        <div class="table-wrap"><table class="acc ranges"><thead><tr><th>Competition</th><th>Innings break</th><th>Before the match</th><th>Chase after 10 overs <span class="n">(ODI 25)</span></th></tr></thead><tbody>${rows}</tbody></table></div>
+      </section>`;
+  }
+
   function renderAccuracy() {
     renderHealth(accCache.health);
     const rep = accCache.report;
@@ -3912,6 +4147,8 @@
           <div class="callout" style="margin-top:14px">When the model says <b>80–90%</b>, the team won <b>${esc(cal.find((c) => c.bucket.startsWith("80"))?.actual ?? "–")}%</b> of the time. The biggest gap is in the ${esc(worst.bucket)} group (${worst.predicted}% said vs ${worst.actual}% actual, ${worst.matches} matches).</div>
         </section>
       </div>
+
+      ${rangesSection()}
 
       ${tossSection(rep)}
 
@@ -4223,6 +4460,9 @@
     try { histData = await api("/api/history", PUBLIC ? {} : undefined); } catch (err) { $("#history-body").innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
     if (!PUBLIC) { try { histBackups = (await api("/api/history/backups")).backups || []; } catch { histBackups = []; } }
     renderHistory();
+    if (!PUBLIC) {  // did your pitch / dew calls help the pick? (re-runs older saves once, so it comes a moment later)
+      api("/api/history/conditions").then((r) => { condData = r; const el = $("#cond-calls"); if (el) el.innerHTML = condCallsHTML(r); }).catch(() => {});
+    }
   }
   // backups of the saved predictions (a copy a day, and one before every Clear all): list + Restore
   function backupsHTML() {
@@ -4248,7 +4488,7 @@
     const groups = [];
     const byKey = new Map();
     items.forEach((h) => {
-      const k = h.match_key || h.timestamp;
+      const k = `${h.match_key || h.timestamp}${h.auto ? "#model" : ""}`;  // a model check saved from Replay: its own card beside yours
       if (!byKey.has(k)) { const g = []; byKey.set(k, g); groups.push(g); }
       byKey.get(k).push(h);
     });
@@ -4297,6 +4537,7 @@
       ${formatPiesHTML(counted)}
       ${trackerHTML(s.tracker, s.all)}
       ${pitchCallsHTML(s.pitch)}
+      <div id="cond-calls">${condCallsHTML(condData)}</div>
       <div class="seg-tabs" id="hist-filter">${[["all", `All matches (${groups.length})`], ["checked", `Checked (${nChecked})`], ["waiting", `Waiting (${nWaiting})`]]
         .map(([k, l]) => `<button type="button" data-hf="${k}" class="${k === histFilter ? "active" : ""}">${l}</button>`).join("")}</div>
       <div class="hist-list">${shownGroups.length ? datedListHTML(shownGroups) : `<div class="panel empty">Nothing here.</div>`}</div>
@@ -4367,6 +4608,26 @@
     </section>`;
   }
   // ---- your pitch calls (Flat / Green / Dry / Slow) against what the first innings actually made
+  // ---- your pitch and dew calls: the pick with them against the same prediction without them (webapp.conditions_check)
+  let condData = null;
+  function condCallsHTML(c) {
+    if (!c || (!c.matches && !c.waiting)) return "";
+    const n = c.matches; const pc = (k) => (n ? Math.round((k / n) * 100) : 0);
+    const bar = (label, k) => `<div class="tk-row"><span>${label}</span><span class="tk-bar"><i style="width:${pc(k)}%"></i></span>
+      <b>${n ? `${pc(k)}%` : "–"}</b><small>${k}/${n} right</small></div>`;
+    const changed = c.changed.map((r) => `<li>${esc(r.teams)} <small class="muted">· ${esc(fd(r.date))} · ${esc([r.pitch !== "Balanced" ? r.pitch : "", r.dew !== "No effect" ? r.dew : ""].filter(Boolean).join(", "))}</small>
+      — chasers ${Math.round(r.without)}% → <b>${Math.round(r.with)}%</b> with your call: ${r.helped ? `<span class="good">the call was right ✓</span>` : `<span class="bad">the call was wrong ✗</span>`}</li>`).join("");
+    const diff = c.right_with - c.right_without;
+    return `<section class="panel section tracker cond-calls">
+      <div><p class="eyebrow">Pitch & dew calls</p><h2>Did your calls help the pick?</h2>
+      <p class="muted small">Each settled prediction where you set the pitch or dew, against the same prediction with the pitch Balanced and no dew call. A match saved several times with the same setup counts once.</p></div>
+      ${n ? bar("With your calls", c.right_with) + bar("Without them", c.right_without) : ""}
+      <p class="small">${n ? `${diff > 0 ? `Your calls added ${diff} right pick${diff === 1 ? "" : "s"}` : diff < 0 ? `Your calls cost ${-diff} right pick${diff === -1 ? "" : "s"}` : "Your calls made no difference to the picks"}${c.avg_shift != null ? `; on average they moved the chasers' chance by ${c.avg_shift} points` : ""}.` : "No settled predictions with a call yet."}
+        ${c.waiting ? ` ${c.waiting} more waiting for a result.` : ""}</p>
+      ${changed ? `<p class="small"><b>Picks your calls changed</b></p><ul class="cond-changed small">${changed}</ul>` : ""}
+      ${n < c.enough ? `<p class="tk-note">${n} of the about ${c.enough} settled matches needed to judge. Until then one or two matches decide the difference, so keep the calls as they are (Data tab → Tuning sets their size).</p>` : ""}
+    </section>`;
+  }
   function pitchCallsHTML(p) {
     if (!p || !Object.keys(p.by_call || {}).length) return "";
     const rows = Object.entries(p.by_call).map(([k, r]) => {
@@ -4408,16 +4669,24 @@
     const bucket = (h) => (h.type === "chase" || h.stage === "chase" ? "chase" : before(h) ? "before" : "first");
     const latest = { before: new Map(), first: new Map(), chase: new Map() };
     saves.forEach((h) => {
-      const k = h.match_key || h.timestamp; const m = latest[bucket(h)];
-      if (!m.has(k) || String(h.timestamp) > String(m.get(k).timestamp)) m.set(k, h);
+      const k = h.match_key || h.timestamp; const m = latest[bucket(h)]; const o = m.get(k);
+      // your own save of a match beats a model check of it saved from Replay; otherwise the latest save
+      if (!o || (o.auto && !h.auto) || (!o.auto === !h.auto && String(h.timestamp) > String(o.timestamp))) m.set(k, h);
     });
     // before the match: where you didn't save a call of your own, the model's archived call for that match counts (as a
     // model check: not with "Your predictions" on the switch)
     let archived = 0;
+    // your own saves also keep the preview's pick for that match from when you saved ("yours"): they count here as
+    // yours, right away (waiting until the result is in)
+    saves.forEach((h) => {
+      const k = h.match_key || h.timestamp;
+      if (!h.pre_call || !h.pre_call.yours || h.auto || latest.before.has(k)) return;
+      latest.before.set(k, { timestamp: "", outcome: { status: h.pre_call.right == null ? "waiting" : h.pre_call.right ? "right" : "wrong" } });
+    });
     if (histSource !== "yours") {
       saves.forEach((h) => {
         const k = h.match_key || h.timestamp;
-        if (!h.pre_call || latest.before.has(k)) return;
+        if (!h.pre_call || h.pre_call.yours || latest.before.has(k)) return;
         latest.before.set(k, { timestamp: "", outcome: { status: h.pre_call.right ? "right" : "wrong" }, archived: true }); archived += 1;
       });
     }
@@ -4451,7 +4720,7 @@
         ${pie("chase", "Live chase", pct(bench.chase), "")}
       </div>
       <p class="muted small">Each match counts once in each pie (its latest save at that stage); waiting matches count when the result is in, and practice runs are left out.
-        Before the match also uses the model's own archived call where you didn't save one: made with only what was known before that match (from the match data, matches it never trained on).</p>
+        Before the match also counts the preview's pick kept with each first-innings save of yours, and the model's own archived call where there is neither: made with only what was known before that match (from the match data, matches it never trained on).</p>
     </section>`;
   }
   function formatPiesHTML(counted) {
@@ -4496,10 +4765,12 @@
       else { const r = { groups: [g], last: d, fmt: String(h.format || "").toUpperCase() }; open.set(k, r); runs.push(r); }
     }
     for (const r of runs) {
-      if (r.groups.length < 2) continue;
-      const n = r.groups.length; const kind = r.fmt === "ODI" ? "ODIs" : r.fmt === "T20" ? "T20s" : "matches";
-      const span = `${fd(matchDay(r.groups[0]))} to ${fd(matchDay(r.groups[n - 1]))}`;
-      r.groups.forEach((g, i) => labels.set(g, `${ordinal(i + 1)} of ${n} ${kind} between these teams (${span})`));
+      // count matches, not cards: your saves and a model check of the same match are one match
+      const keys = [...new Set(r.groups.map((g) => g[0].match_key || g[0].timestamp))];
+      if (keys.length < 2) continue;
+      const n = keys.length; const kind = r.fmt === "ODI" ? "ODIs" : r.fmt === "T20" ? "T20s" : "matches";
+      const span = `${fd(matchDay(r.groups[0]))} to ${fd(matchDay(r.groups[r.groups.length - 1]))}`;
+      r.groups.forEach((g) => labels.set(g, `${ordinal(keys.indexOf(g[0].match_key || g[0].timestamp) + 1)} of ${n} ${kind} between these teams (${span})`));
     }
     return labels;
   }
@@ -4556,7 +4827,7 @@
         <span>${esc(fd(String(h.timestamp).slice(0, 16)))} · ${esc(h.format)} · ${h.type === "chase" ? "live chase · " : ""}${h.saved_from === "preview" ? "saved from the match preview · " : ""}${esc((h.model || "formula").replace(/^ML (chase )?\((.*)\)$/, "$2"))}</span>
         <span class="outcome ${cls}"><b>${icon} ${label}</b> · ${esc(h.outcome.detail || "")}${h.outcome.source === "you" ? "" : ""}</span>
         ${h.pitch_check ? `<span class="pitch-check pc-${esc(h.pitch_check.status)}"><b>Pitch call</b> · ${esc(h.pitch_check.detail)}</span>` : ""}
-        ${h.pre_call ? `<span class="pre-call ${h.pre_call.right ? "ok" : "no"}"><b>Model before the match</b> · ${esc(h.pre_call.team)} ${Math.round(h.pre_call.pct)}% · ${h.pre_call.right ? "✓ right" : "✗ wrong"}</span>` : ""}
+        ${h.pre_call ? `<span class="pre-call ${h.pre_call.right == null ? "wait" : h.pre_call.right ? "ok" : "no"}"><b>${h.pre_call.yours ? "Preview before the match" : "Model before the match"}</b> · ${esc(h.pre_call.team)} ${Math.round(h.pre_call.pct)}%${h.pre_call.yours && h.pre_call.team !== h.predicted_winner ? " · a different pick from this one" : ""} · ${h.pre_call.right == null ? "waiting for the result" : h.pre_call.right ? "✓ right" : "✗ wrong"}</span>` : ""}
         <div class="hist-actions">
         ${h.type === "chase" && ["right", "wrong", "no_result"].includes(h.outcome.status) ? "" /* chase over: nothing to continue */ : `<button type="button" class="hist-open" data-open="${esc(h.timestamp)}" title="Open this prediction on the Predict page, with the same teams, ground, conditions and XIs">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>${h.type === "chase" ? "Continue chase" : savedBeforeBall(h) ? "Continue at the innings break" : "Open"}</button>`}
@@ -4636,6 +4907,33 @@
   // at each point. The chart draws itself as the match goes: the future is hidden until it happens.
   const rp = { sort: "", comp: null, q: "", data: null, t: 0, playing: false, speed: 1, raf: 0, last: 0, seq: 0, started: false };
   const RP_L = 50, RP_R = 16, RP_T = 34, RP_B = 46;
+  function bindReplaySave(provider, match) {
+    const btn = $("#rp-save");
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = "Checking History…";
+      try {
+        const payload = { provider, id: match.id };
+        let result = await api("/api/history/save-replay", payload);
+        if (result.needs_scorecard) {
+          if (!confirm(`Get this match’s scorecard for about ${result.cost} CricketData calls and save the model check to History?`)) return;
+          result = await api("/api/history/save-replay", { ...payload, fetch: true });
+        }
+        btn.textContent = "In History";
+        histData = null;
+        const link = document.createElement("a");
+        link.href = "#history"; link.className = "chip-btn"; link.textContent = "Open History";
+        link.onclick = () => { histSource = "both"; histFilter = "all"; try { localStorage.setItem("cwp.histSource", "both"); } catch {} };
+        btn.after(link);
+        toast(result.already ? "The model check for this match is already in History."
+          : result.beside_yours ? "Model check saved to History, next to your own prediction (yours is the one that counts)."
+          : "Model check saved to History.");
+      } catch (err) { toast(err.message); }
+      finally {
+        if (btn.textContent !== "In History") { btn.disabled = false; btn.textContent = "Save to History"; }
+      }
+    };
+  }
   function openReplay() {
     if (rp.comp === null) {
       rp.comp = state.mode === "ipl" ? "ipl" : "";
@@ -4685,12 +4983,14 @@
   }
   function showRecentResult(i) {  // a CricketData result: there's nothing to replay yet, so say what we know
     const m = (rp.recent || [])[i]; if (!m) return;
+    rp.selection = null;
     pauseReplay(); rp.data = null;
     $$("#rp-list .rp-item").forEach((x) => x.classList.toggle("on", x.dataset.rpRecent === String(i)));
     $("#rp-stage").innerHTML = `
       <div class="rp-head">
         <div class="rp-teams"><span class="rp-team">${badgeHTML(m.team1)}<b>${esc(m.team1)}</b></span><span class="vs">v</span><span class="rp-team">${badgeHTML(m.team2)}<b>${esc(m.team2)}</b></span></div>
         <p class="muted small">${esc(fmtDate(m.date))}${m.venue ? ` · ${esc(m.venue)}` : ""}</p>
+        <button type="button" class="chip-btn" id="rp-save">Save to History</button>
       </div>
       <div class="rp-recent-card">
         <small>Result</small><b>${esc(m.result || "Result not known")}</b>
@@ -4700,6 +5000,7 @@
           every point, appears here once Cricsheet publishes it (usually within 1–2 weeks).</p>
       </div>
       <div class="rp-sc" id="rp-sc"></div>`;
+    bindReplaySave("recent", m);
     loadRecentCheck(m);
   }
   // model check at the innings break for a CricketData match: first-innings total, both XIs and the ground go into the
@@ -4741,6 +5042,7 @@
   // "How did the model do lately?": its innings-break call on the last 5 matches of a kind, shown in the Replay panel.
   // Matches in the ball-by-ball data cost nothing; newer ones come from CricketData (about 10 calls each, once).
   async function showLast5(kind, fetchNow = false) {
+    const selection = rp.selection = {};
     pauseReplay(); rp.data = null;
     $$("[data-last5]").forEach((b) => b.classList.toggle("on", b.dataset.last5 === kind));
     $$("#rp-list .rp-item").forEach((b) => b.classList.remove("on"));
@@ -4749,7 +5051,8 @@
     stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
     let r;
     try { r = fetchNow ? await api("/api/last5", { kind }) : await api(`/api/last5?kind=${encodeURIComponent(kind)}`); }
-    catch (err) { stage.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    catch (err) { if (rp.selection === selection) stage.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    if (rp.selection !== selection) return;
     if (!r.ready) { stage.innerHTML = `<div class="empty">The match archive isn't ready yet. Try again in a minute.</div>`; return; }
     const pct = r.checked ? Math.round((r.right / r.checked) * 100) : null;
     const left = r.budget - r.hits_today;
@@ -4814,12 +5117,14 @@
     if (fetchNow) toast(r.note || "Done");
   }
   async function loadReplayMatch(id) {
+    const selection = rp.selection = {};
     pauseReplay();
     const stage = $("#rp-stage");
     stage.innerHTML = `<div class="rp-wait"><span class="spinner" aria-hidden="true"></span>Loading the match…</div>`;
     let d;
     try { d = await api(`/api/replay?id=${encodeURIComponent(id)}`); }
-    catch (err) { stage.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    catch (err) { if (rp.selection === selection) stage.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    if (rp.selection !== selection) return;
     rp.data = d; rp.t = 0;
     $$("#rp-list .rp-item").forEach((b) => b.classList.toggle("on", Number(b.dataset.rpId) === d.id));
     const A = teamStyle(d.bat), B = teamStyle(d.chase);
@@ -4831,6 +5136,7 @@
           <span class="rp-team">${badgeHTML(d.bat)}<b>${esc(d.bat)}</b></span><span class="vs">v</span><span class="rp-team">${badgeHTML(d.chase)}<b>${esc(d.chase)}</b></span>
         </div>
         <p class="muted small">${esc(fmtDate(d.date))} · ${esc(d.competition)} · ${esc(d.venue || "")}</p>
+        <button type="button" class="chip-btn" id="rp-save">Save to History</button>
         <p class="rp-seen ${d.unseen ? "unseen" : ""}">${d.unseen
           ? "<b>Unseen match.</b> From 2025 on: the model never trained on this one, so this is a fair test."
           : "<b>In the training data.</b> The model learned from matches before 2025, including this one, so it had an easier job here."}</p>
@@ -4862,6 +5168,7 @@
       <div class="rp-turn-list">${d.turning.map((t, k) => `<button type="button" class="rp-turn" data-rp-turn="${t.index}" data-k="${k}">
         <span class="rp-turn-swing" style="color:${t.swing > 0 ? rp.colA : rp.colB}">${t.swing > 0 ? "+" : "−"}${Math.abs(t.swing).toFixed(0)}%</span>
         <span><b>${esc(t.to)}</b> gain · ${t.inn === 1 ? "1st innings" : "chase"}, over ${esc(t.over)}<small>${esc(t.text)}</small></span></button>`).join("")}</div>` : "";
+    bindReplaySave("archive", d);
     drawReplay();
     if (NO_MOTION) { rp.t = d.points.length - 1; drawReplay(); } else playReplay();
     if (window.matchMedia("(max-width: 1020px)").matches) stage.scrollIntoView({ behavior: NO_MOTION ? "auto" : "smooth", block: "start" });
@@ -5176,7 +5483,7 @@
             : rt.state === "error" ? `<p class="form-error">${esc(rt.step)}</p>` : ""}
           ${rt.log && rt.log.length ? `<pre class="log">${esc(rt.log.join("\n"))}</pre>` : ""}
           <button class="action-btn" id="retrain-btn" ${updating || retraining ? "disabled" : ""}>${retraining ? "Retraining…" : "Retrain model"}</button>
-          <p class="muted small">Rebuilds the training data, retrains every model, re-tests them on unseen matches and updates the <a href="#accuracy">accuracy page</a>. Takes about a minute.</p>
+          <p class="muted small">Rebuilds the training data, retrains every model, re-tests them on unseen matches and updates the <a href="#accuracy">accuracy page</a>. Takes a few minutes: it runs on 2 of the processor cores, so the laptop stays cooler and quieter.</p>
         </article>
       </div>
       ${liveResultsHTML(s.live)}`;
@@ -5433,6 +5740,7 @@
       for (const [s, picks] of Object.entries(last.picks)) {
         state.xi[s] = [...new Set(picks.filter(Boolean))].slice(0, 11);
         state.order[s] = true;  // the sheet's order is the batting order
+        state.sheet[s] = state.xi[s].length === 11 ? sheetKey(state.xi[s]) : "";
       }
       renderXI(); livePredict();
     };
@@ -5505,10 +5813,10 @@
     const read = async (s, body, what) => {
       status(s, what);
       try {
-        const r = await api(body.image ? "/api/xi-read-image" : "/api/xi-read",
+        const r = await api(body.url ? "/api/xi-link" : body.image ? "/api/xi-read-image" : "/api/xi-read",
           { ...body, side: s, mode: state.mode, format: state.format, batting: state.batting, chasing: state.chasing });
         if (body.picture) r.from_picture = true;  // read on this device (online copy)
-        if (r.from_picture && r.text) $(`[data-xr-text="${s}"]`).value = r.text;
+        if ((r.from_picture || r.link) && r.text) $(`[data-xr-text="${s}"]`).value = r.text;  // what was read, to check
         const found = Object.values(r.sides).reduce((a, g) => a + g.players.length, 0);
         if (!found) { status(s, "No player names found. Try a clearer picture, or paste the list."); return; }
         const before = { xi: { bat: [...state.xi.bat], chase: [...state.xi.chase] }, order: { ...state.order },
@@ -5520,7 +5828,9 @@
         status(s, "");
         if (!squadLike) apply();
         render();
-        toast(squadLike ? "That's a full squad: your XI wasn't changed" : r.both ? "Both XIs filled from the team sheet" : `${r.teams[s]} XI filled from the team sheet`);
+        if (r.note) status(s, r.note);
+        toast(r.note ? "Playing XIs not out yet: your XIs weren't changed" : squadLike ? "That's a full squad: your XI wasn't changed"
+          : r.link ? "Both Playing XIs filled from CREX" : r.both ? "Both XIs filled from the team sheet" : `${r.teams[s]} XI filled from the team sheet`);
       } catch (err) { status(s, err.message || "Couldn't read that."); }
     };
     // on your PC Windows reads the picture; online this device reads it and sends only the text
@@ -5538,6 +5848,12 @@
       const open = e.target.closest("[data-xi-read]");
       if (open) { const b = box(open.dataset.xiRead); b.hidden = !b.hidden; if (!b.hidden) b.querySelector("textarea").focus(); return; }
       const close = e.target.closest("[data-xr-close]"); if (close) { box(close.dataset.xrClose).hidden = true; return; }
+      const lk = e.target.closest("[data-xr-linkgo]");
+      if (lk) {
+        const s = lk.dataset.xrLinkgo; const url = $(`[data-xr-link="${s}"]`).value.trim();
+        if (!url) { status(s, "Paste the CREX match link first."); return; }
+        read(s, { url }, "Opening the CREX page… (about 15 seconds)"); return;
+      }
       const go = e.target.closest("[data-xr-read]");
       if (go) {
         const s = go.dataset.xrRead; const text = $(`[data-xr-text="${s}"]`).value.trim();
@@ -5600,7 +5916,7 @@
   // saved, so they stay in the squad; the model treats a player with no record as an average newcomer.
   (() => {
     if (!$("[data-sq-open]")) return;
-    if (PUBLIC) { document.querySelectorAll("[data-sq-open]").forEach((b) => { b.hidden = true; }); return; }  // squads are kept on your PC only
+    if (PUBLIC) document.querySelectorAll("[data-sq-latest]").forEach(b => { b.hidden = true; });
     const teamOf = (s) => (s === "bat" ? state.batting : state.chasing);
     const status = (s, t) => { const el = $(`[data-sq-status="${s}"]`); if (el) el.textContent = t; };
     const refresh = async (s, note) => {
@@ -5631,48 +5947,221 @@
           <button type="button" class="chip-btn" data-sq-usexi="${s}" title="Set the ticked players as the XI, in this order (batting order)">Use ticked as the XI</button></div>`;
       out.dataset.result = JSON.stringify(r);
     };
-    // ---- the official squad: for IPL, one tap loads it from Wikipedia (kept up to date from the announcements) and
-    // offers the players the app is missing; for every team, a link to the official site (copy or screenshot it,
-    // then use Team sheet)
-    const IPL_SLUG = { MI: "mumbai-indians", CSK: "chennai-super-kings", RCB: "royal-challengers-bengaluru", KKR: "kolkata-knight-riders",
-      DC: "delhi-capitals", PBKS: "punjab-kings", RR: "rajasthan-royals", SRH: "sunrisers-hyderabad", GT: "gujarat-titans", LSG: "lucknow-super-giants" };
-    const BOARD = { IND: "https://www.bcci.tv/", AUS: "https://www.cricket.com.au/", ENG: "https://www.ecb.co.uk/", NZ: "https://www.nzc.nz/",
-      SA: "https://cricket.co.za/", PAK: "https://www.pcb.com.pk/", SL: "https://www.srilankacricket.lk/", BAN: "https://www.tigercricket.com.bd/",
-      WI: "https://www.windiescricket.com/", AFG: "https://www.cricket.af/" };
-    const officialSite = (code) => state.mode === "ipl" && IPL_SLUG[code] ? `https://www.iplt20.com/teams/${IPL_SLUG[code]}`
-      : BOARD[code] || "https://www.icc-cricket.com/";
+    const requestId = { bat: 0, chase: 0 };
+    const defaultSeries = "https://crex.com/series/indian-premier-league-2026-1PW/team-squad";
+    const squadLink = text => /^\s*(?:https:\/\/)?(?:(?:www\.)?(?:espn)?cricinfo\.com\/series\/[a-z0-9-]+\/(?:squads|[a-z0-9-]+\/series-squads)|crex\.com\/series\/[a-z0-9-]+\/team-squad)\/?(?:[?#]\S*)?\s*$/i.test(text);
+    const cleanSquadLink = link => {
+      const url = link.trim().split(/[?#]/)[0].replace(/\/$/, "");
+      return url.includes("://") ? url : `https://${url}`;
+    };
+    const copiedLinks = text => text.split(/\r?\n/).filter(squadLink);
+    const clipboardLinks = html => {
+      const fragment = document.createElement("template");
+      fragment.innerHTML = html.slice(0, 500000);
+      return [...fragment.content.querySelectorAll("a[href]")];
+    };
+    const clipboardSquadLink = (text, uri, links) => {
+      const choices = new Set([...copiedLinks(text), ...copiedLinks(uri),
+        ...links.map(link => link.getAttribute("href")).filter(squadLink)].map(cleanSquadLink));
+      return choices.size === 1 ? [...choices][0] : "";
+    };
+    const context = s => [state.mode, state.format, teamOf(s), $(`[data-sq-series="${s}"]`).value.trim()].join("|");
     for (const s of ["bat", "chase"]) {
       const first = $(`#xi-sq-${s} .pr-row`); if (!first) continue;
       const row = document.createElement("div"); row.className = "pr-row sq-official";
-      row.innerHTML = `<button type="button" class="chip-btn" data-sq-official="${s}">Official squad</button>
-        <a class="chip-btn" data-sq-site="${s}" target="_blank" rel="noopener noreferrer">Official site ↗</a>
-        <span class="muted small" data-sq-ostatus="${s}" aria-live="polite"></span>`;
+      row.innerHTML = `<label class="sq-link-field"><span>Squad link</span>
+          <input type="url" data-sq-series="${s}" placeholder="Paste a CREX or Cricinfo URL"></label>
+        <button type="button" class="chip-btn sq-paste-link">Paste link</button>
+        <button type="button" class="chip-btn" data-sq-official="${s}">Load squad</button>
+        <a class="chip-btn" data-sq-site="${s}" target="_blank" rel="noopener noreferrer">Open CREX</a>
+        <span class="muted small" data-sq-ostatus="${s}" aria-live="polite"></span>
+        <a class="chip-btn" data-sq-source="${s}" target="_blank" rel="noopener noreferrer" hidden>Open Cricinfo squad</a>`;
+      const input = $("[data-sq-series]", row);
+      const st = $("[data-sq-ostatus]", row);
+      const copyHint = "Paste a squad page address, a Cricinfo player profile URL, or player links copied from one team.";
+      const putLink = link => {
+        input.value = link;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+        st.textContent = "Link pasted. Select Load squad.";
+      };
+      const acceptClipboard = (text, uri, html) => {
+        const links = clipboardLinks(html);
+        const names = new Map();
+        const withdrawn = new Set();
+        const profile = /^(?:(?:https?:\/\/)?(?:www\.)?(?:espn)?cricinfo\.com)?\/cricketers\/([a-z0-9]+(?:-[a-z0-9]+)*)-(\d+)\/?(?:[?#]\S*)?$/i;
+        const slugName = slug => slug.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+        for (const address of (text + "\n" + uri).split(/\s+/)) {
+          const match = profile.exec(address);
+          if (match) names.set(match[2], slugName(match[1]));
+        }
+        for (const link of links) {
+          const href = link.getAttribute("href");
+          const crex = /^https:\/\/crex\.com\/player\/([a-z0-9-]+)-[a-z0-9]+\/?$/i.exec(href);
+          if (crex) names.set(href, crex[1].split("-").map(w => w[0]?.toUpperCase() + w.slice(1)).join(" "));
+          const cricinfo = profile.exec(href);
+          if (cricinfo) {
+            const key = cricinfo[2];
+            const label = link.textContent.trim().replace(/\s+/g, " ");
+            if (label && label.length <= 100 && !profile.test(label) && !label.includes("://")) names.set(key, label);
+            else if (!names.has(key)) names.set(key, slugName(cricinfo[1]));
+            for (let row = link.parentElement; row; row = row.parentElement) {
+              const players = [...row.querySelectorAll('a[href*="/cricketers/"]')];
+              if (players.some(a => a.getAttribute("href") !== href)) break;
+              const marker = [...row.querySelectorAll("span, div, p")].some(node =>
+                node.textContent.trim().toLowerCase() === "withdrawn" && !link.contains(node));
+              if (marker) { withdrawn.add(key); break; }
+            }
+          }
+        }
+        if (!names.size) {
+          const link = clipboardSquadLink(text, uri, links);
+          if (link) { putLink(link); return true; }
+          return false;
+        }
+        if (names.size > 40) {
+          st.textContent = "Copy up to 40 players from one team at a time.";
+          return true;
+        }
+        requestId[s]++;
+        const target = team(teamOf(s));
+        const have = new Set(target.squad.map(p => p.name.toLowerCase()));
+        showOfficial(s, { found: true, team: target.name, season: "Copied player list",
+          players: [...names].filter(([key]) => !withdrawn.has(key)).map(([, name]) =>
+            ({ name, status: "unverified", in_squad: have.has(name.toLowerCase()) ? name : null })),
+          withdrawn: [...withdrawn].map(key => names.get(key)) });
+        st.textContent = `Review the copied names for ${target.name} before adding.`;
+        return true;
+      };
+      const onPaste = e => {
+        const data = e.clipboardData;
+        if (!data) return;
+        if (acceptClipboard(data.getData("text/plain"), data.getData("text/uri-list"), data.getData("text/html"))) {
+          e.preventDefault();
+        } else {
+          st.textContent = copyHint;
+        }
+      };
+      input.addEventListener("paste", onPaste);
+      $(".sq-paste-link", row).addEventListener("click", async () => {
+        const stamp = context(s);
+        const request = requestId[s];
+        let formats;
+        try {
+          if (navigator.clipboard?.read) {
+            const items = await navigator.clipboard.read();
+            const readType = async type => (await Promise.all(items.filter(item => item.types.includes(type))
+              .map(async item => (await item.getType(type)).text()))).join("\n");
+            formats = await Promise.all([readType("text/plain"), readType("text/uri-list"), readType("text/html")]);
+          } else {
+            formats = [await navigator.clipboard.readText(), "", ""];
+          }
+        } catch {
+          if (request === requestId[s] && stamp === context(s)) {
+            st.textContent = "The browser couldn’t read the clipboard. Copy the squad page address and press Ctrl+V in Squad link.";
+            input.focus();
+          }
+          return;
+        }
+        if (request !== requestId[s] || stamp !== context(s)) return;
+        if (!acceptClipboard(...formats)) { input.focus(); st.textContent = copyHint; }
+      });
+      const paste = document.createElement("input");
+      paste.type = "text";
+      paste.placeholder = "Paste a Cricinfo player URL or copied squad players";
+      paste.addEventListener("paste", onPaste);
+      const copyField = document.createElement("label");
+      copyField.className = "sq-copy-field";
+      copyField.innerHTML = "<span>Player links or copied squad list</span>";
+      copyField.append(paste);
       first.before(row);
+      first.before(copyField);
     }
-    const paintSites = () => ["bat", "chase"].forEach((s) => { const a = $(`[data-sq-site="${s}"]`); if (a) a.href = officialSite(teamOf(s)); });
+    const paintSites = () => ["bat", "chase"].forEach(s => {
+      const input = $(`[data-sq-series="${s}"]`);
+      if (input.dataset.mode !== state.mode) {
+        input.value = state.mode === "ipl" ? defaultSeries : "";
+        input.dataset.mode = state.mode;
+      }
+      $(`[data-sq-site="${s}"]`).href = state.mode === "ipl" ? defaultSeries : "https://crex.com/";
+      $(`[data-sq-out="${s}"]`).replaceChildren();
+    });
     const showOfficial = (s, r) => {
       const out = $(`[data-sq-out="${s}"]`);
+      if (r.choices?.length) {
+        out.innerHTML = `<label class="pr-row">Choose a squad for ${esc(team(teamOf(s)).name)}
+          <select data-sq-choices="${s}"><option value="">Select a team squad</option>
+          ${r.choices.map(item => `<option value="${esc(item.url)}">${esc(item.label)}</option>`).join("")}</select></label>`;
+        return;
+      }
       if (!r.found) { out.innerHTML = `<p class="small muted">${esc(r.note || "No official squad found.")}</p>`; return; }
-      const missing = r.players.filter((p) => !p.in_squad);
-      const have = r.players.length - missing.length;
-      out.innerHTML = `<p class="small"><b>${esc(r.team)}</b> · official ${r.season} squad, ${r.players.length} players
-          <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">(Wikipedia)</a> · ${have} already in the app</p>
-        ${missing.length ? `<ul class="sq-list">${missing.map((p) => `<li><label><input type="checkbox" data-sq-opick="${s}" value="${esc(p.name)}" checked>
-            <span>${esc(p.name)}</span> <span class="xr-tag ${p.status === "data" ? "info" : "new"}">${p.status === "data" ? "has a record" : "new: no record yet"}</span></label></li>`).join("")}</ul>
-          <div class="pr-row"><button type="button" class="chip-btn" data-sq-oadd="${s}">Add ${missing.length} to the squad</button></div>`
-          : `<p class="small">Everyone in the official squad is already in the app ✓</p>`}
+      const saved = new Set(team(teamOf(s)).squad.map(p => p.name));
+      const missing = r.players.filter(p => !p.in_squad && !saved.has(p.name));
+      const existing = r.players.filter(p => p.in_squad || saved.has(p.name));
+      out.dataset.context = context(s);
+      out.innerHTML = `<p class="small"><b>${esc(r.team)}</b> · ${esc(r.season)}, ${r.players.length} ${r.players.length === 1 ? "player" : "players"}
+          ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">(${esc(r.source || "CREX")})</a>` : ""}</p>
+        ${missing.length ? `<ul class="sq-list">${missing.map((p) => `<li><label><input type="checkbox" data-sq-opick="${s}" value="${esc(p.name)}" ${p.status === "unverified" ? "" : "checked"}>
+            <span>${esc(p.name)}</span> <span class="xr-tag ${p.status === "data" ? "info" : "new"}">${p.status === "data" ? "has a record" : p.status === "unverified" ? "copied from page" : "new: no record yet"}</span></label></li>`).join("")}</ul>
+          <div class="pr-row"><button type="button" class="chip-btn" data-sq-oadd="${s}">Add selected players</button></div>`
+          : existing.length ? `<p class="small">Everyone in this squad is already in the app ✓</p>` : ""}
+        ${existing.length ? `<details><summary>${existing.length} already in the app</summary>
+          <ul class="sq-list">${existing.map(p => `<li>${esc(p.in_squad || p.name)}</li>`).join("")}</ul></details>` : ""}
         ${r.withdrawn.length ? `<p class="muted small">Withdrawn (not added): ${r.withdrawn.map(esc).join(", ")}</p>` : ""}`;
     };
     const loadOfficial = async (s) => {
-      const st = $(`[data-sq-ostatus="${s}"]`); st.textContent = "Loading the official squad…";
-      try { const r = await api("/api/official-squad", { mode: state.mode, team: teamOf(s) }); st.textContent = ""; showOfficial(s, r); }
-      catch (err) { st.textContent = err.message; }
+      const request = ++requestId[s];
+      const stamp = context(s);
+      const series = $(`[data-sq-series="${s}"]`).value.trim();
+      const st = $(`[data-sq-ostatus="${s}"]`);
+      const source = $(`[data-sq-source="${s}"]`);
+      source.hidden = true;
+      $(`[data-sq-out="${s}"]`).replaceChildren();
+      if (!series && state.mode !== "ipl") { st.textContent = "Paste a CREX or Cricinfo squad link."; return; }
+      st.textContent = "Looking up the squad…";
+      try {
+        const r = await api("/api/official-squad", { mode: state.mode, format: state.format, team: teamOf(s), series_url: series });
+        if (request !== requestId[s] || stamp !== context(s)) return;
+        showOfficial(s, r);
+        st.textContent = "";
+      } catch (err) {
+        if (request !== requestId[s] || stamp !== context(s)) return;
+        st.textContent = err.message;
+        const href = series.includes("://") ? series : `https://${series}`;
+        if (/^https:\/\/(?:www\.)?(?:espn)?cricinfo\.com\/series\/[a-z0-9/-]+(?:[?#].*)?$/i.test(href)) {
+          source.href = href.split(/[?#]/)[0];
+          source.hidden = false;
+        }
+      }
     };
+    document.addEventListener("change", (e) => {
+      const choice = e.target.closest?.("[data-sq-choices]");
+      if (!choice?.value) return;
+      const s = choice.dataset.sqChoices;
+      $(`[data-sq-series="${s}"]`).value = choice.value;
+      loadOfficial(s);
+    });
+    document.addEventListener("input", (e) => {
+      const s = e.target.dataset?.sqSeries;
+      if (!s) return;
+      requestId[s]++;
+      $(`[data-sq-source="${s}"]`).hidden = true;
+      $(`[data-sq-ostatus="${s}"]`).textContent = "";
+      $(`[data-sq-out="${s}"]`).replaceChildren();
+    });
     document.addEventListener("click", async (e) => {
       let b;
+      if (e.target.closest?.("[data-format]")) {
+        paintSites();
+        for (const side of ["bat", "chase"]) {
+          requestId[side]++;
+          $(`[data-sq-ostatus="${side}"]`).textContent = "";
+        }
+      }
       if ((b = e.target.closest?.("[data-sq-official]"))) { loadOfficial(b.dataset.sqOfficial); return; }
       if ((b = e.target.closest?.("[data-sq-oadd]"))) {
         const s = b.dataset.sqOadd;
+        if ($(`[data-sq-out="${s}"]`).dataset.context !== context(s)) { loadOfficial(s); return; }
         const names = [...document.querySelectorAll(`[data-sq-opick="${s}"]:checked`)].map((i) => i.value);
         if (!names.length) { $(`[data-sq-ostatus="${s}"]`).textContent = "Tick the players to add first."; return; }
         if (await add(s, names)) loadOfficial(s);
@@ -5687,13 +6176,18 @@
       catch (err) { status(s, err.message); }
     };
     const add = async (s, names) => {
+      if (PUBLIC) {
+        const key = `squad.${state.mode}.${teamOf(s)}`;
+        store.set(key, [...new Set([...store.get(key, []), ...names])]);
+        renderXI(); showAdded(s); toast("Squad saved in this browser."); return true;
+      }
       try { const r = await api("/api/squad-update", { mode: state.mode, team: teamOf(s), add: names }); await refresh(s, r.note); return true; }
       catch (err) { status(s, err.message); return false; }
     };
     document.addEventListener("click", async (e) => {
       const t = (sel) => e.target.closest(sel);
       let b;
-      if ((b = t("[data-sq-open]"))) { const p = $(`#xi-sq-${b.dataset.sqOpen}`); p.hidden = !p.hidden; if (!p.hidden) showAdded(b.dataset.sqOpen); return; }
+      if ((b = t("[data-sq-open]"))) { const p = $(`#xi-sq-${b.dataset.sqOpen}`); p.hidden = !p.hidden; if (!p.hidden) { showAdded(b.dataset.sqOpen); loadOfficial(b.dataset.sqOpen); } return; }
       if ((b = t("[data-sq-close]"))) { $(`#xi-sq-${b.dataset.sqClose}`).hidden = true; return; }
       if ((b = t("[data-sq-latest]"))) { latest(b.dataset.sqLatest, {}); return; }
       if ((b = t("[data-sq-fetch]"))) { latest(b.dataset.sqFetch, { fetch: true }); return; }
@@ -5706,6 +6200,11 @@
       }
       if ((b = t("[data-sq-remove]"))) {
         const s = b.dataset.sqRemove;
+        if (PUBLIC) {
+          const key = `squad.${state.mode}.${teamOf(s)}`;
+          store.set(key, store.get(key, []).filter(n => n !== b.value));
+          renderXI(); showAdded(s); loadOfficial(s); return;
+        }
         try { const r = await api("/api/squad-update", { mode: state.mode, team: teamOf(s), remove: b.value }); await refresh(s, r.note); }
         catch (err) { toast(err.message); }
         return;
@@ -5763,7 +6262,7 @@
       msg(`${head(r)}
         ${c.toss ? `<p class="small"><b>Toss:</b> ${esc(c.toss)}</p>` : ""}
         ${checkHTML(c)}
-        ${trust}${r.sure_note ? `<p class="sure-note">${esc(r.sure_note.text)}</p>` : ""}
+        ${trust}${r.sure_note ? `<p class="sure-note">${esc(r.sure_note.text)}</p>` : ""}${r.data_note ? `<p class="sure-note">${esc(r.data_note)}</p>` : ""}
         ${second ? `<p class="small"><b>The chase:</b> ${second}</p>` : ""}
         <div class="pr-row"><button type="button" class="chip-btn" data-lc="open">Open in Predict</button>
           <span class="muted small">Opens this match on the Predict page with the teams, ground, both XIs and the first-innings score, so you can add a pitch report or try "what if".</span></div>`);
@@ -6169,6 +6668,22 @@
     canvas.addEventListener("lostpointercapture", () => { drag = null; wrap.classList.remove("held"); });
     wrap.classList.add("ready");  // the 3D ball fades in over the still one
   }
+
+  // ================= Animations: Calm (default) or Full (Data page) =================
+  // Calm stops the animations that never end (drifting glows, light sweeps, bobbing cards, breathing shadows): on
+  // their own they kept about a tenth of a 4-core laptop's processor busy while the app sat open. One-off motion
+  // (the result reveal, page changes, charts drawing in) stays in both.
+  (function motionSwitch() {
+    const root = document.documentElement;
+    const paint = () => document.querySelectorAll("[data-motion]").forEach((b) => b.classList.toggle("active",
+      (b.dataset.motion === "full") === root.classList.contains("full-motion")));
+    paint();
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest?.("[data-motion]"); if (!b) return;
+      const full = b.dataset.motion === "full";
+      root.classList.toggle("full-motion", full); store.set("motion", full ? "full" : "calm"); paint();
+    });
+  })();
 
   // ================= motion layer: charts that grow into view =================
   (function motionLayer() {

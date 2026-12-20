@@ -470,11 +470,12 @@ def fetch_scorecard(match_id: str) -> dict[str, Any]:
     return {"card": save_scorecard(d["data"]), "note": "Scorecard saved"}
 
 
-def saved_check(match_id: str, stamp: str) -> dict[str, Any] | None:
-    """The model's innings-break check for a match, as worked out by the current model (`stamp` = when it was trained)."""
+def saved_check(match_id: str, stamp: str | None) -> dict[str, Any] | None:
+    """The model's innings-break check for a match, as worked out by the current model (`stamp` = when it was trained;
+    None = whichever model worked it out)."""
     card = _scorecards().get(str(match_id)) or {}
     chk = card.get("check")
-    return chk if chk and chk.get("stamp") == stamp else None
+    return chk if chk and (stamp is None or chk.get("stamp") == stamp) else None
 
 
 def save_check(match_id: str, check: dict[str, Any], stamp: str) -> None:

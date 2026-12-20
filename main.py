@@ -2236,7 +2236,20 @@ def _team_bank(mode: str) -> dict[str, dict[str, Any]]:
     for code, names in added.items():
         if code in merged:
             have = {p["name"] for p in merged[code]["squad"]}
-            extra = [{"name": n, "role": "batter", "recent": True, "games": 0, "last": None, "added": True} for n in names if n not in have]
+            team_name = merged[code]["name"]
+            ids = lambda n: ml_model.resolve_id(n, "t20", team_name) or ml_model.resolve_id(n, "odi", team_name)  # noqa: E731
+            have_ids = {i for i in (ids(p["name"]) for p in merged[code]["squad"]) if i}
+            extra = []
+            for name in names:
+                if name in have:
+                    continue
+                pid = ids(name)
+                if pid and pid in have_ids:  # already in the squad under the data's name ("Thomas Rew" = "THS Rew")
+                    continue
+                if pid:
+                    have_ids.add(pid)
+                role = squads._infer_role(pid, loaded["store"]) if pid else "batter"
+                extra.append({"name": name, "role": role, "recent": True, "games": 0, "last": None, "added": True})
             merged[code] = {**merged[code], "squad": extra + list(merged[code]["squad"])}
     for stale in [k for k in _TEAM_BANK_CACHE if k[0] == mode]:
         del _TEAM_BANK_CACHE[stale]
@@ -2910,6 +2923,8 @@ class PredictorHandler(BaseHTTPRequestHandler):
                     self._send_json(webapp.history(app))
                 elif parsed.path == "/api/history/backups":
                     self._send_json(webapp.history_backups(app))
+                elif parsed.path == "/api/history/conditions" and not PUBLIC:  # did your pitch / dew calls help the pick?
+                    self._send_json(webapp.conditions_check(app))
                 elif parsed.path == "/api/ping":  # an open page saying "still here" (see _start_auto_exit)
                     _note_ping(params.get("tab", [""])[0], params.get("bye", [""])[0] == "1")
                     self._send_json({"ok": True})
@@ -3021,7 +3036,7 @@ class PredictorHandler(BaseHTTPRequestHandler):
                         self._send_json(pitch_report.read_image(str(payload.get("image") or "")))
                     except ValueError as exc:
                         self._send_json({"error": str(exc)}, status=400)
-                elif parsed.path == "/api/official-squad" and not PUBLIC:  # Update squad: the official IPL squad (Wikipedia)
+                elif parsed.path == "/api/official-squad":  # Read-only CREX roster lookup
                     try:
                         self._send_json(webapp.official_squad(app, payload))
                     except ValueError as exc:
@@ -3046,6 +3061,11 @@ class PredictorHandler(BaseHTTPRequestHandler):
                             self._send_json(webapp.xi_read(app, payload, picture=picture))
                         except ValueError as exc:
                             self._send_json({"error": str(exc)}, status=400)
+                elif parsed.path == "/api/xi-link" and not PUBLIC:  # both Playing XIs from a CREX match link
+                    try:
+                        self._send_json(webapp.xi_link(app, payload))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
                 elif parsed.path == "/api/toss":
                     self._send_json(webapp.toss_advice(app, payload))
                 elif parsed.path == "/api/preview":
@@ -3056,6 +3076,25 @@ class PredictorHandler(BaseHTTPRequestHandler):
                     self._send_json(webapp.venue_report(app, payload))
                 elif parsed.path == "/api/h2h":
                     self._send_json(webapp.head_to_head(app, payload))
+                elif parsed.path == "/api/what-changed":  # Predict: this match against your last save of it
+                    self._send_json(webapp.what_changed(app, payload))
+                elif parsed.path == "/api/player-candidates":  # Find record: who in the data this name could be
+                    try:
+                        self._send_json(webapp.player_candidates(app, payload))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
+                elif parsed.path == "/api/player-check":  # Player check: the record each picked player gets
+                    try:
+                        self._send_json(webapp.player_check(app, payload))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
+                elif parsed.path == "/api/player-link" and not PUBLIC:  # Find record: use this player's record
+                    try:
+                        self._send_json(webapp.player_link(app, payload))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
+                elif parsed.path == "/api/history/save-replay":
+                    self._send_json(webapp.save_replay_report(app, payload))
                 elif parsed.path == "/api/history/practice":  # practice run / real match
                     self._send_json(webapp.set_practice(app, payload))
                 elif parsed.path == "/api/history/result":
@@ -3229,6 +3268,15 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
             webapp.start_auto_check(sys.modules[__name__])  # daily: check missing matches against the model
         except Exception:  # noqa: BLE001 - optional extra
             pass
+    if PUBLIC:
+        _warm_hosted_models()
+    server = QuietHTTPServer((host, port), PredictorHandler)
+    server.daemon_threads = True
+    print(f"Serving Cricket Win Predictor at http://{host}:{port}", flush=True)
+    server.serve_forever()
+
+
+def _warm_hosted_models() -> None:
     try:
         from cricket_predictor import insights
 
@@ -3272,10 +3320,6 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
 
     threading.Thread(target=count_cores, daemon=True, name="core-count").start()
     threading.Thread(target=practice_run, daemon=True, name="practice-run").start()
-    server = QuietHTTPServer((host, port), PredictorHandler)
-    server.daemon_threads = True
-    print(f"Serving Cricket Win Predictor at http://{host}:{port}", flush=True)
-    server.serve_forever()
 
 
 def main() -> None:

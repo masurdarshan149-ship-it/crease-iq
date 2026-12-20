@@ -343,9 +343,12 @@ class DataUpdateService:
         )
         _log("Starting cache build...")
 
+        from . import cool_run  # 2 cores, below-normal priority (a cooler laptop while the data is rebuilt)
+
         process = subprocess.Popen(
             [sys.executable, str(BUILD_SCRIPT)],
             cwd=ROOT,
+            **cool_run.popen_kwargs(),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,

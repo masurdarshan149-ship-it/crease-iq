@@ -270,10 +270,12 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
 
     # one match = one prediction: a match saved several times (Predict pressed again, innings break then live chase)
     # counts once, by its latest save, your final call. History still shows every save.
+    # (a model check saved from Replay for a match you also predicted never beats your own save)
     latest_per: dict[str, dict[str, Any]] = {}
+    rank = lambda x: (not x.get("auto"), str(x.get("timestamp", "")))  # noqa: E731
     for e in out:
         k = e["match_key"]
-        if k not in latest_per or str(e.get("timestamp", "")) > str(latest_per[k].get("timestamp", "")):
+        if k not in latest_per or rank(e) > rank(latest_per[k]):
             latest_per[k] = e
     for e in out:
         e["counted"] = any(v is e for v in latest_per.values()) and not e.get("is_practice")

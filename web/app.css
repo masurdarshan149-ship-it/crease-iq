@@ -2858,6 +2858,22 @@ html[data-theme="dark"] svg.cq { --ball: #e2604e; --pitch: #9fb56f; --gold: #e6b
   border: 1px solid color-mix(in srgb, #c8901f 55%, transparent); background: color-mix(in srgb, #f2b631 12%, var(--card)); }
 .sure-note::before { content: "\26A0\FE0E  "; color: #b07a12; }
 
+/* ---- What changed since your last save of this match; players with no record (Find record) */
+.changed-box { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); }
+.changed-box p { margin: 0 0 8px; }
+.changed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 0.86rem; }
+.changed-list li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.changed-list .pill { flex: none; white-space: nowrap; }
+.missing-box { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 0.86rem; line-height: 1.45;
+  border: 1px solid color-mix(in srgb, #c8901f 55%, transparent); background: color-mix(in srgb, #f2b631 12%, var(--card)); }
+.missing-box p { margin: 4px 0; }
+.missing-box .miss-warn::before { content: "\26A0\FE0E  "; color: #b07a12; }
+.missing-box.info-only { border-color: var(--line); background: transparent; padding: 0 2px; }
+.rec-list { display: grid; gap: 6px; margin: 6px 0; }
+.rec-cands { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.rec-cands li { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 6px 8px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+
 /* ---- Accuracy page: how honest are the percentages */
 .hn-table th small { display: block; font-weight: 400; color: var(--muted); font-size: 0.75rem; }
 .hn-table td b { display: block; font-size: 1rem; }
@@ -2873,7 +2889,17 @@ html[data-theme="dark"] svg.cq { --ball: #e2604e; --pitch: #9fb56f; --gold: #e6b
 .xi-sq { margin: 8px 0; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--glass); }
 .sq-list { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 2px 12px; }
 .sq-list label { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; padding: 3px 0; }
-.sq-add input { flex: 1 1 200px; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); color: inherit; font: inherit; }
+.sq-add input, .sq-official input, .sq-copy-field input { min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); color: inherit; font: inherit; }
+.sq-add input { flex: 1 1 200px; }
+.public .xr-link { display: none !important; }
+.cond-changed { margin: 4px 0 8px; padding-left: 18px; display: grid; gap: 4px; }
+.cond-calls .good { color: var(--good); font-weight: 600; } .cond-calls .bad { color: var(--bad); font-weight: 600; }  /* the online copy can't open CREX pages */
+.sq-link-field { display: grid; gap: 4px; flex: 1 1 230px; min-width: 0; }
+.sq-copy-field { display: grid; gap: 4px; margin-top: 10px; }
+.sq-link-field > span, .sq-copy-field > span { font-size: .83rem; font-weight: 600; }
+.sq-official { align-items: end; }
+.sq-official [data-sq-ostatus] { flex-basis: 100%; }
+.sq-official [data-sq-ostatus]:empty { display: none; }
 .sq-added { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .sq-x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 1rem; line-height: 1; }
 
@@ -3004,7 +3030,7 @@ html.m-phone .fab-predict { display: none !important; }
 
 /* ---- Result: the winner first, big; everything else folds below */
 html.m-phone .result-panel { padding: 16px 14px; border-radius: 24px; }
-html.m-phone .result .eyebrow, html.m-phone .result .sure-note { text-align: center; }
+html.m-phone .result .eyebrow, html.m-phone .result .sure-note, html.m-phone .blend-note { text-align: center; }
 html.m-phone #result > .trust, html.m-phone #chase-result > .trust { display: flex; margin: 0 auto 6px; width: fit-content; }
 html.m-phone #result > .trust[hidden], html.m-phone #chase-result > .trust[hidden] { display: none; }
 html.m-phone .result .r-winner { flex-direction: column; text-align: center; gap: 6px; margin: 6px 0 2px; font-family: var(--display); text-transform: uppercase; font-size: 2.2rem; font-weight: 900; letter-spacing: 0; }
@@ -3399,3 +3425,105 @@ html.motion-off .hist-item.cheer-strong .hist-pct::after { display: none; }
 /* the model's archived call before the match, on a History card (app.js historyItem; server _attach_pre_calls) */
 .pre-call { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px; }
 .pre-call.ok b { color: var(--good); } .pre-call.no b { color: var(--bad); }
+
+/* ---- Calm animations (the default; Full on the Data page brings them back): the animations that never end are
+   stopped, as they kept the laptop's processor and graphics busy all the time the app was open. Loading bars,
+   spinners and placeholders still move (they only show while something loads), and one-off motion stays. */
+html:not(.full-motion) .live-dot, html:not(.full-motion) .pitch-art, html:not(.full-motion) .club-card,
+html:not(.full-motion) .ambient i, html:not(.full-motion) .hero-wash::before, html:not(.full-motion) .hero-light,
+html:not(.full-motion) .proof, html:not(.full-motion) .pgc-pulse, html:not(.full-motion) .sc-glow,
+html:not(.full-motion) .rh-orb, html:not(.full-motion) .rh-glass, html:not(.full-motion) .worm-pulse,
+html:not(.full-motion) .stadium-light i { animation: none; }
+/* the light sweeps: hidden when still (a frozen stripe would look like a smudge) */
+html:not(.full-motion) .hero-shine, html:not(.full-motion) .hero2-copy::after, html:not(.full-motion) .club-card::after,
+html:not(.full-motion) .sc-hero::before, html:not(.full-motion) .rh-glass::before { animation: none; opacity: 0; }
+/* keep the one-off entrance, drop the endless float that followed it */
+html:not(.full-motion) .float-card { animation: rise .6s ease both; }
+html:not(.full-motion) .rhero.revealing .rh-glass { animation: rh-in .75s var(--spring) both; }
+html:not(.full-motion) .rhero.revealing.lvl-strong .rh-glass { animation: rh-in-strong .85s var(--spring) both; }
+html:not(.full-motion) .rhero.revealing.lvl-tossup .rh-glass { animation: rh-in-soft .7s var(--ease-out) both; }
+.motion-panel { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+
+/* ---- "Preview and innings break agree" big card (12 Dec 2026; app.js renderAgree, T20 internationals only) */
+.agree-card { position: relative; overflow: hidden; margin: 14px 0 12px; padding: 16px 18px 16px 22px; border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--good) 14%, var(--surface)), color-mix(in srgb, var(--c1, var(--good)) 10%, var(--surface)));
+  border: 2px solid color-mix(in srgb, var(--good) 55%, transparent); box-shadow: 0 10px 28px color-mix(in srgb, var(--good) 16%, transparent);
+  animation: ag-in .5s ease-out both; }
+.agree-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; background: linear-gradient(180deg, var(--c1, var(--good)), var(--c2, var(--good))); }
+.ag-top { display: flex; align-items: center; gap: 14px; }
+.ag-tick { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--good); color: #fff; font-size: 1.5rem; font-weight: 800; }
+.ag-eyebrow { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--good); }
+.ag-team { margin: 2px 0 0; display: flex; align-items: center; gap: 10px; font-size: 1.6rem; line-height: 1.15; }
+.ag-nums { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 12px; }
+.ag-nums b { font-size: 2.8rem; line-height: 1; font-weight: 800; color: var(--good); }
+.ag-nums span { font-size: 1.1rem; font-weight: 700; }
+.ag-nums em { font-style: normal; font-size: .9rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--good); color: #fff; }
+.ag-text { margin: 8px 0 0; font-size: .92rem; line-height: 1.45; }
+.ag-foot { margin: 8px 0 0; font-size: .76rem; color: var(--muted); }
+.agree-card.careful { --good: #d98a14; background: linear-gradient(135deg, color-mix(in srgb, #e0a526 16%, var(--surface)), color-mix(in srgb, var(--c1, #e0a526) 8%, var(--surface)));
+  border-color: color-mix(in srgb, #e0a526 65%, transparent); box-shadow: 0 10px 28px color-mix(in srgb, #e0a526 16%, transparent); }
+.agree-card.careful .ag-eyebrow { color: #c47a0c; }
+html[data-theme="dark"] .agree-card.careful .ag-eyebrow { color: #f2b631; }
+@keyframes ag-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .agree-card { animation: none; } }
+html.no-motion .agree-card, html.motion-off .agree-card { animation: none; }
+html.m-phone .agree-card { padding: 16px 16px 16px 20px; }
+html.m-phone .ag-team { font-size: 1.3rem; }
+html.m-phone .ag-nums b { font-size: 2.3rem; }
+.blend-note { margin: 6px 0 0; line-height: 1.4; }
+
+/* Player check (under the Playing XIs): the record each picked player gets */
+.pcheck { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.pcheck > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 0.88rem; }
+.pcheck > summary::-webkit-details-marker { display: none; }
+.pcheck > summary::after { content: "Show players"; margin-left: auto; color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+.pcheck[open] > summary::after { content: "Hide"; }
+.pc-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--good); margin-top: 5px; }
+.pc-sum .pc-dot { margin-top: 0; }
+.pc-sum-check .pc-dot, .pc-check > .pc-dot { background: #c98a12; }
+.pc-sum-missing .pc-dot, .pc-missing > .pc-dot { background: var(--bad); }
+.pc-new > .pc-dot { background: var(--line-strong); }
+.pc-amber { color: #a06d0c; font-weight: 600; }
+.pc-red { color: var(--bad); font-weight: 600; }
+.pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 0 14px; }
+.pc-grid h4 { margin: 6px 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.pc-list { list-style: none; margin: 0; padding: 0; }
+.pc-row { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.86rem; }
+.pc-main { min-width: 0; flex: 1; }
+.pc-tag { display: inline-block; font-size: 0.68rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); margin-left: 4px; }
+.pc-tag-ok { display: none; }
+.pc-tag-check { border-color: #c98a12; color: #a06d0c; }
+.pc-tag-missing { border-color: var(--bad); color: var(--bad); }
+.pc-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
+.pc-acts .rec-out { flex-basis: 100%; }
+.pcheck > p { padding: 4px 14px 12px; margin: 0; }
+@media (max-width: 720px) { .pc-grid { grid-template-columns: 1fr; } }
+
+/* Accuracy: 95% ranges table */
+table.ranges tr.sub td { font-size: 0.84rem; color: var(--muted); padding-top: 4px; padding-bottom: 4px; }
+table.ranges tr.sub td:first-child { padding-left: 22px; }
+table.ranges td .n { white-space: nowrap; }
+
+/* Live chase motion (item 2): boundary arc, flying stumps, a springy win bar. Reduced motion: none of it. */
+.bound-arc { position: absolute; left: 0; right: 0; bottom: 100%; width: 100%; height: 70px; pointer-events: none; z-index: 4; overflow: visible;
+  animation: arc-fade 1.05s ease-out forwards; }
+.bound-arc path { fill: none; stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke;
+  stroke: var(--accent); animation: arc-draw .7s cubic-bezier(.25,.6,.4,1) forwards; }
+.bound-arc.six path { stroke: var(--gold, #d9b45a); stroke-width: 2.6; }
+.bound-arc circle { fill: var(--ball, #c2412d); }
+@keyframes arc-draw { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 0; } }
+@keyframes arc-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.stumps-fx { position: absolute; left: 50%; bottom: calc(100% + 4px); width: 0; height: 0; pointer-events: none; z-index: 4; }
+.stumps-fx i { position: absolute; left: 0; bottom: 0; transform-origin: 50% 100%; animation: stump-fly .85s cubic-bezier(.2,.7,.3,1) forwards; }
+.stumps-fx .stump { width: 4px; height: 30px; margin-left: -2px; border-radius: 2px; background: linear-gradient(#f3e7c4, #cdb77d); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.stumps-fx .stump:nth-child(1) { left: -9px; } .stumps-fx .stump:nth-child(3) { left: 9px; }
+.stumps-fx .bail { width: 11px; height: 3px; bottom: 30px; margin-left: -5px; border-radius: 2px; background: var(--ball, #c2412d); }
+@keyframes stump-fly {
+  0% { transform: none; opacity: 1; }
+  15% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; }
+}
+#chase-result .prob-fill { transition: width .85s cubic-bezier(.34, 1.5, .64, 1); }  /* the win bar springs to its new split */
+@media (prefers-reduced-motion: reduce) { .bound-arc, .stumps-fx { display: none; } #chase-result .prob-fill { transition: none; } }
+html.no-motion .bound-arc, html.no-motion .stumps-fx, html.motion-off .bound-arc, html.motion-off .stumps-fx { display: none; }
+html.no-motion #chase-result .prob-fill, html.motion-off #chase-result .prob-fill { transition: none; }
