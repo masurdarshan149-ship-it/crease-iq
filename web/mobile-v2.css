@@ -248,6 +248,9 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   html.m2 .ax-card { padding-block: 4px 14px; } html.m2 .ax-card.m2-shut { padding-block: 4px; } html.m2 .ax-card.m2-shut > :not(header), html.m2 .ax-card.m2-shut > header > :not(h3) { display: none; } html.m2 .ax-card.m2-shut h3::after { margin-top: -7px; transform: rotate(-135deg); }
 }
 
+/* the online copy keeps no real-match record, so it has no button for one */
+html.public #view-accuracy .m2-parts [data-m2-part=real] { display: none; }
+
 /* ==== step 6: real phones. Safari on iPhone zooms the page when a box with text under 16px is tapped */
 @media screen {
   html.m2 :is(textarea, #home-q, #hist-q, #par-input, #fi-pp, #fi-late, .bowl-other, [data-crease-name], [data-impact-in], [data-impact-out], [data-hfk], [data-xr-pick], [data-sq-choices], #ax-min, #sx-url, .hist-tools :is(input, select), .chase-inputs select, dialog :is(input[type=url], input[type=search]:not(#kx-q), input[type=text]:not(#kx-q), input:not([type], #kx-q), textarea, select)) { font-size: max(16px, 1rem) !important; }
