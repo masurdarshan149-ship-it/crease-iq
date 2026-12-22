@@ -1,8 +1,8 @@
 /* Crease IQ service worker: makes the app installable.
    Network first: when the app is running you always get the newest page, styles and scripts;
    the saved copy is only used if the server can't be reached (offline). Predictions (/api/...) are never cached. */
-const CACHE = "crease-iq-v34";
-const SHELL = ["/", "/static/app.css", "/static/icons.css", "/static/polish.css", "/static/polish.js", "/static/mobile-v2.css", "/static/mobile-v2.js", "/static/icons/ui.svg", "/static/app.js", "/static/opening.js", "/static/accuracy-dashboard.js", "/static/player-card.js", "/static/explain.js", "/static/squad-import.js", "/static/match-mode.js", "/static/keyboard.js", "/static/appearance.js", "/manifest.webmanifest", "/static/icons/icon-192.png"];
+const CACHE = "crease-iq-v35";
+const SHELL = ["/", "/static/app.css", "/static/icons.css", "/static/polish.css", "/static/polish.js", "/static/mobile-v2.css", "/static/mobile-v2.js", "/static/icons/ui.svg", "/static/app.js", "/static/opening.js", "/static/icons/creator/credit.css", "/static/icons/creator/masur-mark.svg", "/static/icons/creator/masur-glow.svg", "/static/accuracy-dashboard.js", "/static/player-card.js", "/static/explain.js", "/static/squad-import.js", "/static/match-mode.js", "/static/keyboard.js", "/static/appearance.js", "/manifest.webmanifest", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

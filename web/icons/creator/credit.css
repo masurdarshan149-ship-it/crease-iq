@@ -1,0 +1,108 @@
+/* Standalone creator credit for the Crease IQ handoff.
+   The embedded WOFF is the name-only Masur Display subset.
+   Keep both SVG files beside this stylesheet. */
+@font-face {
+  font-family: "Masur Display";
+  src: url("data:font/woff;base64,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") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+.dm-credit {
+  --dm-glow: .20;
+  --dm-size: 60px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text, #ecebe1);
+  font: 600 9.5px/1.15 "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+}
+.dm-credit__mark {
+  width: var(--dm-size);
+  height: var(--dm-size);
+  display: block;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+}
+.dm-credit__mark::before, .dm-credit__mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: center / contain no-repeat;
+}
+.dm-credit__mark::before {
+  background-image: url("./masur-glow.svg");
+  opacity: var(--dm-glow);
+}
+.dm-credit__mark::after { background-image: url("./masur-mark.svg"); }
+.dm-credit__copy { display: grid; gap: 4px; }
+.dm-credit .dm-credit__label {
+  color: var(--muted, #a8a796);
+  font: inherit;
+  letter-spacing: 1.85px;
+  text-transform: uppercase;
+}
+.dm-credit .dm-credit__name {
+  font: 400 31px/1 "Masur Display", Bahnschrift, sans-serif;
+  font-feature-settings: "calt" 1;
+  font-synthesis: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  letter-spacing: .012em;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  opacity: .995;
+}
+.dm-credit--footer { margin: 16px 0 0 -6px; }
+html:not([data-theme="dark"]) .dm-credit--footer { margin-left: 0; gap: 12px; }
+html:not([data-theme="dark"]) .dm-credit--footer .dm-credit__mark {
+  background: radial-gradient(ellipse at 37% 50%, #18191e, #09090c 70%);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.dm-credit--intro {
+  --dm-size: clamp(64px, 5.95vw, 88px);
+  position: absolute;
+  left: 3.2%;
+  bottom: 4.1%;
+  pointer-events: none;
+  color: #faf5e6;
+  font-size: clamp(9px, .75vw, 11px);
+  opacity: 0;
+}
+.dm-credit--intro .dm-credit__label { color: #d6c99e; }
+.dm-credit--intro .dm-credit__name { font-size: clamp(29px, 2.7vw, 39px); }
+@media (max-width: 890px) {
+  .dm-credit--intro .dm-credit__name { font-size: 27px; }
+  .dm-credit--intro { font-size: 9px; }
+}
+@media (max-width: 640px) {
+  .dm-credit--footer { --dm-size: 54px; margin: 12px 0 0 -5px; }
+  .dm-credit--footer .dm-credit__name { font-size: 28px; }
+  .dm-credit__copy { gap: 3px; }
+  .dm-credit--intro { font-size: 8px; gap: 4px; }
+}
+@media (max-width: 680px), (max-aspect-ratio: 1/1) {
+  .dm-credit--intro {
+    --dm-size: 50px;
+    top: max(16px, env(safe-area-inset-top));
+    left: 4%;
+    bottom: auto;
+  }
+  .dm-credit--intro .dm-credit__name { font-size: 26px; }
+}
+@media (max-width: 350px) {
+  .dm-credit--intro .dm-credit__name { font-size: 22px; }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  .dm-credit--intro { top: 10px; bottom: auto; }
+}
+
+/* Crease IQ: the opening's own clock turns the credit on and off (opening.js). Own layer, so a fade never repaints it.
+   !important: the calm-motion rules shorten every transition, and a fade is gentler than a blink. */
+/* .004 can't be seen, but unlike 0 it makes the browser draw the logo during the wait before the run-up, not in the middle of it */
+.dm-credit--intro { opacity: .004; will-change: opacity; transition: opacity .4s ease-out !important; }
+.dm-credit--intro.is-on { opacity: 1; transition-duration: .32s !important; }

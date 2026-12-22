@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="288" height="288" viewBox="0 0 720 720" role="img" aria-labelledby="title" shape-rendering="geometricPrecision">
+  <title id="title">Darshan Masur · Prism</title>
+  <defs>
+  <path id="crescent" d="M124 181
+    A269 274.5 0 1 1 124 539
+    A237 239 0 1 0 124 181Z"/>
+  <path id="star-and-signature" d="M231 132.8
+    C234 257 237 309 255.2 334
+    C265.79 349 282 358.3 321 360
+    C282 361.7 265.79 371 255.2 386
+    C237 411 234 463 232.1 582.8
+    C232.06 585.46 232.68 586.29 235.11 585.96
+    C251.5 583.75 275.5 554.9 300.54 520.91
+    C301.78 519.23 303.55 520.27 303 522.06
+    C299.4 533.8 295.9 548.4 296.47 552.62
+    C299.29 551.74 312.92 536.22 326.77 518.93
+    C328.06 517.32 329.85 518.32 328.98 520.23
+    C320.64 538.61 309.29 564.88 309.29 572.15
+    C309.29 575.61 310.94 577.6 314.32 576.85
+    C321.8 575.19 338.6 560.6 352.38 549.95
+    C357.46 546.02 361.22 544.33 364.1 547.13
+    L365.08 548.42
+    C363.57 553.94 355.95 564.05 351.36 564.05
+    C347.83 564.05 347.52 559.41 349.53 554.85
+    C337.62 564.38 322.39 577.61 314.67 579.5
+    C308.9 580.92 305.71 577.47 305.71 572.6
+    C305.71 564.82 315.48 543.19 322.58 527.8
+    C313.92 538.42 301.03 554.44 296.37 555.27
+    C291.82 556.08 293.28 548.04 298.36 527.95
+    C277.13 556.88 252.41 585.7 235.45 588.06
+    C231.14 588.66 229.95 587.72 229.9 583
+    C228 463 225 411 206.8 386
+    C196.21 371 180 361.7 141 360
+    C180 358.3 196.21 349 206.8 334
+    C225 309 228 257 231 132.8Z
+    M362.14 548.78
+    C360.7 547.02 357.19 548.83 354.46 551.55
+    C350.75 555.25 349.99 561.36 351.82 561.36
+    C354.26 561.36 360.09 553.96 362.14 548.78Z" fill-rule="evenodd"/>
+  <g id="handwriting" fill="none" stroke="#fffefc" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M364.94 545.86
+      C362.85 556.49 366.8 558.93 374.55 553.1
+      C382.22 547.33 389.47 535.88 391.79 529.56
+      C393.26 525.56 388.81 528.04 389.65 531.34
+      C390.17 534.29 397.28 532.89 398.31 537.39
+      C399.16 541.12 393.42 546.32 391.52 545.02
+      C388.79 543.15 396.66 538.8 400.33 535.45
+      C405.66 530.58 411.26 522.78 415.5 514.58
+      C415.39 521.08 417.79 526.96 421.47 524
+      C426.03 520.33 427.37 512.84 427.68 504.32
+      C429.19 515.13 433.31 516.22 438.54 510.33
+      C443.06 505.24 446.6 495.35 446.35 485.54
+      C446.18 478.73 440.42 480.26 442.92 485.55
+      C444.66 489.23 448.78 485.26 451.5 480.17
+      C454.98 473.66 452.73 491.3 458.19 488.09"/>
+  </g>
+  <path id="terminal" stroke="#fffefc" stroke-width="2" stroke-linejoin="round" d="M457.6 487.074 C462.45 484.23 469.03 470.43 475.78 455.94
+    C472.33 469.17 464.12 485.96 458.78 489.106Z"/>
+
+    <path id="rim" d="M124 181 A269 274.5 0 1 1 124 539"/>
+    <path id="edge" d="M124 181 A237 239 0 1 1 124 539"/>
+    <radialGradient id="back" gradientUnits="userSpaceOnUse" cx="318" cy="356" r="477">
+      <stop offset="0" stop-color="#282930"/>
+      <stop offset=".68" stop-color="#1a1b21"/>
+      <stop offset="1" stop-color="#121318"/>
+    </radialGradient>
+    <radialGradient id="aura" gradientUnits="userSpaceOnUse" cx="231" cy="360" r="228">
+      <stop stop-color="#fff5e9" stop-opacity=".22"/>
+      <stop offset=".34" stop-color="#ebdee6" stop-opacity=".102"/>
+      <stop offset=".75" stop-color="#dacfe2" stop-opacity=".016"/>
+      <stop offset="1" stop-color="#cacbe0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="outer" gradientUnits="userSpaceOnUse" x1="124" y1="280" x2="596" y2="308">
+      <stop offset="0%" stop-color="#ffaf8f" stop-opacity="0"/>
+      <stop offset="7%" stop-color="#ff6971" stop-opacity="0.88"/>
+      <stop offset="17%" stop-color="#ff9454"/>
+      <stop offset="32%" stop-color="#ffdd62"/>
+      <stop offset="39%" stop-color="#fff195"/>
+      <stop offset="46%" stop-color="#7ffff1"/>
+      <stop offset="56%" stop-color="#39d7ff"/>
+      <stop offset="71%" stop-color="#709bff"/>
+      <stop offset="83%" stop-color="#ae8dff"/>
+      <stop offset="92%" stop-color="#e3a6ff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#ada8ff" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="inner" gradientUnits="userSpaceOnUse" x1="205" y1="225" x2="470" y2="425">
+      <stop offset="0%" stop-color="#ffa18a" stop-opacity="0"/>
+      <stop offset="15%" stop-color="#ffb99e" stop-opacity="0.35"/>
+      <stop offset="33%" stop-color="#ffa070"/>
+      <stop offset="46%" stop-color="#ffe179"/>
+      <stop offset="52%" stop-color="#fff2a8"/>
+      <stop offset="62%" stop-color="#67ffef"/>
+      <stop offset="74%" stop-color="#75b7ff"/>
+      <stop offset="80%" stop-color="#b7acff"/>
+      <stop offset="89%" stop-color="#eab1ff"/>
+      <stop offset="100%" stop-color="#ffbd86" stop-opacity="0.65"/>
+    </linearGradient>
+    <linearGradient id="side" gradientUnits="userSpaceOnUse" x1="117" y1="361" x2="336" y2="361">
+      <stop offset="0%" stop-color="#ff5669"/>
+      <stop offset="12%" stop-color="#ffb352"/>
+      <stop offset="23%" stop-color="#fff4bf"/>
+      <stop offset="40%" stop-color="#ff9891"/>
+      <stop offset="53%" stop-color="#ffc2dc"/>
+      <stop offset="63%" stop-color="#b8aeff"/>
+      <stop offset="79%" stop-color="#85fbff"/>
+      <stop offset="100%" stop-color="#698fff"/>
+    </linearGradient>
+    <linearGradient id="cast" gradientUnits="userSpaceOnUse" x1="231" y1="133" x2="231" y2="541">
+      <stop offset="0%" stop-color="#ffb6bb" stop-opacity="0"/>
+      <stop offset="20%" stop-color="#ffaaac" stop-opacity="0.14"/>
+      <stop offset="46%" stop-color="#ffc3bb"/>
+      <stop offset="50%" stop-color="#fff5ef"/>
+      <stop offset="66%" stop-color="#d8c4ff" stop-opacity="0.79"/>
+      <stop offset="94%" stop-color="#acbfff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="starbeam" gradientUnits="userSpaceOnUse" x1="41" y1="360" x2="421" y2="360">
+      <stop offset="0%" stop-color="#ff5646" stop-opacity="0"/>
+      <stop offset="10%" stop-color="#ff5346" stop-opacity="0.3"/>
+      <stop offset="17%" stop-color="#ff5c36" stop-opacity="0.89"/>
+      <stop offset="23%" stop-color="#ffd361"/>
+      <stop offset="30%" stop-color="#fff5bd"/>
+      <stop offset="46%" stop-color="#ffffff"/>
+      <stop offset="54%" stop-color="#ffffff"/>
+      <stop offset="67%" stop-color="#bbffff"/>
+      <stop offset="72%" stop-color="#41e5ff"/>
+      <stop offset="79%" stop-color="#387aff"/>
+      <stop offset="86%" stop-color="#6667ff" stop-opacity="0.75"/>
+      <stop offset="97%" stop-color="#777fff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#777fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pearl" gradientUnits="userSpaceOnUse" cx="327.94" cy="360" r="269" gradientTransform="translate(0 -7.3606) scale(1 1.020446)">
+      <stop stop-color="#fff" offset=".63"/>
+      <stop stop-color="#fff" offset=".81"/>
+      <stop stop-color="#fdfdff" offset=".92"/>
+      <stop stop-color="#f2f5ff" offset=".98"/>
+      <stop stop-color="#fff" offset="1"/>
+    </radialGradient>
+    <linearGradient id="taper" gradientUnits="userSpaceOnUse" x1="124" y1="0" x2="182" y2="0">
+      <stop stop-color="#fff" stop-opacity="0" offset="0"/>
+      <stop stop-color="#fff" stop-opacity=".18" offset=".29"/>
+      <stop stop-color="#fff" offset="1"/>
+    </linearGradient>
+    <mask id="rim-end" maskUnits="userSpaceOnUse" x="104" y="65" width="520" height="590">
+      <rect x="104" y="65" width="520" height="590" fill="url(#taper)"/>
+    </mask>
+    <g id="colour" fill="none" mask="url(#rim-end)">
+      <use xlink:href="#rim" stroke="url(#outer)"/>
+      <use xlink:href="#edge" stroke="url(#inner)" opacity=".78"/>
+    </g>
+    <g id="star-light" fill="url(#side)" stroke="url(#side)" stroke-linejoin="round">
+      <use xlink:href="#star-and-signature" mask="url(#limit)"/>
+    </g>
+    <mask id="limit" maskUnits="userSpaceOnUse" x="90" y="120" width="260" height="398">
+      <rect x="90" y="120" width="260" height="398" fill="url(#cast)"/>
+    </mask>
+    <path id="beam" d="M41 360 Q119 359.38 173 353 L289 353 Q343 359.38 421 360 Q343 360.62 289 367 L173 367 Q119 360.62 41 360Z" fill="url(#starbeam)"/>
+  </defs>
+  <g opacity=".84"><use xlink:href="#colour" stroke-width="8.8"/></g>
+  <g opacity=".68"><use xlink:href="#star-light" stroke-width="6.5"/></g>
+  <use xlink:href="#beam" opacity=".90"/>
+  <use xlink:href="#crescent" fill="url(#pearl)"/>
+  <use xlink:href="#star-and-signature" fill="#fffefc" stroke="#fffefc" stroke-linejoin="round" stroke-width="2.15"/>
+  <use xlink:href="#handwriting"/>
+  <use xlink:href="#terminal" fill="#fffefc"/>
+</svg>

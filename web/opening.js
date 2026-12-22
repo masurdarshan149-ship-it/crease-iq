@@ -17,6 +17,9 @@
   const dialog = document.getElementById("opening");
   if (!dialog || document.documentElement.classList.contains("public")) return;
   const canvas = dialog.querySelector("canvas");
+  // "Created by": a still page element beside the canvas. It fades in as the run-up starts and out before the bat (CSS)
+  const credit = dialog.querySelector(".dm-credit--intro"), CREDIT_ON = .1, CREDIT_OFF = 2.75;
+  const creditAt = (t) => credit?.classList.toggle("is-on", t >= CREDIT_ON && t < CREDIT_OFF);
   const systemStill = matchMedia("(prefers-reduced-motion: reduce)");
   let ready = false;
   let resume = null;
@@ -59,7 +62,8 @@
   function sceneWorkerURL() {
     if (workerURL) return workerURL;
     const source = `"use strict";
-const HIT = ${HIT}, END = ${END};
+const HIT = ${HIT}, END = ${END}, CREDIT = [${CREDIT_ON}, ${CREDIT_OFF}];
+let creditStep = 0;
 let innerWidth = 1, innerHeight = 1;
 const document = { createElement: () => new OffscreenCanvas(1, 1) };
 ${createScene.toString()}
@@ -121,6 +125,7 @@ function tick(now) {
       return;
     }
     elapsed = next;
+    if (creditStep < 2 && elapsed >= CREDIT[creditStep]) { creditStep++; postMessage({ credit: elapsed }); }
     if (!revealed && elapsed >= HIT - .5) { revealed = true; postMessage("reveal"); }
     art.draw(elapsed);
     frame(tick);
@@ -180,6 +185,7 @@ onmessage = ({ data }) => {
     function finish() {
       if (finished) return;
       finished = true;
+      creditAt(-1);
       covered(false);
       playing(false);
       listeners.abort();
@@ -193,6 +199,7 @@ onmessage = ({ data }) => {
     }
     worker.onmessage = ({ data }) => {
       if (data?.stats) { if (auto) rememberAuto(data.stats); saveStats({ ...data.stats, path: "thread" }); return; }
+      if (data?.credit) { if (!finished) creditAt(data.credit); return; }
       if (data === "shown") requestAnimationFrame(() => dialog.classList.remove("fade-in"));
       else if (data === "reveal") covered(false);
       else if (data === "done") finish();
@@ -243,6 +250,7 @@ onmessage = ({ data }) => {
     function finish() {
       if (finished) return;
       finished = true;
+      creditAt(-1);
       covered(false);
       playing(false);
       resume = null;
@@ -292,6 +300,7 @@ onmessage = ({ data }) => {
           finish(); return;
         }
         elapsed = next;
+        if (credit && credit.classList.contains("is-on") !== (elapsed >= CREDIT_ON && elapsed < CREDIT_OFF)) creditAt(elapsed);
         if (elapsed >= HIT - .5 && dialog.style.background) covered(false);
         art.draw(elapsed);
         frame = requestAnimationFrame(tick);

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/static/icons.css">
   <link rel="stylesheet" href="/static/polish.css">
   <link rel="stylesheet" href="/static/mobile-v2.css">
+  <link rel="stylesheet" href="/static/icons/creator/credit.css">
   <script>try { var t = localStorage.getItem("cwp.theme"); if (t === '"dark"' || (t === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark"; if (localStorage.getItem("cwp.motion") === '"full"') document.documentElement.classList.add("full-motion"); } catch (e) {}</script>
   <meta name="theme-color" content="#4a4a36">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -23,6 +24,10 @@
 <body>
   <dialog id="opening" aria-label="Crease IQ opening animation">
     <canvas aria-hidden="true"></canvas>
+    <div class="dm-credit dm-credit--intro">
+      <span class="dm-credit__mark" aria-hidden="true"></span>
+      <span class="dm-credit__copy"><span class="dm-credit__label">Created by</span> <strong class="dm-credit__name">Darshan Masur</strong></span>
+    </div>
     <button type="button" autofocus>Skip <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 7 7-7 7M18 5v14"/></svg></button>
   </dialog>
   <script src="/static/opening.js"></script>
@@ -965,6 +970,10 @@
         <a class="brand" href="#home"><span class="brand-mark" aria-hidden="true"><img src="/static/icons/homepage-logo.png?v=5" alt=""></span>
           <span class="brand-text"><strong class="wordmark">Crease<em>IQ</em></strong><small>Match intelligence</small></span></a>
         <p class="muted small">Match forecasts for the IPL and international cricket, learned from ball-by-ball data. For fun and analysis.</p>
+        <div class="dm-credit dm-credit--footer">
+          <span class="dm-credit__mark" aria-hidden="true"></span>
+          <span class="dm-credit__copy"><span class="dm-credit__label">Created by</span> <strong class="dm-credit__name">Darshan Masur</strong></span>
+        </div>
       </div>
       <div><h4>Predict</h4><a href="#predict" data-go-stage="first">First innings</a><a href="#predict" data-go-stage="chase">Live chase</a><a href="#predict" data-home-go="xi">Suggested XI</a><a href="#predict" data-home-go="matchups">Matchups &amp; form</a></div>
       <div><h4>Model</h4><a href="#accuracy">Accuracy</a><a href="#history">History</a><a href="#data" class="desk-only">Data &amp; retrain</a></div>
