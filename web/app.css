@@ -1034,7 +1034,8 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
   animation: bob 7s ease-in-out infinite;
 }
 .cc-top { display: block; font-family: var(--display); font-weight: 900; font-size: 1.15rem; line-height: 0.95; letter-spacing: 0.5px; }
-.cc-chip { position: absolute; right: 18px; top: 18px; width: 34px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #e8dfb6, #b7a96f); }
+.cc-chip { position: absolute; right: 18px; top: 14px; width: 44px; height: 34px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(90, 76, 32, .55), inset 0 1px 0 1px rgba(255, 255, 255, .45), 0 1px 3px rgba(0, 0, 0, .3);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 34' fill='none' stroke='%23796636' stroke-width='1' stroke-linejoin='round'%3E%3Crect x='15' y='9' width='14' height='16' rx='4'/%3E%3Cpath d='M0 11.5h10q5 0 5 4M0 22.5h10q5 0 5-4M44 11.5H34q-5 0-5 4M44 22.5H34q-5 0-5-4M22 0v9M22 25v9M0 17h15M29 17h15'/%3E%3C/svg%3E") center / 100% 100% no-repeat, linear-gradient(135deg, #f1e4b6, #cfb26a 48%, #e8d69c 62%, #b2944f); }  /* a SIM card's gold contacts */
 .cc-num { position: absolute; left: 18px; bottom: 26px; font-family: var(--display); font-weight: 800; font-size: 1.6rem; }
 .cc-small { position: absolute; left: 18px; bottom: 12px; font-size: 0.62rem; letter-spacing: 1.4px; text-transform: uppercase; opacity: .8; }
 .club-copy h2 { font-family: var(--display); font-weight: 800; font-size: 1.5rem; margin: 0 0 6px; letter-spacing: 0.2px; }
@@ -1559,7 +1560,10 @@ html[data-theme="dark"] {
 .hero2-copy { background: color-mix(in srgb, var(--shell) 62%, transparent); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 30px 60px -36px rgba(30, 30, 20, .7); }
 .float-card, .proof { background: var(--glass-strong); border: 1px solid var(--glass-edge); }
 .band-stats > div { background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
-.club-card { background: linear-gradient(135deg, rgba(166, 168, 138, .85), rgba(109, 108, 81, .85)); border: 1px solid rgba(255, 255, 255, .35); }
+.club-card {  /* a slim gold foil strip between two hairlines, and a fine gold edge */
+  --foil: linear-gradient(100deg, #a98a45, #e9d596 22%, #c9a95c 45%, #f3e6b8 62%, #b8974e 82%, #dcc37e);
+  background: var(--foil) 0 61px / 100% 1px no-repeat, var(--foil) 0 64px / 100% 4px no-repeat, var(--foil) 0 70px / 100% 1px no-repeat,
+    linear-gradient(135deg, rgba(166, 168, 138, .85), rgba(109, 108, 81, .85)); border: 1px solid rgba(222, 198, 132, .75); }
 
 /* slow sheen across the hero panel and the model card */
 .hero2-copy, .club-card { position: relative; overflow: hidden; }
