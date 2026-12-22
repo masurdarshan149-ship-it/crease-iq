@@ -35,6 +35,9 @@
     fab = document.createElement("button"); fab.type = "button"; fab.className = "lx-fab"; fab.setAttribute("aria-expanded", "false"); fab.setAttribute("aria-controls", "lx-panel");
     fab.innerHTML = `<span aria-hidden="true">Aa</span> Appearance`;
     panel.className = "lx-panel"; panel.hidden = true; document.body.append(fab, panel);
+    // on a phone the bottom left corner belongs to the tab bar, so the button sits at the end of the page instead
+    const phone = matchMedia("(max-width: 760px)"), foot = $(".footer"), put = () => { if (phone.matches && foot) foot.prepend(fab); else panel.before(fab); };
+    phone.addEventListener("change", put); put();
   }
   window.creaseAppearance = () => { if (fab) { if (panel.hidden) fab.click(); } else { location.hash = "#data"; setTimeout(() => { panel.scrollIntoView({ block: "start" }); $("[data-lx-style][aria-checked=true]", panel)?.focus({ preventScroll: true }); }, 120); } };
   let results = [];
@@ -119,6 +122,7 @@
   /* the settings panel */
   .lx-fab { position: fixed; left: 16px; bottom: 16px; z-index: 8800; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface-solid, var(--card)); color: var(--text); font: 600 .88rem var(--font); cursor: pointer; box-shadow: var(--shadow); }
   .lx-fab span { font-weight: 800; }
+  @media (max-width: 760px) { .footer > .lx-fab { position: static; min-height: 44px; margin: 0 0 14px; box-shadow: none; } .lx-panel { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100vh - 160px); } }
   .lx-panel { position: fixed; left: 16px; bottom: 64px; z-index: 8800; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow: auto; padding: 14px 16px 16px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface-solid, var(--card)); color: var(--text); box-shadow: var(--shadow-lg); }
   .lx-head { display: flex; justify-content: space-between; align-items: center; } .lx-head h2 { margin: 0; } .lx-panel .lx-head h2 { font-size: 1.05rem; } .lx-head h2 small { margin-left: 6px; }
   .lx-section { margin-top: 16px; padding: 18px 20px 20px; } .lx-section .lx-styles { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
