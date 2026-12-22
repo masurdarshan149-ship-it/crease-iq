@@ -8,7 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>html.launching, html.launching body { background: #14211a !important; } html.launching body > :not(#opening) { visibility: hidden !important; }</style><script>if (/[?&]launch=1/.test(location.search)) { document.documentElement.classList.add("launching"); setTimeout(function () { document.documentElement.classList.remove("launching"); }, 12000); }</script>
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/icons.css">
+  <link rel="stylesheet" href="/static/polish.css">
+  <link rel="stylesheet" href="/static/mobile-v2.css">
   <script>try { var t = localStorage.getItem("cwp.theme"); if (t === '"dark"' || (t === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark"; if (localStorage.getItem("cwp.motion") === '"full"') document.documentElement.classList.add("full-motion"); } catch (e) {}</script>
   <meta name="theme-color" content="#4a4a36">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -17,6 +21,11 @@
   <link rel="shortcut icon" href="/static/icons/crease-iq.ico?v=4">
 </head>
 <body>
+  <dialog id="opening" aria-label="Crease IQ opening animation">
+    <canvas aria-hidden="true"></canvas>
+    <button type="button" autofocus>Skip <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 7 7-7 7M18 5v14"/></svg></button>
+  </dialog>
+  <script src="/static/opening.js"></script>
   <div class="shell">
   <div class="ambient" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="a5"></i><i class="a6"></i></div>
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
@@ -26,13 +35,13 @@
       <span class="brand-text"><strong class="wordmark">Crease<em>IQ</em></strong><small id="brand-sub">Match intelligence · IPL</small></span>
     </a>
     <nav class="tabs" aria-label="Main">
-      <a href="#home" data-tab="home"><span>Home</span></a>
-      <a href="#predict" data-tab="predict" data-go-stage="first"><span>Predict</span></a>
-      <a href="#predict" data-go-stage="chase" data-tab-alias="chase"><span>Live chase</span></a>
-      <a href="#accuracy" data-tab="accuracy"><span>Accuracy</span></a>
-      <a href="#replay" data-tab="replay"><span>Replay</span></a>
-      <a href="#history" data-tab="history"><span>History</span></a>
-      <a href="#data" data-tab="data"><span>Data</span></a>
+      <a href="#home" data-tab="home"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-home"/></svg><span>Home</span></a>
+      <a href="#predict" data-tab="predict" data-go-stage="first"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-predict"/></svg><span>Predict</span></a>
+      <a href="#predict" data-go-stage="chase" data-tab-alias="chase"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-chase"/></svg><span>Live chase</span></a>
+      <a href="#accuracy" data-tab="accuracy"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-accuracy"/></svg><span>Accuracy</span></a>
+      <a href="#replay" data-tab="replay"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-replay"/></svg><span>Replay</span></a>
+      <a href="#history" data-tab="history"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-history"/></svg><span>History</span></a>
+      <a href="#data" data-tab="data"><svg class="nav-ic" aria-hidden="true"><use href="/static/icons/ui.svg#nav-data"/></svg><span>Data</span></a>
     </nav>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch dark / light mode" title="Dark / light mode">
       <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
@@ -110,7 +119,7 @@
         <div class="sc-grid" id="sc-body"><div class="loading skel cards" role="status" aria-label="Loading the scorecard…"><span class="sk-label">Loading the scorecard…</span><i></i><i></i><i></i></div></div>
       </section>
 
-      <div class="sec-head" data-reveal="up"><h2>Top-rated teams</h2><a href="#predict" class="see-all">Predict a match <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a></div>
+      <div class="sec-head" data-reveal="up"><h2><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#rating"/></svg>Top-rated teams</h2><a href="#predict" class="see-all">Predict a match <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a></div>
       <div class="team-row-wrap" data-reveal="up">
         <div class="team-row" id="team-row"><div class="loading skel cards" role="status" aria-label="Loading teams…"><span class="sk-label">Loading teams…</span><i></i><i></i><i></i><i></i></div></div>
         <button type="button" class="row-next" id="team-row-next" aria-label="More teams"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
@@ -160,7 +169,7 @@
       <div class="sec-head" data-reveal="up"><h2>The technology behind every forecast</h2></div>
       <div class="tech-row">
         <div class="tech" data-reveal="up"><span class="tech-icon"><i data-cq="tree"></i></span><b>LightGBM</b><small>Boosted trees trained on <span id="tech-states">300,000</span> match states</small></div>
-        <div class="tech" data-reveal="up"><span class="tech-icon"><i data-cq="trophy"></i></span><b>Elo ratings</b><small>Team strength from every past result</small></div>
+        <div class="tech" data-reveal="up"><span class="tech-icon"><i data-cq="ranking"></i></span><b>Elo ratings</b><small>Team strength from every past result</small></div>
         <div class="tech" data-reveal="up"><span class="tech-icon"><i data-cq="flame"></i></span><b>Recent form</b><small>Each player's last 10 innings and spells</small></div>
         <div class="tech" data-reveal="up"><span class="tech-icon"><i data-cq="duel"></i></span><b>Matchups</b><small>Batter v bowler from every ball bowled</small></div>
         <div class="tech" data-reveal="up"><span class="tech-icon"><i data-cq="stadium"></i></span><b>Venue par</b><small>Last 15 first innings at the ground</small></div>
@@ -194,7 +203,7 @@
       <div class="benefits" data-reveal="up">
         <div><i data-cq="scorebook"></i><span><b>Ball-by-ball data</b><small>Cricsheet archives</small></span></div>
         <div><i data-cq="cycle"></i><span><b>Retrain in one click</b><small>with the newest matches</small></span></div>
-        <div><i data-cq="finger"></i><span><b>Saved predictions</b><small>checked against real results</small></span></div>
+        <div><i data-cq="bookmark"></i><span><b>Saved predictions</b><small>checked against real results</small></span></div>
         <div><i data-cq="laptop"></i><span><b>Runs on your PC</b><small>no account needed</small></span></div>
       </div>
     </section>
@@ -281,7 +290,7 @@
             <div class="conditions" id="conditions">
               <div class="cond-head"><b>Conditions</b><small class="muted">from the pitch report: your call, not in the match data</small></div>
               <div class="cond-group" role="group" aria-label="Pitch">
-                <span class="cond-label">Pitch</span>
+                <span class="cond-label"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#pitch"/></svg>Pitch</span>
                 <button type="button" data-pitch="balanced" class="active">Balanced</button>
                 <button type="button" data-pitch="flat">Flat / batting</button>
                 <button type="button" data-pitch="green">Green / grassy</button>
@@ -289,7 +298,7 @@
                 <button type="button" data-pitch="slow">Slow / low</button>
               </div>
               <div class="cond-group" role="group" aria-label="Second innings conditions">
-                <span class="cond-label">2nd innings</span>
+                <span class="cond-label"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#dew"/></svg>2nd innings</span>
                 <button type="button" data-dew="none" class="active">No effect</button>
                 <button type="button" data-dew="light">Light dew</button>
                 <button type="button" data-dew="heavy">Heavy dew</button>
@@ -358,7 +367,7 @@
               <button type="button" class="ball extra" data-ball="nb">Nb<small>+1</small></button>
               <button type="button" class="ball wicket" data-ball="W">W<small>out</small></button>
               <button type="button" class="ball undo" data-ball="undo" title="Undo last ball">↶<small>undo</small></button>
-              <button type="button" class="ball drop" data-drop="chase" title="A catch was dropped by the fielding side">&#9995;<small class="drop-n">drop</small></button>
+              <button type="button" class="ball drop" data-drop="chase" title="A catch was dropped by the fielding side"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#hand"/></svg><small class="drop-n">drop</small></button>
               <button type="button" class="ball drop-undo" data-drop-undo="chase" title="Take back the last logged drop" hidden>&minus;1<small>drop</small></button>
             </div>
             <div class="bowl-log" id="bowl-log-chase" data-bowl-log="chase" hidden>
@@ -370,7 +379,7 @@
               <button type="button" class="chip-btn" id="chase-reset">New chase (0/0)</button>
             </div>
             <details class="crease" id="crease-chase">
-              <summary><span>&#127951; At the crease <small class="muted">(optional)</small></span><small class="crease-sum" id="crease-chase-sum">Guessing from the batting order</small></summary>
+              <summary><span><i data-cq="bat" data-mini></i>At the crease <small class="muted">(optional)</small></span><small class="crease-sum" id="crease-chase-sum">Guessing from the batting order</small></summary>
               <p class="muted small">Pick the two batters who are in. The model then uses their real records (and works out who is still to come)
                 instead of guessing from the usual batting order.</p>
                 <div class="crease-row">
@@ -424,7 +433,7 @@
               <button type="button" class="ball extra" data-fball="nb">Nb<small>+1</small></button>
               <button type="button" class="ball wicket" data-fball="W">W<small>out</small></button>
               <button type="button" class="ball undo" data-fball="undo" title="Undo last ball">↶<small>undo</small></button>
-              <button type="button" class="ball drop" data-drop="first" title="A catch was dropped by the fielding side">&#9995;<small class="drop-n">drop</small></button>
+              <button type="button" class="ball drop" data-drop="first" title="A catch was dropped by the fielding side"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#hand"/></svg><small class="drop-n">drop</small></button>
               <button type="button" class="ball drop-undo" data-drop-undo="first" title="Take back the last logged drop" hidden>&minus;1<small>drop</small></button>
             </div>
             <div class="bowl-log" id="bowl-log-first" data-bowl-log="first" hidden>
@@ -439,7 +448,7 @@
               <button type="button" class="chip-btn" id="at-par-btn">Set runs to par</button>
             </div>
             <details class="crease" id="crease-bat">
-              <summary><span>&#127951; At the crease <small class="muted">(optional)</small></span><small class="crease-sum" id="crease-bat-sum">Guessing from the batting order</small></summary>
+              <summary><span><i data-cq="bat" data-mini></i>At the crease <small class="muted">(optional)</small></span><small class="crease-sum" id="crease-bat-sum">Guessing from the batting order</small></summary>
               <p class="muted small">Pick the two batters who are in. The model then uses their real records (and works out who is still to come)
                 instead of guessing from the usual batting order.</p>
                 <div class="crease-row">
@@ -449,6 +458,19 @@
                   <select data-crease-name="bat|1" aria-label="Batter 2 at the crease"></select>
                 </div>
               <button type="button" class="chip-btn" data-crease-clear="bat">Clear</button>
+            </details>
+            <details class="crease" id="fi-typed">
+              <summary><span><i data-cq="scorebook" data-mini></i>Innings break details <small class="muted">(optional)</small></span><small class="crease-sum" id="fi-typed-sum">Not typed</small></summary>
+              <p class="muted small">From any scoreboard, once the first innings is over. The new T20I model uses these at the innings break
+                (men's T20 internationals, when Settings → Model is on New model), so they can change the prediction there.
+                Other matches ignore them; they are saved with the prediction either way.</p>
+              <div class="crease-row fi-row">
+                <label>Powerplay score <small class="muted">runs after 6 overs (10 in ODIs)</small>
+                  <input type="number" id="fi-pp" min="0" max="400" inputmode="numeric" placeholder="e.g. 52"></label>
+                <label>Late wickets <small class="muted">wickets in the last 5 overs (last 10 in ODIs)</small>
+                  <input type="number" id="fi-late" min="0" max="10" inputmode="numeric" placeholder="e.g. 3"></label>
+              </div>
+              <button type="button" class="chip-btn" id="fi-clear">Clear</button>
             </details>
           </div>
 
@@ -461,15 +483,15 @@
                 <div class="xi-head"><strong id="xi-bat-title">Batting first XI</strong><span class="xi-count" id="xi-bat-count">11/11</span></div>
                 <div class="xi-source" id="xi-bat-source"></div>
                 <div class="xi-actions">
-                  <button type="button" class="chip-btn suggest" data-suggest-xi="bat" title="Strongest balanced XI from form, record and matchups">&#10024; Suggest XI</button>
+                  <button type="button" class="chip-btn suggest" data-suggest-xi="bat" title="Strongest balanced XI from form, record and matchups"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#suggest"/></svg>Suggest XI</button>
                   <button type="button" class="chip-btn" data-reset-xi="bat">Latest XI</button>
                   <button type="button" class="chip-btn danger" data-clear-xi="bat">Remove all</button>
-                  <button type="button" class="chip-btn" data-sq-open="bat" title="Compare this team's squad with CREX">&#128101; Update Squad</button>
-                  <button type="button" class="chip-btn" data-xi-read="bat" title="Fill the XI from a picture or a pasted list of the playing XI">&#128247; Team sheet…</button>
+                  <button type="button" class="chip-btn" data-sq-open="bat" title="Compare this team's squad with CREX"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#squad"/></svg>Update Squad</button>
+                  <button type="button" class="chip-btn" data-xi-read="bat" title="Fill the XI from a picture or a pasted list of the playing XI"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#sheet"/></svg>Team sheet…</button>
                   <input class="xi-find" data-xi-find="bat" type="search" placeholder="Find a player…" aria-label="Find a player in the batting-first squad">
                 </div>
                 <div class="impact-row" id="impact-bat" hidden>
-                  <span class="impact-tag" title="IPL Impact Player rule: one substitute can replace a player at any point">&#9889; Impact player</span>
+                  <span class="impact-tag" title="IPL Impact Player rule: one substitute can replace a player at any point"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#zap"/></svg>Impact player</span>
                   <select data-impact-in="bat" aria-label="Impact player coming in"></select>
                   <span class="impact-for">replaces</span>
                   <select data-impact-out="bat" aria-label="Player going out"></select>
@@ -508,15 +530,15 @@
                 <div class="xi-head"><strong id="xi-chase-title">Chasing XI</strong><span class="xi-count" id="xi-chase-count">11/11</span></div>
                 <div class="xi-source" id="xi-chase-source"></div>
                 <div class="xi-actions">
-                  <button type="button" class="chip-btn suggest" data-suggest-xi="chase" title="Strongest balanced XI from form, record and matchups">&#10024; Suggest XI</button>
+                  <button type="button" class="chip-btn suggest" data-suggest-xi="chase" title="Strongest balanced XI from form, record and matchups"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#suggest"/></svg>Suggest XI</button>
                   <button type="button" class="chip-btn" data-reset-xi="chase">Latest XI</button>
                   <button type="button" class="chip-btn danger" data-clear-xi="chase">Remove all</button>
-                  <button type="button" class="chip-btn" data-sq-open="chase" title="Compare this team's squad with CREX">&#128101; Update Squad</button>
-                  <button type="button" class="chip-btn" data-xi-read="chase" title="Fill the XI from a picture or a pasted list of the playing XI">&#128247; Team sheet…</button>
+                  <button type="button" class="chip-btn" data-sq-open="chase" title="Compare this team's squad with CREX"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#squad"/></svg>Update Squad</button>
+                  <button type="button" class="chip-btn" data-xi-read="chase" title="Fill the XI from a picture or a pasted list of the playing XI"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#sheet"/></svg>Team sheet…</button>
                   <input class="xi-find" data-xi-find="chase" type="search" placeholder="Find a player…" aria-label="Find a player in the chasing squad">
                 </div>
                 <div class="impact-row" id="impact-chase" hidden>
-                  <span class="impact-tag" title="IPL Impact Player rule: one substitute can replace a player at any point">&#9889; Impact player</span>
+                  <span class="impact-tag" title="IPL Impact Player rule: one substitute can replace a player at any point"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#zap"/></svg>Impact player</span>
                   <select data-impact-in="chase" aria-label="Impact player coming in"></select>
                   <span class="impact-for">replaces</span>
                   <select data-impact-out="chase" aria-label="Player going out"></select>
@@ -831,9 +853,9 @@
       </div>
       <section class="panel section acc-health" id="acc-health" hidden aria-labelledby="health-title"></section>
       <section class="panel section" id="innings-trial" hidden>
-        <h2>Innings-break trial</h2>
-        <p class="muted">A comparison on fresh matches you follow. Forecasts are scored after Cricsheet publishes a matching first-innings score and result.</p>
-        <div id="innings-trial-body" aria-live="polite">Loading trial…</div>
+        <h2>Real-world record</h2>
+        <p class="muted">Your first prediction of each real match (before the match, and at the innings break) is locked with the XIs, score, conditions and model versions, then scored when the result arrives. Predicting again never changes it.</p>
+        <div id="innings-trial-body" aria-live="polite"><div class="loading skel lines" role="status" aria-label="Loading the record…"><span class="sk-label">Loading the record…</span><i></i><i></i><i></i></div></div>
       </section>
       <div id="acc-body"><div class="loading skel cards" role="status" aria-label="Loading the report…"><span class="sk-label">Loading the report…</span><i></i><i></i><i></i></div></div>
       <section class="panel section honesty" id="acc-honesty" hidden aria-label="How honest are the percentages"></section>
@@ -896,10 +918,26 @@
         <h1 id="data-title">Data &amp; model</h1>
         <p class="lede"><b>Update now</b> downloads the newest matches and retrains every model. Turn on <b>automatic updates</b> and it happens by itself every few days.</p>
       </div>
-      <section class="panel motion-panel" aria-labelledby="motion-title">
+      <section class="panel animation-settings" aria-labelledby="motion-title">
+        <div class="motion-panel">
         <div><h2 id="motion-title" class="sub" style="margin:0">Animations</h2>
           <p class="muted small" style="margin:4px 0 0"><b>Calm</b> keeps the page still when you're not using it: a cooler, quieter laptop. <b>Full</b> brings back the drifting glows and moving light.</p></div>
         <div class="seg-tabs small" data-motion-mode><button type="button" data-motion="calm">Calm</button><button type="button" data-motion="full">Full</button></div>
+        </div>
+        <div class="motion-panel" id="opening-settings">
+          <div>
+            <h3 id="opening-title" class="sub">Loading animation quality</h3>
+            <p class="muted small" id="opening-note" aria-live="polite">Auto adjusts quality to keep the opening smooth.</p>
+          </div>
+          <div class="opening-controls">
+            <div class="seg-tabs small" role="group" aria-labelledby="opening-title" aria-describedby="opening-note">
+              <button type="button" data-quality="auto" aria-pressed="true" class="active">Auto</button>
+              <button type="button" data-quality="720" aria-pressed="false">720p</button>
+              <button type="button" data-quality="1080" aria-pressed="false">Full HD <span>1080p</span></button>
+            </div>
+            <button class="chip-btn" type="button" id="opening-preview" aria-haspopup="dialog">Preview</button>
+          </div>
+        </div>
       </section>
       <div id="data-body"><div class="loading skel rows" role="status" aria-label="Loading the data status…"><span class="sk-label">Loading the data status…</span><i></i><i></i><i></i></div></div>
       <section class="panel section how-panel" aria-labelledby="how-title">
@@ -942,6 +980,15 @@
     <span>Start it with <b>start_cricket_app</b> on your desktop, then reload this page. Until then you're seeing a saved copy, so teams, predictions and data can't load.</span>
     <button type="button" class="chip-btn" id="server-retry">Try again</button>
   </div>
+  <script src="/static/accuracy-dashboard.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/squad-import.js"></script>
+  <script src="/static/match-mode.js"></script>
+  <script src="/static/keyboard.js"></script>
+  <script src="/static/appearance.js"></script>
+  <script src="/static/polish.js"></script>
+  <script src="/static/mobile-v2.js"></script>
+  <script src="/static/player-card.js"></script>
+  <script src="/static/explain.js"></script>
 </body>
 </html>

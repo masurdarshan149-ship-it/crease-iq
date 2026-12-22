@@ -2688,15 +2688,31 @@ def parse_form_body(body: bytes) -> MatchContext:
 def _read_history() -> list[dict[str, Any]]:
     if PUBLIC:
         return [dict(x) for x in getattr(_REQ, "history", []) if isinstance(x, dict)]
-    if not HISTORY_PATH.exists():
-        return []
-
-    try:
-        data = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return []
-
+    with webapp.HISTORY_LOCK:
+        if not HISTORY_PATH.exists():
+            return []
+        try:
+            data = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+        except ValueError:  # damaged: shown as empty; _write_history keeps a copy before anything replaces it
+            return []
     return data if isinstance(data, list) else []
+
+
+def _keep_damaged_history() -> None:
+    """If the predictions file can't be read, copy it aside before a save replaces it (its contents may be rescued).
+    An error here stops the save on purpose: better one failed save than the only copy of the list overwritten."""
+    if not HISTORY_PATH.exists():
+        return
+    raw = HISTORY_PATH.read_bytes()
+    try:
+        if not raw.strip() or isinstance(json.loads(raw.decode("utf-8")), list):
+            return
+    except ValueError:
+        pass
+    HISTORY_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    copy = HISTORY_BACKUP_DIR / f"damaged_{datetime.now():%Y-%m-%d_%H%M%S_%f}.json"  # not "history_": never pruned
+    copy.write_bytes(raw)
+    logging.getLogger(__name__).warning("The predictions file was damaged: a copy was kept as %s", copy)
 
 
 def _write_history(entries: list[dict[str, Any]]) -> None:
@@ -2704,10 +2720,27 @@ def _write_history(entries: list[dict[str, Any]]) -> None:
         _REQ.history = entries[:HISTORY_LIMIT]
         _REQ.changed = True
         return
-    _backup_history(entries)
-    tmp = HISTORY_PATH.with_name(HISTORY_PATH.name + ".tmp")  # written whole, then swapped in: never a half-written file
-    tmp.write_text(json.dumps(entries, indent=2), encoding="utf-8")
-    tmp.replace(HISTORY_PATH)
+    text = json.dumps(entries, indent=2)
+    with webapp.HISTORY_LOCK:
+        _keep_damaged_history()
+        _backup_history(entries)
+        # written whole to its own temporary file, then swapped in: never a half-written file, even with two saves at once
+        tmp = HISTORY_PATH.with_name(f"{HISTORY_PATH.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+                f.flush()
+                os.fsync(f.fileno())
+            for attempt in range(20):  # Windows refuses the swap while another program (a backup, antivirus) reads the file
+                try:
+                    tmp.replace(HISTORY_PATH)
+                    break
+                except PermissionError:
+                    if attempt == 19:
+                        raise
+                    time.sleep(0.05)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 # Backups of the saved predictions: one copy a day, plus a copy just before a "Clear all" or a restore.
@@ -2765,24 +2798,25 @@ def _format_eta(seconds: float | int | None) -> str:
 
 
 def _save_prediction(context: MatchContext, result: Any) -> list[dict[str, Any]]:
-    history = _read_history()
-    history.insert(
-        0,
-        {
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "format": context.format.upper(),
-            "batting_first_team": context.batting_first_team.name,
-            "chasing_team": context.chasing_team.name,
-            "first_innings_score": context.first_innings_score,
-            "predicted_winner": result.predicted_winner,
-            "batting_first_win_probability": result.batting_first_win_probability,
-            "chasing_win_probability": result.chasing_win_probability,
-            "confidence": result.confidence,
-            "model": getattr(result, "model_used", "formula"),
-        },
-    )
-    trimmed_history = history[:HISTORY_LIMIT]
-    _write_history(trimmed_history)
+    with webapp.saving(sys.modules[__name__]):
+        history = _read_history()
+        history.insert(
+            0,
+            {
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "format": context.format.upper(),
+                "batting_first_team": context.batting_first_team.name,
+                "chasing_team": context.chasing_team.name,
+                "first_innings_score": context.first_innings_score,
+                "predicted_winner": result.predicted_winner,
+                "batting_first_win_probability": result.batting_first_win_probability,
+                "chasing_win_probability": result.chasing_win_probability,
+                "confidence": result.confidence,
+                "model": getattr(result, "model_used", "formula"),
+            },
+        )
+        trimmed_history = history[:HISTORY_LIMIT]
+        _write_history(trimmed_history)
     return trimmed_history
 
 
@@ -2849,6 +2883,14 @@ def run_dev_server() -> None:
 
 
 
+
+
+def _num(v):
+    """A number from the page, or None (for optional inputs such as the ground's par)."""
+    try:
+        return float(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 class PredictorHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
@@ -2936,6 +2978,10 @@ class PredictorHandler(BaseHTTPRequestHandler):
                     self._send_json(webapp.honesty(app))
                 elif parsed.path == "/api/accuracy":
                     self._send_json(webapp.accuracy())
+                elif parsed.path == "/api/accuracy-breakdown":  # Accuracy dashboard: by month, team and ground
+                    self._send_json(webapp.accuracy_breakdown())
+                elif parsed.path == "/api/real-world" and not PUBLIC:  # locked predictions of real matches, scored
+                    self._send_json(webapp.real_world(app))
                 elif parsed.path == "/api/innings-break-trial" and not PUBLIC:
                     from cricket_predictor import innings_trial
 
@@ -3005,6 +3051,11 @@ class PredictorHandler(BaseHTTPRequestHandler):
                     self._send_json(webapp.suggest_xi(app, payload))
                 elif parsed.path == "/api/settings":
                     self._send_json(webapp.save_settings(payload))
+                elif parsed.path == "/api/players-to-watch":  # read-only: each side's danger players and why
+                    try:
+                        self._send_json(webapp.players_to_watch(app, payload))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
                 elif parsed.path == "/api/compare":
                     self._send_json(webapp.compare_players(app, payload))
                 elif parsed.path == "/api/drops":
@@ -3029,11 +3080,16 @@ class PredictorHandler(BaseHTTPRequestHandler):
                     self._send_json(webapp.live_check(app, str(payload.get("id") or ""), fetch=True))
                 elif parsed.path == "/api/pitch-read":  # pitch report text -> pitch and dew buttons, with the words used
                     from cricket_predictor import pitch_report
-                    self._send_json(pitch_report.read(str(payload.get("text") or "")))
+                    self._send_json(pitch_report.read(str(payload.get("text") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")))
                 elif parsed.path == "/api/pitch-read-image" and not PUBLIC:  # ... from a picture (Windows text recognition)
                     from cricket_predictor import pitch_report
                     try:
-                        self._send_json(pitch_report.read_image(str(payload.get("image") or "")))
+                        self._send_json(pitch_report.read_image(str(payload.get("image") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
+                elif parsed.path == "/api/squad-review":  # Update Squad review: who is new, missing, a duplicate (read-only)
+                    try:
+                        self._send_json(webapp.squad_review(app, payload))
                     except ValueError as exc:
                         self._send_json({"error": str(exc)}, status=400)
                 elif parsed.path == "/api/official-squad":  # Read-only CREX roster lookup

@@ -3,6 +3,7 @@
 pitch    % change to the venue par for each pitch read                 (flat +8, green −6, dry −7, slow −9)
 dew      points for the chasing side in a 50/50 match for each call    (light +3, heavy +6, slowing −4)
 suggest  Suggested XI: how much recent form counts vs career (%), and the most a matchup record can move a rating (%)
+model    trial_t20i: 1 = T20 internationals use the new model (Batch 17, approved 21 Dec 2026), 0 = the previous model
 """
 
 from __future__ import annotations
@@ -18,8 +19,9 @@ DEFAULTS: dict[str, dict[str, float]] = {
     "pitch": {"flat": 8.0, "green": -6.0, "dry": -7.0, "slow": -9.0},
     "dew": {"light": 3.0, "heavy": 6.0, "slowing": -4.0},
     "suggest": {"form_weight": 50.0, "matchup_weight": 40.0},
+    "model": {"trial_t20i": 1.0},
 }
-LIMITS = {"pitch": (-25.0, 25.0), "dew": (-15.0, 15.0), "suggest": (0.0, 100.0)}
+LIMITS = {"pitch": (-25.0, 25.0), "dew": (-15.0, 15.0), "suggest": (0.0, 100.0), "model": (0.0, 1.0)}
 _lock = threading.Lock()
 _cache: dict[str, Any] = {"mtime": None, "value": None}
 
@@ -64,6 +66,12 @@ def save(changes: dict[str, Any]) -> dict[str, dict[str, float]]:
     with _lock:
         _cache.update(mtime=None, value=None)
     return {**load(), "defaults": DEFAULTS}
+
+
+def trial_t20i() -> bool:
+    """T20 internationals use the new model (V1 player ratings, typed innings-break numbers, margin-aware team
+    ratings; data/experiments/batch17_final/REPORT.md). Off = the previous model everywhere (instant rollback)."""
+    return load()["model"]["trial_t20i"] >= 0.5
 
 
 def pitch_multiplier(key: str) -> float:

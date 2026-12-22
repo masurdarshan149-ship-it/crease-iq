@@ -1,0 +1,254 @@
+/* New phone layout, step 1. Everything here needs html.m2 (phone width and the switch on), except the switch itself and
+   the parts that must stay hidden while it is off. */
+.m2-more, .m2-switch { display: none; }
+html.m-phone .m2-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 14px; padding: 16px; }
+html.m-phone .footer > .m2-switch { margin: 0 0 18px; }
+.m2-switch h2 { margin: 0; } .m2-switch p { margin: 4px 0 0; }
+.m2-toggle { position: relative; flex: none; width: 60px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; }
+.m2-toggle::before { content: ""; position: absolute; inset: 6px 2px; border-radius: 16px; background: #85847a; }
+.m2-toggle i { position: absolute; top: 9px; left: 5px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.m2-toggle[aria-checked="true"]::before { background: #4c7a37; } .m2-toggle[aria-checked="true"] i { transform: translateX(24px); }
+
+/* ---- five tabs */
+html.m2 .topbar .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 0 0 env(safe-area-inset-bottom); }
+html.m2 .topbar .tabs a, html.m2 .m2-more { width: auto; min-width: 0; min-height: 60px; padding: 6px 0; font: 600 12px/1.2 var(--font); letter-spacing: 0; }
+html.m2 .topbar .tabs a[data-tab="accuracy"], html.m2 .topbar .tabs a[data-tab="replay"], html.m2 .topbar .tabs a[data-tab="data"] { display: none; }
+html.m2 .m2-more { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+html.m2 .m2-more svg { width: 24px; height: 24px; stroke-width: 3; }
+html.m2 .m2-more.active { color: var(--gold); } html.m2 .m2-more.active::before { content: ""; position: absolute; top: 0; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--gold); }
+
+/* ---- the More menu */
+.m2-sheet { width: 100%; max-width: none; max-height: none; height: 100dvh; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: hidden; }
+.m2-sheet[open] { display: flex; align-items: flex-end; } .m2-sheet::backdrop { background: rgba(10, 11, 6, .6); }
+.m2-in { width: 100%; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--surface-solid); animation: m2-up .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes m2-up { from { transform: translateY(30%); opacity: .4; } }
+.m2-in header { display: flex; align-items: center; justify-content: space-between; } .m2-in h2 { margin: 0; font: 700 1.125rem/1.3 var(--font); text-transform: none; } .m2-in h2:focus-visible { outline: 0; }
+.m2-in header button { width: 48px; height: 48px; margin-right: -12px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; }
+.m2-list { display: grid; } .m2-list button { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 4px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.m2-list button svg { width: 24px; height: 24px; color: var(--accent-text, var(--accent)); } .m2-list b { display: block; font-weight: 600; } .m2-list small { color: var(--muted); font-size: .8125rem; }
+.m2-list button:active { background: var(--ink-2); } .m2-list [aria-current] b::after { content: " · open now"; font-weight: 400; color: var(--muted); }
+.m2-off { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--line-strong); border-radius: 14px; background: none; font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .m2-in { animation: none; } .m2-toggle i { transition: none; } }
+
+/* ---- an empty "Matchups and form" box showed on every page but Predict */
+html.m2 .m-fold:has(> .m-fold-body > #insights[hidden]) { display: none; }
+
+/* ---- text: nothing under 12px (grows with the Text size setting). Team badges are left out: the logo covers their letters */
+html.m2 :is(.rp-item-top small, .rp-tag, .rp-item-teams em, table th, .k-h2h i, .k-phase i, .k-form i, .k-venue i, .tk-row small, .mw-role, .mw-flag, .m-crest-grid small,
+  .xp-teams span, .xp-cmp span, .xp-tag, .xp-row small, .xp-how, .xp-how span, table.acc small, .tune-row small, .stat small, .eyebrow, .ax-kpi-s, .ax-small, .ax-src small, .ax-num button,
+  #lx-panel h3, #lx-panel small, h3.sub .chip-btn, h3.sub small, .float-card small, .foot-grid h4, .foot-bottom span, .foot-bottom a, #country-chips small, .sb-label, .hist-updates small, .hu-btns i,
+  .m-acc-card small, .m-modes small, .team-pick-body small, .ball small, .m-step-no, .step small.muted, .xi-divider, #r-verdict, #c-verdict, .trust b, .chip-label, .hist-item::after) { font-size: max(12px, .75rem) !important; }
+html.m2 :is(.float-card small, .m-acc-card small, .sb-label, .team-pick-body small) { letter-spacing: .02em !important; }
+html.m2 .m-crest-grid button::after { font-size: 11px !important; letter-spacing: 0 !important; }
+
+/* ---- buttons and boxes: 44px to tap */
+html.m2 :is(main, .footer, dialog) :is(.chip-btn, .ghost-btn, .hu-open, .hist-open, .hist-del, .ax-chip, .flow-go, .par-step, .lx-go, .lx-reset, .seg-tabs button, .segmented button, #country-chips button, #rp-comp button, .lx-seg button,
+  .xi-find, .xi-actions input, #par-input, #ax-q, #ax-min, #lc-url, .team-pick-body select, .xi-list li label, .xi-list li.old label, [id^="impact-"] select, .ax-num button, #pcd-x) { min-height: 44px; }
+html.m2 :is(#country-chips button, #rp-comp button, .ax-chip, .par-step, .hist-filter button, .seg-tabs button, .lx-seg button) { min-width: 44px; }
+html.m2 .xi-list li label { display: flex; align-items: center; }
+html.m2 :is(.mode-switch button, .topbar .brand) { min-height: 44px; } html.m2 .topbar .brand { display: flex; align-items: center; }
+html.m2 :is(.theme-btn, .swap-btn, .xp-x, .hu-del) { min-width: 44px; min-height: 44px; }
+html.m2 .xp-move button { min-width: 44px; min-height: 44px; }
+html.m2 .ball-pad .ball { width: 48px; height: 48px; flex: none; }
+html.m2 .sb-control { display: flex; gap: 4px; } html.m2 .sb-control .sb-btn { flex: 1 1 0; min-width: 0; width: auto; height: 44px; }
+html.m2 :is(details > summary) { min-height: 44px; } html.m2 :is(.set-result, .hist-updates, .hist-backups, #crease-bat, #fi-typed) > summary, html.m2 :is(#crease-bat, #fi-typed) summary { display: flex; align-items: center; flex-wrap: wrap; }
+html.m2 .tune-row { min-height: 44px; } html.m2 .foot-grid a:not(.brand) { display: flex; align-items: center; min-height: 44px; } html.m2 .foot-grid a.desk-only { display: none; }
+html.m2 .predict-btn { bottom: calc(72px + env(safe-area-inset-bottom)); }
+html.m2 .shell { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+html.m2 #pcd-x, html.m2 #lk-motion button, html.m2 .mode-switch button, html.m2 .ax-small #ax-min, html.m2 .ax-num button { min-width: 44px; min-height: 44px; }
+html.m2 #auto-toggle { position: relative; } html.m2 #auto-toggle::before { content: ""; position: absolute; inset: -8px -4px; }  /* the switch keeps its size; the area around it counts as a tap too */
+html.m2 .animation-settings .motion-panel { padding-inline: 16px; }  /* its text touched the edge of the card */
+@media (max-width: 350px) { html.m2 .xp-list li { gap: 4px; } html.m2 .xp-move { gap: 0; } html.m2 .xp-move button, html.m2 .xp-x { min-width: 32px; width: 32px; } }  /* the smallest phones: the row spilled over the edge */
+html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .scoreboard input { max-width: 100%; }
+@media (max-width: 350px) { html.m2 .topbar .brand-text { display: none; } html.m2 .scoreboard { padding-inline: 4px; } html.m2 .sb-control { gap: 2px; } html.m2 .sb-control .sb-btn { padding: 0; } }  /* logo only, so the header stays on one line */
+
+/* ==== step 2: live chase. html.m2-chase = the new layout with the chase open. Screen only, so printing is unchanged */
+.m2-live, .m2-balls, .m2-l-note, .m2-setup, .m2-watch { display: none; }
+@media screen {
+  html.m2-chase .predict-grid { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  html.m2-chase #predict-form { display: contents; }
+  html.m2-chase :is(#predict-form > :is(.m-modes, .m-phead, .stage-toggle), #chase-hero, #chase-result > .prob, #chase-step > .step-head, #chase-step > .m-next, #predict-form .step .m-next) { display: none !important; }
+  /* order: problem message, score + chance + buttons, save, details, setup, players to watch */
+  html.m2-chase #predict-form > * { order: 5; margin-top: 0; margin-bottom: 0; }
+  html.m2-chase #predict-form > #form-error { order: 0; } html.m2-chase #predict-form > #chase-step { order: 1; } html.m2-chase #predict-form > #predict-btn { order: 2; position: relative; bottom: auto; }
+  html.m2-chase #result-panel { order: 3; position: relative; top: auto; } html.m2-chase #predict-form > :is(.m2-setup, .step:not(#chase-step)) { order: 4; }
+  html.m2-chase #predict-form > .m2-watch { order: 6; } html.m2-chase #predict-form > #mw-panel { order: 7; } html.m2-chase:not(.m2-watch-open) #mw-panel { display: none; }
+  html.m2-chase .m2-setup { display: block; margin: 12px 4px 0 !important; font: 700 1.0625rem/1.3 var(--font); text-transform: none; scroll-margin-top: 84px; }
+  html:is(.m2-chase, .m2-res) .m2-watch { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: left; cursor: pointer; }
+  .m2-watch b, .m2-watch small { display: block; } .m2-watch small { color: var(--muted); font-size: .8125rem; } .m2-watch i { width: 9px; height: 9px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .m2-watch[aria-expanded="true"] i { transform: rotate(225deg); }
+
+  /* the chase step is always open here, whichever setup step is open */
+  html.m2-chase #predict-form #chase-step { display: flex; flex-direction: column; gap: 10px; padding: 10px; scroll-margin-top: 78px; }
+  html.m2-chase #predict-form #chase-step > *:not([hidden]) { margin: 0; order: 6; }
+  html.m2-chase #predict-form #chase-step > :is(.m2-live, .bowl-log, .flow-bar, .m2-l-note, .crease, .chase-resume):not([hidden]) { display: block !important; }
+  html.m2-chase #predict-form #chase-step > .flow-bar:empty { display: none !important; }
+  html.m2-chase #predict-form #chase-step > :is(.m2-balls, .quick-row, .chase-resume):not([hidden]) { display: flex !important; flex-wrap: wrap; gap: 8px; }
+  html.m2-chase #predict-form #chase-step > .m2-live { order: 0; } html.m2-chase #predict-form #chase-step > .m2-balls:not([hidden]) { order: 2; flex-wrap: nowrap; gap: 5px; }
+  html.m2-chase #predict-form #chase-step > .ball-pad { order: 3; } html.m2-chase #predict-form #chase-step > :is(.chase-resume, .m2-l-note) { order: 4; }
+  html.m2-chase #predict-form #chase-step > :is(.target-row, .scoreboard) { display: none !important; order: 1; }
+  html.m2-chase #predict-form #chase-step.m2-editing > .target-row { display: flex !important; } html.m2-chase #predict-form #chase-step.m2-editing > .scoreboard { display: grid !important; }
+
+  /* the card */
+  .m2-live { padding: 6px 14px 14px; border-radius: 18px; background: var(--score-bg, #22211b); color: #f5f3e8; }
+  .m2-live button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .m2-live button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .m2-l-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .8125rem; line-height: 1.25; color: #c9c7b8; } .m2-l-teams b { color: #f5f3e8; }
+  .m2-l-top button { flex: none; min-height: 44px; padding: 0 0 0 8px; font-weight: 600; color: #e6bd55; }
+  .m2-live .m2-l-score { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0 12px; width: 100%; min-height: 48px; padding: 0; text-align: left; }
+  .m2-l-runs { font: 800 2.5rem/1 var(--display); color: #e6bd55; } .m2-l-overs { font-weight: 600; } .m2-l-target { margin-left: auto; text-align: right; line-height: 1.1; } .m2-l-target small { display: block; font-size: .75rem; color: #c9c7b8; } .m2-l-target b { font: 800 1.375rem/1.1 var(--display); }
+  .m2-l-score i { align-self: center; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 10px; font: 600 .75rem/1.2 var(--font); }
+  .m2-l-need { min-height: 2.85rem; margin: 4px 0 0; line-height: 1.4; } .m2-l-need b { color: #e6bd55; } .m2-l-need small { display: block; color: #c9c7b8; font-size: .8125rem; white-space: nowrap; }
+  .m2-l-chance { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .16); transition: opacity .12s; }
+  .m2-live.wait .m2-l-chance { opacity: .45; }
+  .m2-l-who { width: 100%; overflow: hidden; font-size: min(1rem, 4vw); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .m2-live.over .m2-l-who { white-space: normal; } .m2-l-pct { font: 800 4.25rem/1 var(--display); color: #fff; font-variant-numeric: tabular-nums; }
+  .m2-l-swing { padding: 5px 10px; border-radius: 9px; background: rgba(141, 200, 112, .2); color: #bfe6a6; font: 600 .8125rem/1.2 var(--font); } .m2-l-swing.down { background: rgba(240, 120, 100, .2); color: #ffb9a8; } .m2-l-swing:empty { display: none; }
+  .m2-l-names { display: flex; justify-content: space-between; width: 100%; margin-top: 6px; font-size: .875rem; font-weight: 600; } .m2-l-bar { display: flex; gap: 2px; width: 100%; height: 10px; margin-top: 4px; overflow: hidden; border-radius: 5px; background: #55544a; } .m2-l-bar i { min-width: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); transition: width .3s; }
+  .m2-live:is(.none, .over) :is(.m2-l-names, .m2-l-bar) { visibility: hidden; } .m2-live.over .m2-l-who { font: 800 1.75rem/1.15 var(--display); } .m2-live.over .m2-l-pct, .m2-live.over :is(.m2-l-names, .m2-l-bar) { display: none; }
+  .m2-live .m2-l-new:not([hidden]) { display: block; width: 100%; min-height: 48px; margin-top: 12px; border-radius: 14px; background: #e6bd55; color: #1d1d1a; font-weight: 700; }
+  .m2-l-note { font-size: .8125rem; line-height: 1.4; color: var(--muted); }
+  .m2-balls { min-height: 30px; align-items: center; } .m2-balls small { color: var(--muted); font-size: .8125rem; }
+  .m2-balls > span:not(.sr-only) { display: grid; place-items: center; flex: 0 1 30px; height: 30px; border-radius: 50%; background: var(--surface-2); font: 600 .8125rem/1 var(--font); } .m2-balls .b { background: #dcb04a !important; color: #1d1d1a; } .m2-balls .w { background: #b3261e !important; color: #fff; }
+
+  /* the app's own ball buttons, two rows of six */
+  html.m2-chase #predict-form #chase-step > .ball-pad { position: relative; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 0; }
+  html.m2-chase #chase-step .ball-pad-label { display: none; }
+  html.m2-chase #chase-step .ball-pad .ball { width: 100%; height: 58px; min-width: 0; margin: 0; border-radius: 14px; touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: reduce) { .m2-l-chance, .m2-l-bar i { transition: none; } }
+@media screen and (max-height: 620px) { html.m2-chase .m2-l-pct { font-size: 3rem; } html.m2-chase .m2-l-runs { font-size: 2rem; } html.m2-chase #chase-step .ball-pad .ball { height: 48px; } html.m2-chase .m2-l-chance { margin-top: 4px; padding-top: 6px; }
+  html.m2-chase .m2-live { padding-bottom: 10px; } html.m2-chase .m2-l-need { min-height: 1.4em; margin-top: 0; } html.m2-chase .m2-l-need small { display: none; } html.m2-chase .m2-l-names { margin-top: 2px; } html.m2-chase #predict-form #chase-step { gap: 6px; padding: 6px; } }
+@media screen and (max-width: 350px) { html.m2-chase #predict-form #chase-step { padding: 4px; } html.m2-chase #predict-form #chase-step > .ball-pad { gap: 4px; } html.m2-chase .m2-l-runs { font-size: 1.75rem; } html.m2-chase .m2-l-score { column-gap: 8px; } }
+/* a phone on its side: the card and the buttons next to each other */
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  html.m2-chase #predict-form #chase-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; }
+  html.m2-chase #predict-form #chase-step > *:not([hidden]) { grid-column: 1 / -1; }
+  html.m2-chase #predict-form #chase-step > .m2-live:not([hidden]) { grid-column: 1; grid-row: 1 / 3; } html.m2-chase #predict-form #chase-step > :is(.m2-balls, .ball-pad):not([hidden]) { grid-column: 2; }
+  html.m2-chase #predict-form #chase-step.m2-editing > :is(.target-row, .scoreboard) { order: 4; }
+}
+
+/* ==== step 3: Predict. html.m2-pred = first innings open; html.m2-res = its result view. Screen only */
+.m2-bar, .m2-sum { display: none; }
+@media screen {
+  /* setup: a one-line choice, a one-line progress, one open step, one bar */
+  html.m2-pred .m-modes { padding: 4px; gap: 4px; border-radius: 16px; background: var(--surface-2); }
+  html.m2-pred .m-modes button { align-items: center; justify-content: center; min-height: 44px; padding: 4px; border: 0; border-radius: 12px; background: none; text-align: center; } html.m2-pred .m-modes button.active { background: var(--gold); }
+  html.m2-pred .m-modes b { font: 600 .8125rem/1.15 var(--font); text-transform: none; letter-spacing: 0; } html.m2-pred .m-modes small { display: none; }
+  html.m2-pred .m-phead { display: flex; align-items: center; gap: 12px; padding: 2px 4px; scroll-margin-top: 84px; } html.m2-pred .m-step-title { display: none; } html.m2-pred .m-step-no { flex: none; margin: 0; letter-spacing: 0; text-transform: none; font-weight: 600; } html.m2-pred .m-progress { flex: 1; }
+  html.m2-pred #predict-form :is(.m-next, #predict-btn, #form-error), html.m2-pred #predict-form > :is(.m2-setup, .m2-watch, #mw-panel) { display: none !important; }
+  html.m2-pred:not(.m2-res) :is(#result-panel, #xp) { display: none; }
+  html.m2-pred #predict-form .step.m-closed { padding: 8px 12px; } html.m2-pred #predict-form .step.m-closed .step-head { flex-wrap: nowrap; align-items: center; min-height: 40px; }
+  html.m2-pred #predict-form .step.m-closed :is(h2, .step-num) { flex: none; } html.m2-pred #predict-form .step.m-closed h2 { font-size: 1.0625rem; } html.m2-pred #predict-form .step.m-closed .step-note { display: none; } html.m2-pred #predict-form .step.m-closed .m-sum { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+  html.m2-pred .predict-grid { grid-template-columns: minmax(0, 1fr); }  /* a long line in a closed step must not widen the page */
+  html.m2-pred #predict-form .step { margin-top: 8px; }
+  html.m2-pred .shell { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  html.m2-pred #first-ball-pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 0; } html.m2-pred #first-ball-pad .ball-pad-label { grid-column: 1 / -1; } html.m2-pred #first-ball-pad .ball { width: 100%; height: 54px; min-width: 0; margin: 0; border-radius: 14px; }
+
+  html.m2-pred-here .m2-bar { position: fixed; z-index: 40; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); display: block; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--surface-solid); }
+  .m2-bar > div { display: flex; gap: 8px; } .m2-bar button { min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 14px; background: none; color: inherit; font: 600 .9375rem/1.2 var(--font); cursor: pointer; } .m2-bar [hidden] { display: none !important; }
+  .m2-bar .m2-b-back { flex: none; width: 48px; padding: 0; display: grid; place-items: center; } .m2-bar .m2-b-next { flex: 1 1 0; } .m2-bar :is(.m2-b-go, .m2-b-chase) { flex: 1.2 1 0; border-color: transparent; background: var(--gold); color: #1d1d1a; } .m2-bar .m2-b-go:disabled { opacity: .6; }
+  .m2-bar .m2-b-edit { flex: 1 1 0; } html:not(.m2-res) .m2-bar :is(.m2-b-edit, .m2-b-chase), html.m2-res .m2-bar :is(.m2-b-back, .m2-b-next, .m2-b-go, .m2-b-chance) { display: none; }
+  .m2-bar .m2-b-chance { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 8px; border: 0; background: var(--score-bg, #22211b); color: #f5f3e8; text-align: left; transition: opacity .12s; } .m2-bar.wait .m2-b-chance { opacity: .5; }
+  .m2-b-chance span { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } .m2-b-chance b { color: #e6bd55; font: 800 1.25rem/1 var(--display); } .m2-b-chance i { margin-left: auto; flex: none; font-style: normal; font-size: .8125rem; text-decoration: underline; text-underline-offset: 3px; }
+  .m2-bar p { margin: 0 0 8px; color: var(--bad); font-weight: 600; font-size: .875rem; }
+
+  /* result: what it was for, the answer, how sure, then the rest */
+  html.m2-res .predict-grid { display: flex; flex-direction: column; align-items: stretch; gap: 10px; } html.m2-res #predict-form { display: contents; }
+  html.m2-res #predict-form > :not(.m2-sum, .m2-watch, #mw-panel) { display: none !important; } html.m2-res :is(#match-preview) { display: none; }
+  html.m2-res .m2-sum { order: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 4px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; } .m2-sum b, .m2-sum small { display: block; line-height: 1.3; } .m2-sum b { font-weight: 700; } .m2-sum small { color: var(--muted); font-size: .8125rem; } .m2-sum i { flex: none; font: 600 .8125rem/1 var(--font); text-decoration: underline; text-underline-offset: 3px; }
+  html.m2-res #result-panel { order: 1; position: relative; top: auto; padding: 10px; scroll-margin-top: 220px; }
+  html.m2-res #predict-form:has(#mw-panel) > .m2-watch { order: 2; display: flex !important; } html.m2-res.m2-watch-open #predict-form > #mw-panel { order: 3; display: block !important; margin: 0; }
+  html.m2-res #first-hero { min-height: 0; padding: 0; border-radius: 18px; clip-path: inset(0 round 18px); } html.m2-res #first-hero .rh-glass { width: 100%; padding: 14px 16px; border: 0; border-radius: 0; background: rgba(12, 12, 10, .52); box-shadow: none; text-align: left; animation: none; } html.m2-res #first-hero .rh-glass::before { display: none; }
+  html.m2-res #first-hero .r-winner { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 18px; margin: 12px 0 8px; font-size: 1.5rem; line-height: 1.1; text-align: left; } html.m2-res #first-hero #r-badge { flex: none; width: 52px; height: 52px; margin: 0 0 0 6px; }
+  html.m2-res #first-hero :is(#r-verdict, #r-situation) { margin: 0; text-align: left; } html.m2-res #first-hero .rh-pct { margin: 6px 0 0; font: 800 4.25rem/1 var(--display); text-align: left; }
+  html.m2-res #result .trust { margin: 10px 0 0; } html.m2-res #result :is(.blend-note, .sure-note) { margin: 6px 0 0; font-size: .8125rem; text-align: left; } html.m2-res #result .prob { margin: 10px 0 0; } html.m2-res #result .prob-caption { display: none; } html.m2-res #result .prob-labels { font-size: .875rem; }
+  html.m2-res #result .rstrip { margin: 10px 0 0; } html.m2-res #xp { margin-top: 10px; }
+}
+@media screen and (max-width: 350px) { html.m2-res #result .trust { padding: 6px 12px 8px 6px; border-radius: 16px; } html.m2-res #result .trust span { padding-left: 6px; } }
+@media screen and (max-height: 620px) { html.m2-res #first-hero .rh-pct { font-size: 3.25rem; } html.m2-pred-here .m2-bar { padding-block: 6px; } }
+@media (prefers-reduced-motion: reduce) { .m2-bar .m2-b-chance { transition: none; } }
+/* a phone on its side: only the open step (Back and Next move between them), and the chance beside the team */
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  html.m2-pred #predict-form .step.m-closed { display: none; } html.m2-pred-here .m2-bar { padding-block: 4px; } .m2-bar button { min-height: 44px; }
+  html.m2-res #first-hero .rh-glass { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; } html.m2-res #first-hero .rh-pct { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 3.25rem; } html.m2-res #first-hero #r-situation { grid-column: 1 / -1; }
+  html.m2-res .m2-sum { min-height: 44px; } html.m2-res #first-hero .r-winner { margin: 8px 0 4px; }
+}
+
+/* ==== step 4: Playing XIs. One team at a time, one sheet for every way to fill it */
+.m2-xi { display: none; }
+@media screen {
+  html.m2 .m2-xi { display: grid; gap: 10px; margin: 0 0 12px; }
+  .m2-xi button { min-height: 48px; border: 0; background: none; color: inherit; font: 600 .9375rem/1.2 var(--font); cursor: pointer; }
+  .m2-xi button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .m2-x-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .m2-x-teams button { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); text-align: left; }
+  .m2-x-teams b { font-size: .875rem; } .m2-x-teams i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); } .m2-x-teams .warn i { color: var(--bad); font-weight: 700; }
+  .m2-x-teams [aria-pressed=true] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+  .m2-x-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .m2-x-view { flex: 2 1 210px; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 14px; background: var(--ink-2); } .m2-x-view button { min-height: 44px; padding: 0 6px; border-radius: 11px; color: var(--muted); }
+  .m2-x-view [aria-pressed=true] { background: var(--surface-solid); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+  .m2-xi .m2-x-fill { flex: 1 1 96px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); }
+  /* the parts that aren't shown: the other team, the other view, and buttons that moved to the sheet */
+  html.m2 .xi-grid[data-m2-side=bat] > .xi-col + .xi-col, html.m2 .xi-grid[data-m2-side=chase] > .xi-col:first-child, html.m2 .m-fold:has(> * .step-hint), html.m2 .xi-col > .xi-head, html.m2 .xi-actions > .chip-btn { display: none !important; }
+  html.m2 .xi-grid[data-m2-view=order] :is(.xi-actions, .xi-filter, .xi-list), html.m2 .xi-grid[data-m2-view=pick] :is(.impact-row, .xi-picked, .xi-source) { display: none !important; }
+  html.m2 .xi-actions { display: block; margin: 0; } html.m2 .xi-find { width: 100%; max-width: none; min-height: 48px; box-sizing: border-box; font-size: 1rem; }
+  html.m2 .xi-body { grid-template-columns: minmax(0, 1fr); } html.m2 .xi-body .xi-list { max-height: none; overflow: visible; }
+  html.m2 .xi-list li label { min-height: 48px; padding: 0 10px 0 0; gap: 6px; font-size: .9375rem; } html.m2 .xi-list input[type=checkbox] { width: 24px; height: 24px; margin: 12px 8px 12px 12px; } html.m2 .xi-list .role { font-size: .8125rem; }
+  html.m2 .xi-list li label > span:nth-of-type(2) { white-space: normal; line-height: 1.25; }
+  html.m2 .xi-picked { padding: 0; border: 0; background: none; box-shadow: none; } html.m2 .xp-head { display: none; } html.m2 :is(.xp-how, .xp-bal) { font-size: .8125rem; margin-top: 0; }
+  html.m2 .xp-list li { min-height: 52px; padding: 2px 0; font-size: .9375rem; } html.m2 .xp-list li .xp-role { display: none; }
+  html.m2 .impact-row { margin: 0 0 12px; }
+  /* the sheet */
+  .m2-xs header small { color: var(--muted); font-size: .8125rem; } .m2-xs:not([data-kind=""]) .m2-list, .m2-xs[data-kind=""] :is(.m2-xs-slot, .m2-xs-done) { display: none; } .m2-xs .m2-in { box-sizing: border-box; }
+  .m2-xs-slot > * { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; } .m2-xs-slot > * > :is(.xr-head, .sg-head) { display: none; }
+  .m2-xs-slot textarea { min-height: 116px; font-size: 1rem; } .m2-xs-slot input:not([type=checkbox], [type=file]) { min-height: 48px; font-size: 1rem; } .m2-xs-slot select { min-height: 48px; font-size: 1rem; max-width: 100%; } .m2-xs-slot .pr-row { margin-top: 10px; }
+  .m2-xs-slot :is(small, .small, .sg-sub, .sg-note, .sg-list small) { font-size: .8125rem; } .m2-xs-slot .sg-actions { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); padding: 10px 0; background: var(--surface-solid); } .m2-xs-slot .sg-actions button { flex: 1; min-height: 48px; justify-content: center; }
+  .m2-xs-done { width: 100%; min-height: 50px; margin-top: 16px; border: 0; border-radius: 14px; background: var(--gold); color: #2e2412; font: 700 1rem/1 var(--font); cursor: pointer; } .m2-xs[data-kind=suggest] .m2-xs-done { display: none; }
+  .m2-xs-slot .sg-list { max-height: none; overflow: visible; }
+  html.m2 .toast { bottom: calc(76px + env(safe-area-inset-bottom)); box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); border-radius: 16px; } html.m2-pred-here .toast { bottom: calc(72px + var(--m2-bar, 64px) + env(safe-area-inset-bottom)); } html.m2 .m2-xs .toast { top: 12px; bottom: auto; }
+  /* the Update squad window, as a sheet */
+  html.m2 .sx[open] { width: 100%; max-width: none; max-height: calc(100dvh - 24px); margin: auto 0 0; border-width: 0; border-radius: 22px 22px 0 0; box-sizing: border-box; } html.m2 .sx-in { max-height: calc(100dvh - 24px); }
+  html.m2 .sx-x { min-width: 48px; min-height: 48px; margin: -8px -8px 0 0; } html.m2 :is(.sx-seg button, .sx-textbtn, .sx-chip, .sx-methods button, .sx-link) { min-height: 44px; } html.m2 .sx-link { display: inline-flex; align-items: center; }
+  html.m2 :is(.sx-hint, .sx-textbtn, .sx-link, .sx-chip, .sx-steps, .sx-wd, .sx-foot, .sx-table td small, .sx-table thead th, .sx-tag) { font-size: .8125rem; } html.m2 .sx-methods { flex-wrap: wrap; overflow: visible; } html.m2 .sx-pane { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  html.m2 .sx-table input[type=checkbox] { width: 24px; height: 24px; }
+}
+@media screen and (max-width: 350px) { html.m2 .xp-grip { display: none; } html.m2 .xp-move button, html.m2 .xp-list .xp-x { min-width: 40px; width: 40px; } }
+@media screen and (orientation: landscape) and (max-height: 480px) { html.m2 .sx-hint { display: none; } }
+
+/* ==== step 5: History and Accuracy, a part at a time (data-m2-part on the page), long notes behind one button */
+.m2-parts, .m2-why, .m2-strip { display: none; }
+@media screen {
+  html.m2 :is(#view-history, #view-accuracy):not([hidden]) { display: flex; flex-direction: column; } html.m2 :is(#view-history, #view-accuracy) > * { min-width: 0; order: 5; }
+  html.m2 #view-history > .hero { display: contents; } html.m2 :is(#view-history, #view-accuracy) :is(.hero .eyebrow) { display: none; }
+  html.m2 #view-history > .hero > div:first-child { order: 0; margin: 14px 0 12px; } html.m2 #view-accuracy > .hero { order: 0; margin: 14px 0 12px; padding: 0; }
+  html.m2 :is(#hist-title, #acc-title) { margin: 0; max-width: none; font-size: 1.5rem; line-height: 1.1; } html.m2 #view-accuracy > :is(#acc-health, #innings-trial) { margin-top: 4px; } html.m2 #acc-lede { margin: 6px 0 0; font-size: .9375rem; } html.m2 #view-accuracy:not([data-m2-part=summary]) #acc-lede { display: none; }
+  html.m2 #view-history > .hero > :not(div:first-child) { order: 9; align-self: flex-start; margin-top: 12px; } html.m2 #view-history[data-m2-part=record] > .hero > :not(div:first-child) { display: none; }
+  html.m2 .m2-parts { display: block; order: 1; } .m2-parts > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 14px; background: var(--ink-2); }
+  .m2-parts button { min-height: 46px; padding: 0 6px; border: 0; border-radius: 11px; background: none; color: var(--muted); font: 600 .9375rem/1.2 var(--font); cursor: pointer; } .m2-parts [aria-pressed=true] { background: var(--surface-solid); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+  :is(.m2-parts button, .m2-why, .m2-strip):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  html.m2 .m2-why { display: block; order: 2; align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font: 500 .875rem/1.2 var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  html.m2 #view-history[data-m2-part=matches] > .m2-why, html.m2 #view-accuracy[data-m2-part=charts] > .m2-why { display: none; }
+  html.m2 :is(#view-history, #view-accuracy):not(.m2-notes) :is(.stage-pies > p.muted, #acc-health > p.muted, #innings-trial > p.muted, #innings-trial-body > .table-wrap ~ :not(.rw-recent, .rw-head)) { display: none; }
+  /* History */
+  html.m2 .m2-strip:not([hidden]) { display: flex; align-items: center; gap: 12px; order: 3; min-height: 60px; margin: 12px 0 0; padding: 8px 16px; border: 0; border-radius: 16px; background: var(--score-bg, #22211b); color: #f5f3e8; font: 500 .875rem/1.3 var(--font); text-align: left; cursor: pointer; }
+  .m2-strip b { font: 800 2rem/1 var(--display); color: #e6bd55; } .m2-strip span { flex: 1; } .m2-strip i { font-style: normal; font-weight: 600; color: #e6bd55; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; } html.m2 #view-history[data-m2-part=record] > .m2-strip { display: none; }
+  html.m2 #view-history[data-m2-part=matches] > #history-body > :not(#hist-source, #hist-filter, #hist-list, .hist-backups, .empty, .loading), html.m2 #view-history[data-m2-part=record] > #history-body > :is(#hist-filter, #hist-list, .hist-backups) { display: none !important; }
+  html.m2 :is(#hist-source, #hist-filter, .ax-src) { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 10px 0 0; border-radius: 14px; } html.m2 :is(#hist-source, #hist-filter, .ax-src) > button { flex: 1 0 auto; padding: 0 13px; font-size: .875rem; white-space: nowrap; }
+  html.m2 #hist-list { margin-top: 12px; } html.m2 .hist-day { font-size: .875rem; }
+  html.m2 .hist-item { position: relative; } html.m2 .hist-item .hist-main strong { font-size: 1rem; line-height: 1.25; } html.m2 .hist-item .outcome { font-size: .875rem; } html.m2 .hist-item .hist-pct small { font-size: .8125rem; }
+  html.m-phone.m2 .hist-item:is(.m-open, :not(.m-open))::after { content: ""; display: block; font-size: 0; position: absolute; right: 18px; top: 14px; width: 8px; height: 8px; margin: 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); } html.m-phone.m2 .hist-item.m-open:is(.m-open, :not(.m-open))::after { transform: rotate(-135deg); top: 18px; } html.m2 .hist-item .hist-pct { padding-top: 18px; align-self: start; } html.m2 .hist-item { grid-template-columns: minmax(0, 1fr) 6.25rem; } html.m2 .hist-item .hist-pct small { white-space: normal; line-height: 1.2; }
+  html.m2 .stage-pie small { font-size: .8125rem; }
+  /* Accuracy */
+  html.m2 .m-acc-card { order: 3; margin: 0 0 12px; } html.m2 .m-acc-card small { font-size: .75rem; text-transform: none; letter-spacing: 0; padding: 0 2px; }
+  html.m2 #view-accuracy:not([data-m2-part=summary]) > :is(.m-acc-card, #acc-health), html.m2 #view-accuracy:not([data-m2-part=real]) > #innings-trial, html.m2 #view-accuracy:not([data-m2-part=charts]) > :not(.hero, .m2-parts, .m2-why, .m-acc-card, #acc-health, #innings-trial) { display: none !important; }
+  html.m2 #acc-health .health-rows { margin: 10px 0 0; gap: 0; } html.m2 #acc-health .health-rows li { padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+  html.m2 #innings-trial .table-wrap { overflow: visible; } html.m2 #innings-trial table, html.m2 #innings-trial :is(tbody, tr, th, td) { display: block; width: auto; min-width: 0; } html.m2 #innings-trial thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html.m2 #innings-trial tbody tr { padding: 12px 0; border-top: 1px solid var(--line); background: none; } html.m2 #innings-trial tbody tr > * { padding: 4px 0; border: 0; text-align: left; position: static; background: none; } html.m2 #innings-trial tbody [data-m2] { position: relative; min-height: 2.7em; padding: 6px 0 6px 42%; } html.m2 #innings-trial tbody [data-m2]::before { content: attr(data-m2); position: absolute; left: 0; top: 6px; width: 38%; line-height: 1.3; white-space: normal; color: var(--muted); font-size: .8125rem; }
+  html.m2 .rw-recent { list-style: none; margin: 0; padding: 0; } html.m2 .rw-recent li { padding: 10px 0; border-top: 1px solid var(--line); font-size: .875rem; line-height: 1.45; }
+  html.m2 #ax { margin-top: 12px; } html.m2 .ax-head { margin-bottom: 8px; } html.m2 .ax-src { margin: 0; } html.m2 .ax-kpi { padding: 10px 12px; } html.m2 :is(.ax-note, .ax-kpi-s, .ax-dataset) { font-size: .8125rem; }
+  html.m2 .ax-card > header { min-height: 48px; cursor: pointer; } html.m2 .ax-card h3 { position: relative; flex: 1 1 100%; display: flex; align-items: center; min-height: 48px; padding-right: 28px; margin: 0; } html.m2 .ax-card h3::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -2px; border: solid var(--muted); border-width: 2px 0 0 2px; transform: rotate(45deg); }
+  html.m2 .ax-card { padding-block: 4px 14px; } html.m2 .ax-card.m2-shut { padding-block: 4px; } html.m2 .ax-card.m2-shut > :not(header), html.m2 .ax-card.m2-shut > header > :not(h3) { display: none; } html.m2 .ax-card.m2-shut h3::after { margin-top: -7px; transform: rotate(-135deg); }
+}
+
+/* ==== step 6: real phones. Safari on iPhone zooms the page when a box with text under 16px is tapped */
+@media screen {
+  html.m2 :is(textarea, #home-q, #hist-q, #par-input, #fi-pp, #fi-late, .bowl-other, [data-crease-name], [data-impact-in], [data-impact-out], [data-hfk], [data-xr-pick], [data-sq-choices], #ax-min, #sx-url, .hist-tools :is(input, select), .chase-inputs select, dialog :is(input[type=url], input[type=search]:not(#kx-q), input[type=text]:not(#kx-q), input:not([type], #kx-q), textarea, select)) { font-size: max(16px, 1rem) !important; }
+}

@@ -58,7 +58,27 @@ DEW_CUES: dict[str, list[str]] = {
                 "hold up more later", "difficult to chase"],
 }
 NEGATORS = {"no", "not", "hardly", "barely", "without", "isn't", "wont", "won't", "never", "nor", "lack", "minimal",
-            "less"}  # "not much grass", "hardly any turn" ("much" / "any" alone don't negate)
+            "less", "shaved", "shaven", "removed"}  # "not much grass", "hardly any turn", "shaved the grass" ("much" / "any" alone don't negate)
+# ... and the same said after the word: "the spinners won't get much help", "seamers will have to work hard", "dew is unlikely"
+AFTER_NEG = re.compile(r"^\W*(?:(?:will|may|might|would|should|could|is|are|be)\s+)?(?:won't|wont|will not|don't|do not|doesn't|does not|"
+                       r"aren't|are not|isn't|is not|not likely|unlikely|not expected|not going to|have to work hard|will struggle|"
+                       r"struggle|find it hard|won't find|get nothing|get no)(?![a-z])")
+# weather, not the pitch ("it's been dry all week")
+WEATHER = ["dry all week", "dry weather", "dry spell", "been dry", "dry day", "dry evening", "dry night"]
+# help for the bowlers early only, then easier batting: an even pitch overall
+EASIER = ["batting gets easier", "gets easier to bat", "easier to bat", "easier for batting", "becomes easier", "gets better to bat",
+          "better for batting later", "settles down", "will settle", "flattens out", "flatten out"]
+# a par the report states (the clearest thing most toss-time reports say). The first one in the text is used.
+_N = r"(\d{2,3})(?:\s*(?:-|–|to)\s*(\d{2,3}))?"
+PAR_PATTERNS = [
+    re.compile(r"(?<![a-z])par(?:\s+score|\s+total)?(?:\s+(?:here|today|tonight|on this \w+))?\s*(?:is|of|would be|will be|should be|"
+               r"looks like|could be|at|:|-|–|=)?\s*(?:set at\s+)?(?:around|about|roughly|close to|~|somewhere around)?\s*" + _N),
+    re.compile(_N + r"\s*(?:\+|plus)?\s*(?:runs\s*)?(?:is|would be|will be|should be|could be|looks|looks like|as)\s+(?:a\s+|the\s+)?"
+               r"(?:new\s+)?(?:par|good|competitive|decent|defendable|winning|above par|enough|par total|par score)(?![a-z])"),
+    re.compile(r"average (?:first[- ]innings |1st[- ]innings )?(?:score|total)[^.\d]{0,50}?(\d{2,3})()"),
+]
+PAR_RANGE = {"t20": (90, 280), "odi": (150, 450)}
+PAR_STEP = 0.05  # a stated par 5% or more off the ground's usual par says the pitch is better / worse for batting
 LABELS = {"balanced": "Balanced", "flat": "Flat / batting", "green": "Green / grassy", "dry": "Dry / turning",
           "slow": "Slow / low"}
 DEW_LABELS = {"none": "No effect", "light": "Light dew", "heavy": "Heavy dew", "slowing": "Pitch slows / no dew"}
@@ -74,27 +94,50 @@ def _find(text: str, phrase: str, taken: list[tuple[int, int]]) -> list[tuple[in
     return hits
 
 
-def _negated(text: str, start: int) -> bool:
-    """'no grass', 'not much turn', 'hardly any swing', 'without much dew' (a negating word in the 3 words before)."""
-    before = re.findall(r"[a-z']+", text[max(0, start - 30):start])[-3:]
-    return any(w in NEGATORS for w in before)
+def _negated(text: str, start: int, end: int | None = None) -> bool:
+    """'no grass', 'not much in it for the spinners', 'hardly any swing' (a negating word in the 6 words before, same
+    clause), or 'the spinners won't get much help', 'dew is unlikely' (straight after, same clause)."""
+    before = re.split(r"[.;!?,:]| but | then ", text[max(0, start - 45):start])[-1]
+    if any(w in NEGATORS for w in re.findall(r"[a-z']+", before)[-6:]):
+        return True
+    if end is None:
+        return False
+    after = re.split(r"[.;!?,:]| but | then ", text[end:end + 45])[0]
+    return bool(AFTER_NEG.search(after))
 
 
-def read(text: str) -> dict[str, Any]:
-    """Pick the pitch (balanced / flat / green / dry / slow) and dew call a pitch report points to, with the words used."""
+def stated_par(text: str, fam: str = "t20") -> tuple[int, str] | None:
+    """(par, the words it came from) when the report gives a par ("par is around 185", "180-190 is par", "150 is a
+    good total", "average first-innings score ... 148"); None if it doesn't. The first one in the text is used."""
+    low = str(text or "").lower().replace("’", "'")
+    lo, hi = PAR_RANGE.get(fam, PAR_RANGE["t20"])
+    best = None
+    for pat in PAR_PATTERNS:
+        for m in pat.finditer(low):
+            a, b = int(m.group(1)), (int(m.group(2)) if m.group(2) else None)
+            v = round((a + b) / 2) if b and lo <= b <= hi and abs(b - a) <= 40 else a
+            if lo <= v <= hi and (best is None or m.start() < best[0]):
+                best = (m.start(), v, str(text)[m.start():m.end()].strip())
+            break  # first match of each pattern
+    return (best[1], best[2]) if best else None
+
+
+def read(text: str, par: float | None = None, fam: str = "t20") -> dict[str, Any]:
+    """Pick the pitch (balanced / flat / green / dry / slow) and dew call a pitch report points to, with the words used.
+    par: the app's usual par for the ground (as the page shows it), so a par the report states can say flat or slow."""
     raw = re.sub(r"\s+", " ", str(text or ""))[:MAX_TEXT].strip()
     low = raw.lower().replace("’", "'")
     scores = {k: 0.0 for k in CUES}
     words: list[dict[str, Any]] = []
     # "will slow down later" is about the second innings (dew box), so it doesn't make the pitch itself slow
-    taken: list[tuple[int, int]] = [s for p in DEW_CUES["slowing"] for s in _find(low, p, [])]
+    taken: list[tuple[int, int]] = [s for p in DEW_CUES["slowing"] + WEATHER for s in _find(low, p, [])]
     cues = sorted(((k, p, w) for k, lst in CUES.items() for p, w in lst), key=lambda c: -len(c[1]))
     for key, phrase, weight in cues:
         for span in _find(low, phrase, taken):
             taken.append(span)
-            if _negated(low, span[0]):
+            if _negated(low, span[0], span[1]):
                 words.append({"text": raw[span[0]:span[1]], "means": key, "ignored": True})
-                if key == "green":  # "no grass" / "not much grass" leans towards a good batting surface
+                if key in ("green", "dry"):  # "no grass", "hardly any turn", "spinners won't get much help": a batting surface
                     scores["flat"] += 0.5
                 continue
             scores[key] += weight
@@ -111,7 +154,7 @@ def read(text: str) -> dict[str, Any]:
         for phrase in DEW_CUES[key]:
             for span in _find(low, phrase, dtaken):
                 dtaken.append(span)
-                if key == "light" and _negated(low, span[0]):
+                if key == "light" and _negated(low, span[0], span[1]):
                     key_used = "none"
                 else:
                     key_used = key
@@ -123,6 +166,22 @@ def read(text: str) -> dict[str, Any]:
         dew = "light"
     elif found.get("slowing") and not found.get("light"):
         dew = "slowing"
+
+    # a stated par against the ground's usual par: clearly higher = better for batting, clearly lower = harder
+    got = stated_par(raw, fam)
+    par_note = None
+    if got and par:
+        diff = got[0] / float(par) - 1
+        if diff >= PAR_STEP:
+            scores["flat"] += 2.5
+            words.append({"text": got[1], "means": "flat", "at": low.find(got[1].lower())})
+        elif diff <= -PAR_STEP:
+            bowl = max(("green", "dry", "slow"), key=lambda k: scores[k])
+            kind = bowl if scores[bowl] >= 1.5 else "slow"
+            scores[kind] += 2.5
+            words.append({"text": got[1], "means": kind, "at": low.find(got[1].lower())})
+        else:
+            par_note = f"The report's par ({got[0]}) is about the ground's usual ({round(par)})."
 
     # "slowing" phrases mean a later change, so they don't also make the pitch itself slow
     ranked = sorted(scores.items(), key=lambda kv: -kv[1])
@@ -136,6 +195,11 @@ def read(text: str) -> dict[str, Any]:
         why = f"Mostly {LABELS[top].lower()} words."
         if next_best >= 1.5:
             why += f" Some {LABELS[second].split(' /')[0].lower()} words too."
+    easier = [p for p in EASIER if _find(low, p, [])]
+    if easier and pitch in ("green", "dry", "slow") and best < 4.5:
+        pitch, why = "balanced", f"Some help for the bowlers early, then easier batting (\"{easier[0]}\")."
+    if par_note:
+        why += f" {par_note}"
     words.sort(key=lambda w: w.get("at", 10**6))
     for w in words:
         w.pop("at", None)
@@ -143,6 +207,7 @@ def read(text: str) -> dict[str, Any]:
         "pitch": pitch, "pitch_label": LABELS[pitch], "dew": dew, "dew_label": DEW_LABELS[dew],
         "why": why, "words": words, "dew_words": dew_words,
         "scores": {k: round(v, 1) for k, v in scores.items()}, "text": raw,
+        "stated_par": got[0] if got else None, "par_text": got[1] if got else None,
     }
 
 
@@ -190,8 +255,8 @@ def image_text(data_url: str) -> str:
     return text
 
 
-def read_image(data_url: str) -> dict[str, Any]:
-    out = read(image_text(data_url))
+def read_image(data_url: str, par: float | None = None, fam: str = "t20") -> dict[str, Any]:
+    out = read(image_text(data_url), par, fam)
     out["from_picture"] = True
     return out
 

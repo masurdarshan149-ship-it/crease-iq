@@ -641,9 +641,110 @@ def predict_probability(rows: list[dict[str, Any]]) -> list[float]:
     loaded = _load()
     if not loaded:
         raise RuntimeError("ML model not available")
+    return _bundle_probability(loaded["bundle"], rows)
+
+
+CHALLENGER_PATH = ROOT / "data" / "ml" / "challenger" / "win_model.joblib"  # a trial model, scored alongside (never shown)
+_CHALLENGER: dict[str, Any] = {"stamp": None, "bundle": None}
+
+
+def _challenger() -> dict[str, Any] | None:
+    try:
+        st = CHALLENGER_PATH.stat()
+    except OSError:
+        return None
+    stamp = (st.st_mtime_ns, st.st_size)
+    if _CHALLENGER["stamp"] != stamp:
+        try:
+            import joblib
+
+            bundle = joblib.load(CHALLENGER_PATH)
+        except Exception:  # noqa: BLE001 - a broken trial model is simply not used
+            bundle = None
+        _CHALLENGER.update(stamp=stamp, bundle=bundle)
+    return _CHALLENGER["bundle"]
+
+
+def challenger_info() -> dict[str, Any] | None:
+    """The trial model's version (Real-world record compares it with the app's model on the same future matches)."""
+    bundle = _challenger()
+    if not bundle:
+        return None
+    from . import validation
+
+    return {"trained_at": bundle.get("trained_at"), "chosen": bundle.get("chosen"), "label": bundle.get("label"),
+            "file": validation.file_hash(CHALLENGER_PATH)}
+
+
+def challenger_probability(context: MatchContext) -> float | None:
+    """The trial model's batting-first win probability for this match state, or None (no trial model, or it needs
+    inputs this app's feature builder doesn't make)."""
+    got = _challenger_row(context)
+    return _bundle_probability(got[0], [got[1]])[0] if got else None
+
+
+# The new model is shown for T20 internationals (settings "model.trial_t20i"; Batch 17 final comparison, approved
+# 21 Dec 2026): on 2022 - Nov 2026 unseen T20Is, before the match 70.3% -> 72.0% right (log loss better 5/5 seasons),
+# innings break log loss better 5/5. IPL, ODIs and club T20s keep the previous model (gain not proven there).
+TRIAL_LABEL = "new T20I model"
+
+
+def trial_applies(row: dict[str, Any]) -> bool:
+    """A men's T20 international (not IPL, not a club league, not an ODI) with the switch on and the model present."""
+    from . import settings
+
+    return (not row.get("is_odi") and not row.get("is_ipl") and not row.get("is_club")
+            and settings.trial_t20i() and _challenger() is not None)
+
+
+def production_probability(context: MatchContext) -> float | None:
+    """The previous (production) win model's own batting-first chance, kept in the real-world record next to the new
+    model's own number whichever one is shown (Batch 18), so the two are compared on the same real matches."""
+    built = build_features(context)
+    return predict_probability([built[0]])[0] if built else None
+
+
+def _challenger_row(context: MatchContext, built: Any = None) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """(trial bundle, its input row) for this match state, or None."""
+    bundle = _challenger()
+    if not bundle:
+        return None
+    built = built if built is not None else build_features(context)
+    if built is None:
+        return None
+    row = dict(built[0])
+    feats = set(bundle.get("features", []))
+    fam = context.format
+    if any(c.startswith("v1_") for c in feats):  # opposition-adjusted player ratings (cricket_predictor/v1_ratings.py)
+        from . import v1_ratings
+
+        if not v1_ratings.is_available():
+            return None
+        loaded = _load()
+        bat_name, chase_name = _team_key(context.batting_first_team.name), _team_key(context.chasing_team.name)
+        row.update(v1_ratings.for_xis([_resolve_id(p.name, fam, loaded, bat_name) for p in context.batting_first_team.players],
+                                      [_resolve_id(p.name, fam, loaded, chase_name) for p in context.chasing_team.players], fam))
+    if bundle.get("margin_params"):  # margin-aware team ratings (Batch 9; kalman.margin_gap): instead of the app's
+        got = kalman.margin_gap(fam, _team_key(context.batting_first_team.name), _team_key(context.chasing_team.name))
+        if got is None:
+            return None
+        row["kal_diff"], row["kal_unc"] = got
+    if any(c.startswith("fi_") for c in feats):  # the two typed innings-break numbers (cricket_predictor/first_innings.py)
+        from . import first_innings
+
+        typed = getattr(context, "first_innings", None) or {}
+        over = row.get("balls_left_frac", 1) <= 0 or row.get("wickets", 0) >= 10
+        norms = bundle.get("fi_norms")
+        row.update(first_innings.features(fam, typed.get("powerplay"), typed.get("late_wickets"), norms) if over
+                   else first_innings.unknown(fam, norms))
+    if not feats <= set(row):
+        return None
+    return bundle, row
+
+
+def _bundle_probability(bundle: dict[str, Any], rows: list[dict[str, Any]]) -> list[float]:
     import pandas as pd
 
-    bundle = loaded["bundle"]
     X = pd.DataFrame(rows)[bundle["features"]]
     chosen = bundle.get("chosen", "lightgbm")
     gbm = bundle["model"].predict_proba(X)[:, 1]
@@ -658,11 +759,16 @@ def predict_probability(rows: list[dict[str, Any]]) -> list[float]:
     return [float(min(0.99, max(0.01, p))) for p in probs]
 
 
-def factor_effects(row: dict[str, Any]) -> dict[str, float]:
+V1_PAIRS = [("v1_b_sr", "v1_c_sr"), ("v1_b_bpd", "v1_c_bpd"), ("v1_b_ec", "v1_c_ec"), ("v1_b_wk", "v1_c_wk")]
+
+
+def factor_effects(row: dict[str, Any], bundle: dict[str, Any] | None = None) -> dict[str, float]:
     """How many percentage points each factor moves the batting-first chance.
 
     Each factor is reset to a neutral value and the model is re-run; the
-    difference is that factor's effect.
+    difference is that factor's effect. bundle: measure the new T20I model
+    instead of the production one (its player inputs are the V1 ratings, and
+    the two typed innings-break numbers are a fourth factor when you typed one).
     """
     neutral_score = dict(row)
     max_balls = FORMAT_MAX_BALLS["odi" if row["is_odi"] else "t20"]
@@ -674,18 +780,28 @@ def factor_effects(row: dict[str, Any]) -> dict[str, float]:
     neutral_elo = dict(row, elo_diff=0.0, kal_diff=0.0)
 
     neutral_xi = dict(row)
-    for a, b in (("bat_xi_bat", "chase_xi_bat"), ("bat_xi_bowl_econ", "chase_xi_bowl_econ"), ("bat_xi_exp", "chase_xi_exp"), *player_ratings.PAIRS):
+    for a, b in (("bat_xi_bat", "chase_xi_bat"), ("bat_xi_bowl_econ", "chase_xi_bowl_econ"), ("bat_xi_exp", "chase_xi_exp"), *player_ratings.PAIRS, *V1_PAIRS):
         if a in row and b in row:
             mean = (row[a] + row[b]) / 2.0
             neutral_xi[a] = neutral_xi[b] = mean
 
-    base, p_score, p_elo, p_xi = predict_probability([row, neutral_score, neutral_elo, neutral_xi])
-    return {
+    rows = [row, neutral_score, neutral_elo, neutral_xi]
+    typed = bundle is not None and (row.get("fi_pp_known") or row.get("fi_late_known"))
+    if typed:  # the typed powerplay score / late wickets, set back to "not typed"
+        from . import first_innings
+
+        rows.append({**row, **first_innings.unknown("odi" if row["is_odi"] else "t20", bundle.get("fi_norms"))})
+    probs = _bundle_probability(bundle, rows) if bundle is not None else predict_probability(rows)
+    base, p_score, p_elo, p_xi = probs[:4]
+    out = {
         "probability": base,
         "score_vs_par": (base - p_score) * 100,
         "team_ratings": (base - p_elo) * 100,
         "playing_xi": (base - p_xi) * 100,
     }
+    if typed:
+        out["innings_details"] = (base - probs[4]) * 100
+    return out
 
 
 def predict(context: MatchContext, formula_probability: float | None = None):
@@ -695,7 +811,8 @@ def predict(context: MatchContext, formula_probability: float | None = None):
     if built is None:
         return None
     row, meta = built
-    effects = factor_effects(row)
+    trial = _challenger_row(context, built) if trial_applies(row) else None
+    effects = factor_effects(trial[1], trial[0]) if trial else factor_effects(row)
     bat_pct = round(effects["probability"] * 100, 2)
     chase_pct = round(100 - bat_pct, 2)
     bat = context.batting_first_team.name
@@ -703,6 +820,8 @@ def predict(context: MatchContext, formula_probability: float | None = None):
     info = model_info() or {}
     test = (info.get("test_metrics") or {}).get("innings_break", {}).get(info.get("chosen", ""), {})
     label = MODEL_LABELS.get(info.get("chosen", ""), info.get("chosen", "ML"))
+    if trial:
+        label = f"{label}, {TRIAL_LABEL}"
 
     overs_text = f"{meta['balls'] // 6}.{meta['balls'] % 6}"
     par = row["venue_avg"] * (meta["max_balls"] - row["balls_left_frac"] * meta["max_balls"]) / meta["max_balls"]
@@ -726,6 +845,13 @@ def predict(context: MatchContext, formula_probability: float | None = None):
         f"Playing XI records (players found in data: {meta['bat_matched']}/{meta['bat_total']} and "
         f"{meta['chase_matched']}/{meta['chase_total']}) — {signed(effects['playing_xi'], bat, chase)}.",
     ]
+    if trial:
+        explanation[0] = ("New T20I model: player ratings adjusted for the opposition faced, team ratings that also learn from "
+                          "winning margins, and the powerplay score / late wickets you type at the innings break. On unseen "
+                          "2022–2026 T20 internationals it was right 72.0% of the time before the match (previous model 70.3%) "
+                          "and as often at the innings break (79%), with fewer badly wrong confident calls.")
+        if "innings_details" in effects:
+            explanation.append(f"Innings details you typed (powerplay score / late wickets) — {signed(effects['innings_details'], bat, chase)}.")
     if formula_probability is not None:
         explanation.append(f"For comparison, the old hand-tuned formula gave {bat} {formula_probability:.1f}%.")
     explanation.append("Pitch sliders and dew aren't in the historical data, so the model uses only the venue average for conditions.")
@@ -752,7 +878,9 @@ def predict(context: MatchContext, formula_probability: float | None = None):
                 "score_vs_par": round(effects["score_vs_par"], 1),
                 "team_ratings": round(effects["team_ratings"], 1),
                 "playing_xi": round(effects["playing_xi"], 1),
+                **({"innings_details": round(effects["innings_details"], 1)} if "innings_details" in effects else {}),
             },
+            "model_version": "trial_t20i" if trial else "production",
             "bat_elo": round(meta["bat_elo"]) if meta["bat_elo"] is not None else None,
             "chase_elo": round(meta["chase_elo"]) if meta["chase_elo"] is not None else None,
             "players_found": {"batting": [meta["bat_matched"], meta["bat_total"]], "chasing": [meta["chase_matched"], meta["chase_total"]]},

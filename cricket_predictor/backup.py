@@ -125,6 +125,9 @@ def start_background() -> None:
         return
 
     def work() -> None:
+        import time
+
+        time.sleep(30)  # after the opening animation, so copying files never competes with it
         try:
             run()
         except Exception:  # noqa: BLE001 - a backup must never stop the app

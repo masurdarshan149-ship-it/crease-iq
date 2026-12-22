@@ -1,0 +1,29 @@
+/* Crease IQ icons: one size, stroke and spacing for the outlined interface icons (web/icons/ui.svg), the small logo,
+   and the menu icons on wider screens. Colour always follows the text (currentColor), so light and dark both work. */
+svg.ui-ic { width: 1.15em; height: 1.15em; stroke-width: 1.8; vertical-align: -0.2em; display: inline-block; flex: none; overflow: visible; }
+.chip-btn > svg.ui-ic, .chip-btn > svg.cq-mini, .impact-tag > svg.ui-ic { margin-right: .38em; }
+.chip-btn > svg.ui-ic, .chip-btn > svg.cq-mini { width: 1.1em; height: 1.1em; }
+.chip-btn.suggest > svg.ui-ic { color: var(--gold); }
+html[data-theme="dark"] .chip-btn.suggest > svg.ui-ic { color: #e3bf62; }
+@media (min-width: 561px) { .cond-label { width: 104px; white-space: nowrap; } }  /* phones keep the label on its own line */
+.cond-label > svg.ui-ic { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
+.crease summary svg.cq-mini { width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: .3em; }
+.ball.drop > svg.ui-ic { width: 20px; height: 20px; vertical-align: 0; }
+.sec-head h2 > svg.ui-ic { width: 1.05em; height: 1.05em; margin-right: .35em; vertical-align: -0.15em; color: var(--gold); }
+.sm-title > svg.ui-ic { margin-right: .35em; color: var(--accent); }
+.rw-lock > svg.ui-ic, .hu-time > svg.ui-ic { width: 1em; height: 1em; margin-right: .2em; }
+.banner > svg.ui-ic { width: 18px; height: 18px; flex: none; }
+kbd.key > svg.ui-ic { width: 1em; height: 1em; margin-right: .2em; }
+.mm svg.ui-ic { margin-right: .35em; }
+[data-mm-open] > svg.ui-ic { margin-right: .38em; }
+.tk-streak > svg.ui-ic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+
+/* menu icons: beside the words on wider screens, above the words on phones (same icon file for both) */
+.tabs svg.nav-ic { display: block; width: 16px; height: 16px; stroke-width: 1.9; opacity: .72; }
+.tabs a.active svg.nav-ic, .tabs a:hover svg.nav-ic { opacity: 1; }
+@media (min-width: 761px) { .tabs a { gap: 6px; } }
+@media (min-width: 761px) and (max-width: 1240px) { .tabs { gap: 0; } .tabs a { gap: 5px; padding-left: 7px; padding-right: 7px; } .tabs svg.nav-ic { width: 14px; height: 14px; } }
+@media (min-width: 761px) and (max-width: 1180px) { .tabs a { flex-direction: column; gap: 2px; padding-top: 5px; padding-bottom: 5px; font-size: 0.8rem; border-radius: 12px; } .tabs svg.nav-ic { width: 16px; height: 16px; } }
+@media (max-width: 760px) { html:not(.m-phone) .tabs a { flex-direction: column; gap: 2px; } }
+html.m-phone .tabs a::before { display: none; }
+html.m-phone .tabs svg.nav-ic { width: 22px; height: 22px; margin: 0 auto 2px; opacity: 1; }

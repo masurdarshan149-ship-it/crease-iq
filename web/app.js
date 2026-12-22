@@ -45,6 +45,10 @@
     cycle: ["var(--pitch)", '<circle cx="12" cy="12" r="3"/>', '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 3v5h5M4 13a8 8 0 0 0 14.6 4.5L20 16M20 21v-5h-5"/>', '<path d="M11 10.2c.6 1.1.6 2.5 0 3.6"/>'],
     finger: ["var(--ball)", "", '<path d="M9.5 12V5a1.5 1.5 0 0 1 3 0v6M12.5 10.5a1.5 1.5 0 0 1 3 0v1M15.5 11.2a1.5 1.5 0 0 1 3 0v3.3a6.5 6.5 0 0 1-6.5 6.5h-.5a6 6 0 0 1-5.5-3.6L5 15.2a1.5 1.5 0 0 1 2.6-1.4l1.9 2.2"/>', '<path d="M15.8 3.6l1.1-1.1M17.6 6.4h1.6"/>'],
     laptop: ["var(--cq-slate)", '<rect x="4" y="5" width="16" height="10.5" rx="1.6"/>', '<path d="M2.5 19h19"/>', '<circle cx="12" cy="10.2" r="2.2"/>'],
+    ranking: ["var(--gold)", '<path d="M9 9.5h6v11H9z"/>', '<path d="M3.5 20.5h17M3.5 20.5v-6H9M15 13h5.5v7.5"/>', '<path d="M12 2.8l.9 1.9 2.1.3-1.5 1.4.4 2L12 7.4l-1.9 1 .4-2-1.5-1.4 2.1-.3z"/>'],
+    pitchstrip: ["var(--pitch)", '<rect x="7.5" y="2.5" width="9" height="19" rx="1"/>', '<path d="M7.5 6.5h9M7.5 17.5h9"/>', '<path d="M10.5 3.5v2M12 3.5v2M13.5 3.5v2M10.5 18.5v2M12 18.5v2M13.5 18.5v2"/>'],
+    droplet: ["var(--cq-slate)", '<path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/>', "", '<path d="M9 14.5a3 3 0 0 0 3 3"/>'],
+    bookmark: ["var(--gold)", '<path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4-6.5 4V4.5a1 1 0 0 1 1-1z"/>', "", '<path d="m9.3 10.3 2 2 3.6-3.8"/>'],
   };
   function cq(name, mini = false) {
     const [c, f, l, a] = CQ[name] || CQ.ball;
@@ -55,7 +59,9 @@
   }
   // placeholders in the page: <i data-cq="ball"></i> (add data-mini for the small version)
   document.querySelectorAll("i[data-cq]").forEach((el) => { el.outerHTML = cq(el.dataset.cq, el.hasAttribute("data-mini")); });
-  const ICONS = { score: cq("scoreboard"), rating: cq("trophy"), xi: cq("helmet") };
+  const ICONS = { score: cq("scoreboard"), rating: cq("ranking"), xi: cq("helmet"), pitch: cq("pitchstrip"), dew: cq("droplet") };
+  // outlined interface icons (web/icons/ui.svg): ui("lock"), ui("saved"), ...
+  const ui = (name) => `<svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#${name}"/></svg>`;
 
   // ------------------------------------------------------------------ helpers
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -103,11 +109,36 @@
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
     if (PUBLIC && Array.isArray(data.client_history)) { store.set("pub.history", data.client_history); delete data.client_history; }
+    if (body !== undefined) dataChanged(path, body);
     return data;
   }
+  // Batch 18D: tell the Accuracy dashboard (web/accuracy-dashboard.js) which of its figures a change touched, so it
+  // re-reads only those (no polling): your saved predictions + the real-world record, or the backtest after a retrain
+  function dataChanged(path, body) {
+    const p = path.split("?")[0];
+    let kinds = null;
+    if (/^\/api\/history\/(delete|practice|result|restore|restore-backup|clear|save-replay)$/.test(p)) kinds = ["history", "realworld"];
+    else if ((p === "/api/predict" || p === "/api/chase") && body && body.save === true) kinds = ["history", "realworld"];
+    else if (/^\/api\/(retrain|update-all|update-data|live-results)$/.test(p)) kinds = p === "/api/live-results" ? ["history", "realworld"] : ["backtest", "history", "realworld"];
+    if (kinds) document.dispatchEvent(new CustomEvent("crease:data-changed", { detail: { kinds } }));
+  }
+  // one answer for identical GETs asked at the same moment (the Accuracy page and its dashboard both read some)
+  const inflightGets = new Map();
+  window.__creaseGet = (url) => {
+    if (!inflightGets.has(url)) {
+      inflightGets.set(url, fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+        .finally(() => inflightGets.delete(url)));
+    }
+    return inflightGets.get(url);
+  };
+  // tone from the wording: a warning sign for problems (shown longer), a tick for things that were done
+  const TOAST_ERR = /^(couldn|could not|can't|cannot|no |not |nothing|failed|error|sharing isn|make a prediction first|pick |choose |enter |type )/i;
+  const TOAST_OK = /(saved|ticked|selected|updated|copied|added|removed|deleted|restored|picked|now bats|back to|done|cleared|loaded|filled)/i;
   function toast(msg) {
-    const t = $("#toast"); t.textContent = msg; t.hidden = false; t.classList.remove("has-undo");
-    clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 2600);
+    const t = $("#toast"); const tone = TOAST_ERR.test(msg) ? "err" : TOAST_OK.test(msg) ? "ok" : "";
+    t.dataset.tone = tone; t.innerHTML = `${tone ? ui(tone === "err" ? "alert" : "check") : ""}<span>${esc(msg)}</span>`;
+    t.hidden = false; t.classList.remove("has-undo");
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, tone === "err" ? 4500 : 2600);
   }
   // message with an Undo button (stays ~8 s); onUndo runs once if it's clicked
   function toastUndo(msg, onUndo) {
@@ -447,9 +478,20 @@
       renderCrease(); if (side === "chase") predictChase(false); else livePredict();
     }));
   }
+  // the two optional innings-break numbers for the new T20I model at the innings break (cricket_predictor/first_innings.py); empty = not typed
+  function fiTyped() {
+    const v = (id) => { const t = $(id)?.value ?? ""; return t === "" ? null : Math.max(0, parseInt(t, 10) || 0); };
+    return { powerplay_runs: v("#fi-pp"), late_wickets: v("#fi-late") };
+  }
+  function renderFiTyped() {
+    const t = fiTyped(); const n = (t.powerplay_runs !== null) + (t.late_wickets !== null);
+    const sum = $("#fi-typed-sum"); if (sum) sum.textContent = n ? `${n} of 2 typed` : "Not typed";
+  }
+  ["#fi-pp", "#fi-late"].forEach((id) => $(id)?.addEventListener("input", renderFiTyped));
+  $("#fi-clear")?.addEventListener("click", () => { $("#fi-pp").value = ""; $("#fi-late").value = ""; renderFiTyped(); });
   const xiPayload = () => ({
     pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null,
-    batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase"),
+    batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase"), ...fiTyped(),
     batting_xi: state.xi.bat, chasing_xi: state.xi.chase,
     batting_order_set: state.order.bat, chasing_order_set: state.order.chase, xi_confirmed: xiConfirmed(),
     batting_impact: state.mode === "ipl" && state.impact.bat.in ? state.impact.bat : null,
@@ -1110,7 +1152,45 @@
   // ------------------------------------------------------------------ scroll motion
   // Sections rise in as they scroll into view, photos drift at their own speed (parallax),
   // the stadium numbers count up, and a thin line at the top shows how far down the page you are.
-  const NO_MOTION = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } })();
+  // the computer's "reduce animations" setting, unless Full was chosen (index.html sets html.full-motion before this runs)
+  const SYSTEM_STILL = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } })();
+  const NO_MOTION = SYSTEM_STILL && !document.documentElement.classList.contains("full-motion");
+  // Cooler laptop: endless animations (drifting glows, sheens, bobbing cards) pause after 20 s without mouse, touch
+  // or keys, and while this window isn't the one you're using; they carry on the moment you're back. Large blurred
+  // shapes under frosted glass made the graphics chip redraw the blur ~60 times a second on an idle page (fans up).
+  // Only endless animations pause: one-off entrances (fade/rise-ins) always finish, so nothing is left invisible, and
+  // loading spinners, skeletons and progress bars keep moving.
+  (() => {
+    // the element (or its ::before / ::after) of each endless animation gets a class that app.css pauses (CSS, not
+    // animation.pause(), so other pause rules such as the hero's off-screen one keep working)
+    const root = document.documentElement; let timer = 0, lastWake = 0, sweep = 0;
+    const BUSY = ".spinner, .skel, .loading, .progress, [role='status'], [role='progressbar'], [aria-busy='true']";
+    const CLS = { "": "zz", "::before": "zz-b", "::after": "zz-a" };
+    const pauseEndless = () => {
+      for (const an of document.getAnimations()) {
+        const fx = an.effect, t = fx?.target;
+        if (an.playState !== "running" || !t?.classList || fx.getComputedTiming?.().iterations !== Infinity || t.closest(BUSY)) continue;
+        // an entrance still playing on the same element (e.g. a card that rises in, then bobs): wait for the next sweep
+        if (t.getAnimations().some((o) => o.effect?.pseudoElement == fx.pseudoElement && o.playState !== "finished" && o.effect.getComputedTiming().iterations !== Infinity)) continue;
+        const c = CLS[fx.pseudoElement || ""]; if (c) t.classList.add(c);
+      }
+    };
+    const rest = () => {
+      clearTimeout(timer); root.classList.add("idle"); pauseEndless();
+      clearInterval(sweep); sweep = setInterval(pauseEndless, 10000);  // anything endless that starts while resting
+    };
+    const wake = () => {
+      if (document.hidden || !document.hasFocus()) return;
+      const now = Date.now(); if (now - lastWake < 1000 && !root.classList.contains("idle")) return;  // mouse moves fire often
+      lastWake = now; clearInterval(sweep);
+      if (root.classList.contains("idle")) { root.classList.remove("idle"); for (const el of document.querySelectorAll(".zz, .zz-b, .zz-a")) el.classList.remove("zz", "zz-b", "zz-a"); }
+      clearTimeout(timer); timer = setTimeout(rest, 20000);
+    };
+    for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"]) addEventListener(ev, wake, { passive: true, capture: true });
+    addEventListener("focus", wake); addEventListener("blur", rest);
+    document.addEventListener("visibilitychange", () => (document.hidden ? rest() : wake()));
+    if (document.hasFocus()) wake(); else rest();
+  })();
   function countUp(el) {
     const target = Number(el.dataset.count) || 0;
     if (NO_MOTION) { el.textContent = target.toLocaleString(); return; }
@@ -1587,10 +1667,12 @@
 
   // ------------------------------------------------------------------ glass motion
   // Small glass cards react to the pointer. Large reading panels have a steady background.
-  function initGlass() {
-    const lowPower = NO_MOTION || (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2
+  let glassWaitsForFull = false;  // glass was left off only because the page opened still (Calm + "reduce animations")
+  function initGlass(force = false) {
+    const weak = (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2
       || !(window.CSS && CSS.supports && (CSS.supports("backdrop-filter", "blur(2px)") || CSS.supports("-webkit-backdrop-filter", "blur(2px)")));
-    if (lowPower) { document.documentElement.classList.add("no-glass"); return; }
+    if (weak || (NO_MOTION && !force)) { document.documentElement.classList.add("no-glass"); glassWaitsForFull = !weak; return; }
+    document.documentElement.classList.remove("no-glass"); glassWaitsForFull = false;
 
     // the hero spotlight follows the pointer (and roams by itself when the pointer is elsewhere)
     const hero = document.querySelector(".hero2");
@@ -1899,9 +1981,9 @@
   let predictSeq = 0;
   async function predict(save = true, record = true) {
     showError("");
-    if (state.batting === state.chasing) { showError("Pick two different teams."); return; }
+    if (state.batting === state.chasing) { showError("Pick two different teams."); hideOldResult(); return; }
     const problem = xiProblem();
-    if (problem) { showError(problem); return; }
+    if (problem) { showError(problem); hideOldResult(); return; }
     const btn = $("#predict-btn"); btn.disabled = save;
     const seq = ++predictSeq;
     const at = { runs: state.runs, wickets: state.wickets, balls: state.balls };  // the score this prediction is for
@@ -1909,32 +1991,62 @@
       const r = await api("/api/predict", payload(save));
       if (record) recordFirstPoint(r, at, seq === predictSeq);  // "what if" previews don't go on the innings chart
       if (seq !== predictSeq) return;  // a newer ball was tapped while this was on its way: show only the latest
-      renderResult(r); renderFirstWorm(r);
+      renderResult(r); renderFirstWorm(r); state.lastResult = r; state.resultFor = matchKey();
+      document.dispatchEvent(new CustomEvent("crease:first-result", { detail: { result: r, request: payload(false) } }));  // web/explain.js
       if (save) showWhatChanged(r, seq); else $("#r-changed").hidden = true;
       if (save && window.matchMedia("(max-width: 1020px)").matches) $("#result-panel").scrollIntoView({ behavior: "smooth" });
-    } catch (err) { showError(`Prediction failed: ${err.message}`); }
+      return r;
+    } catch (err) { if (seq === predictSeq) { showError(`Prediction failed: ${err.message}`); hideOldResult(); } }
     finally { btn.disabled = false; }
   }
-  // ---- What changed: the same match predicted again, against your last save of it (score, XIs, conditions,
-  // and player records that were found or linked since), each with the points it moved
-  async function showWhatChanged(r, seq) {
+  // ---- What changed (Batch 18C): the same match predicted again, against your last save of it - or, when a save is
+  // reopened from History, against that save. Every step is a real re-run of the app's own prediction on the server
+  // (score, XIs, batters at the crease, typed innings details, conditions, then model / data changes), so the steps add
+  // up to the total; a gap it can't name is shown as unexplained. Asked once per save or reopen (no background work);
+  // collapsed until you open it.
+  async function showWhatChanged(r, seq, compareTo = null) {
     const box = $("#r-changed"); box.hidden = true;
     let w;
-    try { w = await api("/api/what-changed", payload(false)); } catch { return; }
-    if (seq !== predictSeq || !w.found || !w.steps.length || state.stage === "chase") return;
+    try { w = await api("/api/what-changed", { ...payload(false), compare_to: compareTo }); } catch { return; }
+    if (seq !== predictSeq || !w.found || state.stage === "chase") return;
+    if (!compareTo && !w.steps.length) return;
     const bs = teamStyle(r.batting_code), cs = teamStyle(r.chasing_code);
     const pill = (pts) => {
-      if (Math.abs(pts) < 0.5) return `<span class="pill neutral">no change</span>`;
-      const s = pts > 0 ? bs : cs;
-      return `<span class="pill" style="background:linear-gradient(135deg, ${s.c1}, ${s.c2})">+${Math.abs(pts).toFixed(1)} ${esc(s.code)}</span>`;
+      if (Math.abs(pts) < 0.05) return `<span class="pill neutral">no change</span>`;
+      const st = pts > 0 ? bs : cs;
+      return `<span class="pill" style="background:linear-gradient(135deg, ${st.c1}, ${st.c2})">+${Math.abs(pts).toFixed(1)} ${esc(st.code)}</span>`;
     };
     const when = w.at.slice(11, 16); const day = w.at.slice(0, 10) === new Date().toLocaleDateString("en-CA") ? "" : ` on ${fmtDate(w.at.slice(0, 10))}`;
-    box.innerHTML = `<p class="small"><b>What changed</b> since your save at ${esc(when)}${esc(day)}:
-        ${esc(w.batting)} ${w.then_pct.toFixed(0)}% then, ${w.now_pct.toFixed(0)}% now</p>
-      <ul class="changed-list">${w.steps.map((s) => `<li><span>${esc(s.text)}</span>${pill(s.pts)}</li>`).join("")}</ul>`;
+    const shown = r.batting_pct;  // the card; the explanation must end on it
+    const total = w.total_pts ?? (w.now_pct - w.then_pct);
+    const head = compareTo
+      ? `<b>Saved ${esc(when)}${esc(day)}:</b> ${esc(w.batting)} ${w.then_pct.toFixed(1)}% (kept as saved) · <b>recalculated now:</b> ${shown.toFixed(1)}%`
+      : `<b>What changed</b> since your save at ${esc(when)}${esc(day)}: ${esc(w.batting)} ${w.then_pct.toFixed(1)}% then, ${shown.toFixed(1)}% now`;
+    const steps = w.steps.length ? `<ul class="changed-list">${w.steps.map((st) => `<li><span>${esc(st.text)}${st.identified === false ? " <i>(not identified)</i>" : ""}</span>${pill(st.pts)}</li>`).join("")}</ul>
+        <p class="muted small">Total ${total >= 0 ? "+" : ""}${total.toFixed(1)} pts toward ${esc(w.batting)}. ${esc(w.order_note || "")}</p>`
+      : `<p class="muted small">Same inputs and the same answer: nothing changed.</p>`;
+    const gap = Math.abs(w.now_pct - shown) >= 0.05 ? `<p class="muted small">The card shows ${shown.toFixed(1)}%; ${(shown - w.now_pct).toFixed(1)} pts of that isn't explained here.</p>` : "";
+    box.innerHTML = `<details class="changed-details"><summary class="small">${head}</summary>${steps}${gap}</details>`;
     box.hidden = false;
+    document.dispatchEvent(new CustomEvent("crease:what-changed", { detail: w }));  // web/explain.js
+  }
+  // a save reopened from History: its saved number (never changed) next to today's recalculation, and why they differ
+  function showSavedVsNow(h) {
+    if (h.batting_first_win_probability == null || !state.lastResult) return;
+    showWhatChanged(state.lastResult, predictSeq, h.timestamp);
   }
 
+  // Batch 18F: which model made this number, what it used, ignored or didn't have, and what the save did with it
+  function usedLine(r) {
+    const u = r.inputs_used; if (!u) return "";
+    const rec = r.record;
+    const recText = !rec ? "" : rec.skipped ? "" : rec.origin === "practice" ? "Saved as practice (not counted in the real-world record)."
+      : rec.origin === "reconstructed" ? "Saved as retrospective (after the match had started; kept apart from genuine calls)."
+      : rec.locked ? "Locked as a genuine call in the real-world record." : "Saved; this match's first call was already locked, so the record keeps that one.";
+    return `<span class="r-used small"><br><b>Model:</b> ${esc(u.model)}${u.fallback ? " (the ML model doesn't cover this case)" : ""}.
+      <b>Used:</b> ${esc(u.used.join(", "))}.${u.ignored.length ? ` <b>Not used here:</b> ${esc(u.ignored.join(", "))}.` : ""}${u.missing.length ? ` <b>Not given:</b> ${esc(u.missing.join(", "))}.` : ""}
+      ${recText ? esc(recText) : ""}</span>`;
+  }
   // ---- players with no record: named on the result, with Find record to link the right player in the data
   function renderMissing(id, r, details) {
     const box = $(id); if (!box) return;
@@ -1987,6 +2099,7 @@
 
   let liveTimer = null;
   function livePredict() {
+    matchChanged();
     if (state.stage === "chase") {  // live chase: teams / venue / format / XI changes refresh the chase
       if (chaseKey() !== chase.loadedKey) { restoreChase(); syncChase(); }
       scheduleChase(); return;
@@ -1999,7 +2112,16 @@
   // what a match preview was made for (teams, ground, format, both XIs): a change hides the old preview
   const previewKey = () => JSON.stringify([state.batting, state.chasing, state.venue, state.format, state.xi.bat, state.xi.chase]);
 
-  function clearResult() { state.hasResult = false; $("#result").hidden = true; $("#chase-result").hidden = true; $("#result-empty").hidden = false; }
+  const matchKey = () => [state.mode, state.format, state.batting, state.chasing].join("|");
+  // the new match can't be predicted yet (XI not complete, or the request failed): don't leave the previous match's card up
+  function hideOldResult() {
+    if (!state.resultFor || state.resultFor === matchKey()) return;
+    $("#result").hidden = true; $("#chase-result").hidden = true; $("#result-empty").hidden = false; document.dispatchEvent(new Event("crease:result-cleared"));
+  }
+  function clearResult() {
+    predictSeq++; chase.seq++; clearTimeout(liveTimer); clearTimeout(chase.timer);  // an answer still on its way is for the previous match
+    state.hasResult = false; $("#result").hidden = true; $("#chase-result").hidden = true; $("#result-empty").hidden = false; document.dispatchEvent(new Event("crease:result-cleared"));
+  }
 
   // "Preview and innings break agree" / "Careful" (T20 internationals only, server: webapp._preview_agreement): a big
   // card saying whether the preview's pick and the innings-break pick are the same team, and how such matches went.
@@ -2073,21 +2195,23 @@
         [ICONS.score, "Score vs par", `${r.input.runs} runs vs the straight-line par of ${d.par} the model reads at this stage (${diff >= 0 ? "+" : ""}${diff}). Par by wickets: Par & phases tab`, f.score_vs_par],
         [ICONS.rating, "Team ratings", `Elo ${d.bat_elo ?? "–"} vs ${d.chase_elo ?? "–"} from past results`, f.team_ratings],
         [ICONS.xi, "Playing XI records", `Real career stats · ${pf.batting?.[0] ?? "?"}/${pf.batting?.[1] ?? "?"} and ${pf.chasing?.[0] ?? "?"}/${pf.chasing?.[1] ?? "?"} players found`, f.playing_xi],
-        ...(r.conditions?.pitch ? [[ICONS.score, `${r.conditions.pitch.label} pitch (your input)`, `Par ${r.conditions.pitch.par_from} → ${r.conditions.pitch.par}; its effect is inside "Score vs par"`, null,
+        ...(f.innings_details != null ? [[ICONS.score, "Innings details you typed", "Powerplay score / late wickets, read by the new T20I model", f.innings_details]] : []),
+        ...(r.conditions?.pitch?.note ? [[ICONS.pitch, `${r.conditions.pitch.label} pitch (your input)`, r.conditions.pitch.note, null, `<span class="pill neutral">par unchanged</span>`]]
+          : r.conditions?.pitch ? [[ICONS.pitch, `${r.conditions.pitch.label} pitch (your input)`, `Par ${r.conditions.pitch.par_from} → ${r.conditions.pitch.par}; its effect is inside "Score vs par"`, null,
           `<span class="pill neutral">par ${r.conditions.pitch.par - r.conditions.pitch.par_from >= 0 ? "+" : ""}${r.conditions.pitch.par - r.conditions.pitch.par_from}</span>`]] : []),
         ...(state.par ? [[ICONS.score, "Your own par (your input)", `Par ${modelPar()} → ${state.par}; its effect is inside "Score vs par"`, null,
           `<span class="pill neutral">par ${state.par - modelPar() >= 0 ? "+" : ""}${state.par - modelPar()}</span>`]] : []),
-        ...(r.conditions?.dew ? [[ICONS.rating, `${r.conditions.dew.label} (your input)`, "Second-innings conditions you set", -r.conditions.dew.chase_pts]] : []),
+        ...(r.conditions?.dew ? [[ICONS.dew, `${r.conditions.dew.label} (your input)`, "Second-innings conditions you set", -r.conditions.dew.chase_pts]] : []),
       ].map(([icon, title, sub, pts, pill]) => `
         <li><span class="factor-icon">${icon}</span>
           <span class="factor-text"><strong>${title}</strong><span>${esc(sub)}</span></span>${pill || toward(pts)}</li>`).join("");
       const acc = d.test_accuracy_innings_break;
       $("#r-model").innerHTML = `Predicted by the <b>${esc(d.model_label)}</b> model${acc ? `, which picked the right winner in <b>${(acc * 100).toFixed(1)}%</b> of unseen 2025–26 matches at the innings break` : ""}. `
         + (d.formula_probability != null ? `The old formula would have said ${esc(r.batting_team)} ${d.formula_probability.toFixed(0)}%. ` : "")
-        + `<a href="#accuracy">See all model accuracy →</a>`;
+        + `<a href="#accuracy">See all model accuracy →</a>` + usedLine(r);
     } else {
       $("#r-factors").innerHTML = `<li><span class="factor-icon">${ICONS.score}</span><span class="factor-text"><strong>Original formula</strong><span>The ML model doesn't cover this case, so the hand-tuned formula was used.</span></span><span class="pill neutral">formula</span></li>`;
-      $("#r-model").innerHTML = `Predicted by the <b>original formula</b>. <a href="#accuracy">See model accuracy →</a>`;
+      $("#r-model").innerHTML = `Predicted by the <b>original formula</b>. <a href="#accuracy">See model accuracy →</a>` + usedLine(r);
     }
     renderMissing("#r-missing", r, d.engine === "ml" ? d : null);
     $("#r-explain").innerHTML = (r.explanation || []).map((t) => `<li>${esc(t)}</li>`).join("");
@@ -2912,13 +3036,69 @@
 
   // ------------------------------------------------------------------ live chase
   const chase = { target: 181, runs: 0, wickets: 0, balls: 0, undo: [], timeline: [], timer: null, last: null, seq: 0 };
-  const chaseKey = () => `chase:${state.mode}:${state.format}:${state.batting}:${state.chasing}:${chase.target}`;
-  function saveChase() { store.set(chaseKey(), { runs: chase.runs, wickets: chase.wickets, balls: chase.balls, timeline: chase.timeline }); }
-  function restoreChase() {
-    const saved = store.get(chaseKey(), null);
-    Object.assign(chase, saved ? { runs: saved.runs, wickets: saved.wickets, balls: saved.balls, timeline: saved.timeline || [] } : { runs: 0, wickets: 0, balls: 0, timeline: [] });
-    chase.undo = []; chase.loadedKey = chaseKey();
+  // Batch 18E: every chase is its own match. The page has no fixture id, so each gets a local match id; two matches with
+  // the same teams, format and target no longer share one saved score. "<base>:latest" names the newest match of those
+  // teams and target; a chase saved before 22 Dec 2026 stays under the plain base key (match id "legacy") and still opens.
+  const chaseBase = () => `chase:${state.mode}:${state.format}:${state.batting}:${state.chasing}:${chase.target}`;
+  const chaseKey = () => (chase.matchId && chase.matchId !== "legacy" ? `${chaseBase()}:${chase.matchId}` : chaseBase());
+  const newChaseId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  function latestChase() {  // the newest saved match of these teams, format and target: { id, data } or null
+    const id = store.get(`${chaseBase()}:latest`, null);
+    const data = id ? store.get(`${chaseBase()}:${id}`, null) : null;
+    if (data) return { id, data };
+    const old = store.get(chaseBase(), null);
+    return old ? { id: "legacy", data: old } : null;
   }
+  function saveChase() {
+    if (!chase.matchId) chase.matchId = newChaseId();
+    const first = firstEnd();  // how the first innings ended (0 wickets kept), when the target came from it
+    const prev = store.get(chaseKey(), null) || {};
+    store.set(chaseKey(), { runs: chase.runs, wickets: chase.wickets, balls: chase.balls, timeline: chase.timeline, target: chase.target,
+      match_id: chase.matchId, saved_at: Date.now(), max_balls: maxBalls(),
+      first_wickets: first.first_wickets ?? prev.first_wickets ?? null, first_overs: first.first_overs ?? prev.first_overs ?? null });
+    if (chase.matchId !== "legacy") store.set(`${chaseBase()}:latest`, chase.matchId);
+    chase.loadedKey = chaseKey();
+  }
+  function loadChase(id, data) {
+    chase.matchId = id;
+    Object.assign(chase, data ? { runs: data.runs || 0, wickets: data.wickets || 0, balls: data.balls || 0, timeline: data.timeline || [] }
+      : { runs: 0, wickets: 0, balls: 0, timeline: [] });
+    chase.undo = []; chase.loadedKey = chaseKey();
+    // the first innings it followed (after a reload the first-innings boxes are empty): wickets and overs, 0 kept
+    if (data && data.first_wickets != null && (state.runs === chase.target - 1 || !state.runs)) {
+      state.runs = chase.target - 1; state.wickets = Math.max(0, Math.min(10, Number(data.first_wickets) || 0));
+      state.balls = data.first_overs != null ? parseOvers(String(data.first_overs)) : maxBalls();
+      syncScore();
+    }
+  }
+  function restoreChase() {
+    const got = latestChase();
+    loadChase(got ? got.id : newChaseId(), got ? got.data : null);
+    showChaseResume(got);
+  }
+  function startNewChase() {  // a new match: the saved one stays as it was
+    loadChase(newChaseId(), null); saveChase(); showChaseResume(null);
+  }
+  // "Resume match" / "Start new match": shown when these teams and this target already have a chase under way
+  function showChaseResume(got) {
+    let bar = $("#chase-resume");
+    const live = got && (got.data.balls > 0 || got.data.runs > 0 || got.data.wickets > 0);
+    if (!live) { if (bar) bar.hidden = true; return; }
+    if (!bar) {
+      bar = document.createElement("div"); bar.id = "chase-resume"; bar.className = "chase-resume small"; bar.setAttribute("role", "status");
+      $("#chase-step")?.prepend(bar);
+    }
+    const d = got.data; const at = d.saved_at ? new Date(d.saved_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "earlier";
+    bar.innerHTML = `<span>Resumed a saved chase: <b>${d.runs}/${d.wickets}</b> after ${oversText(d.balls)} ov, target ${chase.target} (saved ${esc(at)}).</span>
+      <button type="button" class="chip-btn" data-chase-resume="keep">Resume match</button>
+      <button type="button" class="chip-btn" data-chase-resume="new">Start new match</button>`;
+    bar.hidden = false;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-chase-resume]"); if (!b) return;
+    if (b.dataset.chaseResume === "new") { startNewChase(); syncChase(); scheduleChase(0); toast("New match: the chase starts at 0/0. The earlier one is still saved."); }
+    else $("#chase-resume").hidden = true;
+  });
   function syncChase() {
     chase.target = Math.max(1, Math.min(800, Math.round(chase.target || 1)));
     chase.runs = Math.max(0, Math.min(800, Math.round(chase.runs || 0)));
@@ -3045,16 +3225,17 @@
 
   async function predictChase(save) {
     showError("");
-    if (state.batting === state.chasing) { showError("Pick two different teams."); return; }
-    const problem = xiProblem(); if (problem) { showError(problem); return; }
+    if (state.batting === state.chasing) { showError("Pick two different teams."); hideOldResult(); return; }
+    const problem = xiProblem(); if (problem) { showError(problem); hideOldResult(); return; }
     const seq = ++chase.seq;
     const at = { runs: chase.runs, wickets: chase.wickets, balls: chase.balls };  // the score this update is for
     try {
-      const r = await api("/api/chase", {
+      const body = {
         mode: state.mode, format: state.format, batting: state.batting, chasing: state.chasing, venue: state.venue,
         par: state.par || null, target: chase.target, runs: at.runs, wickets: at.wickets, overs: Number(oversText(at.balls)),
         ...xiPayload(), ...firstEnd(), save,
-      });
+      };
+      const r = await api("/api/chase", body);
       // timeline: one point per ball count, in ball order; going back (undo) removes later points
       if (seq === chase.seq) chase.timeline = chase.timeline.filter((p) => p.balls < at.balls);
       chase.timeline = chase.timeline.filter((p) => p.balls !== at.balls);
@@ -3062,10 +3243,11 @@
       chase.timeline.sort((a, b) => a.balls - b.balls);
       saveChase();
       if (seq !== chase.seq) return;  // a newer ball was tapped while this was on its way: show only the latest
-      saveChase(); chase.last = r; renderChase(r);
+      saveChase(); chase.last = r; state.resultFor = matchKey(); renderChase(r);
+      document.dispatchEvent(new CustomEvent("crease:chase-result", { detail: { result: r, request: { ...body, save: false } } }));  // web/match-mode.js
       if (save) toast("Saved to History");
       loadNeed(r, at, seq);
-    } catch (err) { showError(`Chase update failed: ${err.message}`); }
+    } catch (err) { if (seq === chase.seq) { showError(`Chase update failed: ${err.message}`); hideOldResult(); } }
   }
 
   // ---- "What they need": win chance after the next ball / next over, for different outcomes
@@ -3304,7 +3486,7 @@
         [ICONS.xi, "Playing XI records", `${pf.batting?.[0] ?? "?"}/${pf.batting?.[1] ?? "?"} and ${pf.chasing?.[0] ?? "?"}/${pf.chasing?.[1] ?? "?"} players found`, r.factors.playing_xi],
         ...(state.par ? [[ICONS.score, "Your own par (your input)", `Par ${modelPar()} → ${state.par}; the target is judged against it`, null,
           `<span class="pill neutral">par ${state.par - modelPar() >= 0 ? "+" : ""}${state.par - modelPar()}</span>`]] : []),
-        ...(r.conditions?.dew ? [[ICONS.rating, `${r.conditions.dew.label} (your input)`, "Fades as the chase goes on", r.conditions.dew.chase_pts]] : []),
+        ...(r.conditions?.dew ? [[ICONS.dew, `${r.conditions.dew.label} (your input)`, "Fades as the chase goes on", r.conditions.dew.chase_pts]] : []),
       ].map(([icon, title, sub, pts, pill]) => `<li><span class="factor-icon">${icon}</span><span class="factor-text"><strong>${title}</strong><span>${esc(sub)}</span></span>${pill || toward(pts)}</li>`).join("");
       renderMissing("#c-missing", r, r);
       $("#c-model").innerHTML = `Live chase model (<b>${esc(r.model_label)}</b>)${r.test_accuracy ? `, right <b>${(r.test_accuracy * 100).toFixed(1)}%</b> of the time across unseen 2025–26 chases` : ""}. <a href="#accuracy">See chase accuracy →</a>`;
@@ -3367,6 +3549,7 @@
 
   function setStage(stage) {
     state.stage = stage; store.set("stage", stage);
+    if (stage === "chase") document.dispatchEvent(new Event("crease:result-cleared"));  // web/explain.js: first-innings only
     $$(".stage-toggle [data-stage]").forEach((b) => b.classList.toggle("active", b.dataset.stage === stage));
     $("#chase-step").hidden = stage !== "chase"; $("#first-step").hidden = stage === "chase";
     $("#predict-btn span").textContent = stage === "chase" ? "Update chase & save" : "Predict winner";
@@ -3434,21 +3617,21 @@
     if (go === "use-target") { chase.target = f.target; restoreChase(); syncChase(); scheduleChase(0); toast(`Target set to ${chase.target}`); return; }
     if (go === "start-chase") {
       chase.target = f.target;
-      const saved = store.get(chaseKey(), null);
+      const saved = latestChase()?.data;
       if (!PUBLIC && f.firstDone && !(saved?.balls || saved?.runs || saved?.wickets) && state.batting !== state.chasing && !xiProblem()) {
         fetch("/api/predict", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...payload(false), track_innings_break: true, _no_warm: true }),
         }).catch(() => {});
       }
-      if (!(saved && saved.balls > 0)) { Object.assign(chase, { runs: 0, wickets: 0, balls: 0, undo: [], timeline: [] }); saveChase(); }  // a chase already under way for this target is kept
+      if (!(saved && saved.balls > 0)) startNewChase();  // one already under way for these teams and target: offered by Resume / Start new match
       setStage("chase"); syncChase(); scheduleChase(0);
       $("#chase-step").scrollIntoView({ behavior: NO_MOTION ? "auto" : "smooth", block: "start" });
       toast(`The chase: ${f.B} need ${f.target}`);
       return;
     }
     if (go === "new-match") {
-      Object.assign(chase, { runs: 0, wickets: 0, balls: 0, undo: [], timeline: [] }); saveChase();
+      startNewChase();
       setStage("first");
       $("#first-live-start").click();  // first innings back to 0/0, ball by ball
       $("#first-step").scrollIntoView({ behavior: NO_MOTION ? "auto" : "smooth", block: "start" });
@@ -3471,7 +3654,7 @@
     $("#target-input").addEventListener("change", (e) => { chase.target = parseInt(e.target.value, 10) || 1; restoreChase(); syncChase(); scheduleChase(0); });
     $("#target-from-first").addEventListener("click", () => { chase.target = state.runs + 1; restoreChase(); syncChase(); scheduleChase(0); toast(`Target set to ${chase.target}`); });
     $("#chase-reset").addEventListener("click", () => {
-      Object.assign(chase, { runs: 0, wickets: 0, balls: 0, undo: [], timeline: [] }); saveChase(); syncChase(); scheduleChase(0);
+      startNewChase(); syncChase(); scheduleChase(0);
     });
     $$("#c-worm, .chase-step .sb-value").forEach((i) => i.addEventListener?.("focus", () => i.select?.()));
   }
@@ -3482,14 +3665,26 @@
   const other = (side) => (side === "bat" ? "chase" : "bat");
   const fmtLabel = () => (state.format === "odi" ? "ODI" : "T20");
 
+  // web/match-mode.js: Players to watch and Match mode follow the match on the form, without waiting for a prediction
+  function matchChanged() {
+    if (!state.config) return;
+    document.dispatchEvent(new CustomEvent("crease:match-changed", { detail: { mode: state.mode, format: state.format, batting: state.batting, chasing: state.chasing,
+      batting_xi: [...state.xi.bat], chasing_xi: [...state.xi.chase], venue: state.venue } }));
+  }
   function scheduleInsights() {
     if (!state.config) return;
-    clearTimeout(ins.timer); ins.timer = setTimeout(loadInsights, 600);  // wait for a pause in ticking before asking the server
+    matchChanged();
+    clearTimeout(ins.timer); ins.timer = setTimeout(() => afterIntro(loadInsights), 600);  // wait for a pause in ticking before asking the server
   }
   // panels that don't depend on the XIs (teams, fielding, dropped catches) only reload when what they do depend on changes
   const lastAsked = {};
   const askedAlready = (name, req) => { const k = JSON.stringify(req); if (lastAsked[name] === k) return true; lastAsked[name] = k; return false; };
   const forgetAsked = (name) => { delete lastAsked[name]; };
+  // heavy matchup panels wait until the opening animation has finished, so it plays smoothly
+  function afterIntro(fn) {
+    if (!document.documentElement.classList.contains("intro-playing")) return fn();
+    document.addEventListener("crease:intro-done", () => fn(), { once: true });
+  }
   async function loadInsights() {
     const seq = ++ins.seq;
     fillH2HPickers();
@@ -3896,7 +4091,7 @@
       const need = Math.max(0, (m.min_matches || 2) - (m.matches || 0));
       return `<div class="fd-drop estimate"><b>${est ? `≈${est.pct}%` : "–"}${est ? `<i class="grade g-${est.grade}" title="A = fewest drops expected … E = most">${est.grade}</i>` : ""}</b>
         <span><strong>Drop chance</strong> · estimate from catches per match (no drop data yet).
-        Tap <kbd class="key">✋ drop</kbd> in live scoring when a catch goes down: ${need} more logged match${need === 1 ? "" : "es"} with real data to measure it${m.waiting ? ` · ${m.waiting} logged, waiting for the next data update` : ""}.</span></div>`;
+        Tap <kbd class="key">${ui("hand")}drop</kbd> in live scoring when a catch goes down: ${need} more logged match${need === 1 ? "" : "es"} with real data to measure it${m.waiting ? ` · ${m.waiting} logged, waiting for the next data update` : ""}.</span></div>`;
     };
     const card = (side) => {
       const t = d.teams[side]; const code = side === "bat" ? state.batting : state.chasing;
@@ -3957,43 +4152,68 @@
   }
 
   // ------------------------------------------------------------------ accuracy
+  // ---- Real-world record (server: validation.py): locked first predictions of real matches, scored when results arrive
+  const RW_STATUS = { ok: "scored", provisional: "scored (CricketData; Cricsheet will confirm)", waiting: "waiting for the result",
+    shortened: "shortened match, left out", no_result: "no result, left out", score_mismatch: "score typed differs from the real one",
+    manual_only: "only your typed result so far", no_match: "no real match found", marked_practice: "you marked it practice" };
   async function loadInningsTrial() {
     const panel = $("#innings-trial");
     if (PUBLIC || !panel) return;
     panel.hidden = false;
     const body = $("#innings-trial-body");
-    let trial;
-    try { trial = await api("/api/innings-break-trial"); }
-    catch (err) {
-      body.textContent = `Could not load the trial. ${err.message}`;
-      return;
+    let rw;
+    try { rw = await window.__creaseGet("/api/real-world"); }
+    catch (err) { body.textContent = `Could not load the record. ${err.message}`; return; }
+    const rec = rw.recorded || {}; const total = Object.values(rec).reduce((a, b) => a + b, 0);
+    if (!total) { body.textContent = "Nothing locked yet. Press Predict before the match or at the innings break (or Start the chase) for a real match."; return; }
+    const st = rw.status || {};
+    const counts = `<p class="muted small">${rec.genuine || 0} genuine · ${rec.practice || 0} practice · ${rec.reconstructed || 0} reconstructed · ${rec.legacy || 0} from the earlier trial${Object.entries(st).map(([k, n]) => ` · ${n} ${esc(RW_STATUS[k] || k)}`).join("")}
+      ${rw.chain_ok ? "" : ` · <b class="pc-red">the record file was changed outside the app</b>`}</p>`;
+    const VN = { app: "Shown in the app", first_innings: "Win model as used", chase_start: "Chase model (0 balls)", challenger: "New T20I model (own)", previous_model: "Previous win model (own)" };
+    const cell = (m) => m && m.n ? `<b>${m.right}/${m.n}</b> (${m.lo}–${m.hi}%)<br><small>log loss ${m.log_loss} · Brier ${m.brier} · calibration gap ${m.calibration_gap} pts</small>` : "–";
+    const rows = [];
+    for (const comp of ["All", ...rw.competitions]) {
+      const g = rw.groups?.[comp]; if (!g) continue;
+      for (const [stage, label] of Object.entries(rw.stages)) {
+        const v = g[stage]; if (!v) continue;
+        rows.push(`<tr><td><b>${esc(comp === "All" ? "All matches" : comp)}</b><br><span class="n">${esc(label)}</span></td>${["app", "first_innings", "chase_start", "challenger", "previous_model"].map((k) => `<td>${cell(v[k])}</td>`).join("")}</tr>`);
+      }
     }
-    if (!trial.recorded) {
-      body.textContent = "No forecasts recorded yet. Save a live innings-break prediction or press Start the chase.";
-      return;
-    }
-    const group = trial.groups["All matches"];
-    const result = (m, n) => n ? `<b>${m.right}/${n}</b><br><small>${m.log_loss.toFixed(4)} log loss</small>` : "–";
-    const rows = Object.entries(trial.groups).map(([name, g]) => `<tr><td>${esc(name)}</td>
-      <td>${result(g.first_innings, g.matches)}</td><td>${result(g.chase_start, g.matches)}</td>
-      <td>${result(g.blend, g.matches)}</td></tr>`).join("");
-    body.innerHTML = `<p class="muted small">${group.matches} verified matches · ${trial.waiting} waiting for a match record · ${trial.excluded} excluded</p>
-      ${group.matches ? `<div class="table-wrap"><table class="acc">
-        <thead><tr><th>Competition</th><th>First innings</th><th>Chase start</th><th>50/50 average</th></tr></thead>
-        <tbody>${rows}</tbody></table></div>
-        <p class="muted small">Each cell shows correct picks and log loss. Lower log loss means better probabilities.</p>` : ""}`;
+    // previous v new win model on the SAME matches (each model's own number). Batch 18.1: only results verified by
+    // Cricsheet (innings break: the first-innings score too) count toward the verdict; provisional ones are shown apart
+    const sg = (x) => `${x > 0 ? "+" : ""}${x}`;
+    const ACC = { new_more_accurate: "the new model picked more winners", previous_more_accurate: "the previous model picked more winners",
+      no_clear_difference: "no clear difference in winners picked", too_few: "" };
+    const ch = Object.entries(rw.challenger || {}).filter(([, c]) => c.n || c.awaiting || c.excluded_n).map(([k, c]) => {
+      const why = Object.entries(c.excluded || {}).map(([r, n]) => `${r} ${n}`).join(", ");
+      const stats = c.n >= 2 ? `<br>Previous model ${c.right_previous}/${c.n} (${c.accuracy_previous}%) v new model ${c.right_new}/${c.n} (${c.accuracy_new}%), difference ${sg(c.accuracy_diff)} pts (range ${c.accuracy_range.join(" to ")})${ACC[c.accuracy_verdict] ? `: ${ACC[c.accuracy_verdict]}` : ""}.
+        Probability quality: log loss ${sg(c.log_loss_diff)} (${c.log_loss_range.join(" to ")}), Brier ${sg(c.brier_diff)} (${c.brier_range.join(" to ")}).` : "";
+      const prov = c.provisional?.n ? `<br><span class="muted">Awaiting verification (not counted): previous ${c.provisional.right_previous}/${c.provisional.n}, new ${c.provisional.right_new}/${c.provisional.n}.</span>` : "";
+      return `<li><b>${esc(k.replace("|", " · ").replace("innings_break", "innings break").replace("pre_match", "before the match"))}</b>:
+        verified paired matches ${c.n} · awaiting verification ${c.awaiting || 0} · excluded ${c.excluded_n || 0}${why ? ` (${esc(why)})` : ""} · minimum ${c.min_for_verdict || 30} verified ·
+        <b>Status: ${esc(c.verdict_text || "Insufficient verified matches")}</b>${stats}${prov}</li>`;
+    }).join("");
+    const leg = rw.legacy?.n ? `<p class="muted small">Earlier trial (no XIs stored, kept apart): ${rw.legacy.right}/${rw.legacy.n} right, log loss ${rw.legacy.log_loss}.</p>` : "";
+    const recent = (rw.records || []).slice(0, 8).map((r) => `<li><span class="n">${esc(r.day)}</span> ${esc(r.batting)} v ${esc(r.chasing)} · ${esc(rw.stages[r.stage] || r.stage)} · ${esc(r.batting)} ${Math.round(r.p_app * 100)}% · ${esc(r.origin)} · ${esc(RW_STATUS[r.status] || r.status)}${r.won != null && ["ok", "provisional"].includes(r.status) ? ((r.p_app >= 0.5) === r.won ? " ✓" : " ✗") : ""}</li>`).join("");
+    body.innerHTML = `${counts}
+      ${rows.length ? `<div class="table-wrap"><table class="acc"><thead><tr><th>Genuine matches</th><th>${VN.app}</th><th>${VN.first_innings}</th><th>${VN.chase_start}</th><th>${VN.challenger}</th><th>${VN.previous_model}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+        <p class="muted small">Right / matches with the 95% range; lower log loss and Brier are better; the calibration gap is how far "said" was from "happened" on average. Few matches means wide ranges.</p>` : `<p class="muted small">No genuine match has a result yet.</p>`}
+      ${ch ? `<p class="small"><b>Previous v new win model</b> <span class="muted">· same matches, each model's own number (no dew call, no averaging); log loss / Brier below zero = the new model gave better probabilities, which is not the same as picking more winners</span></p><ul class="small">${ch}</ul>` : ""}${leg}
+      ${recent ? `<p class="small"><b>Latest locked calls</b></p><ul class="small rw-recent">${recent}</ul>` : ""}`;
   }
   let accCache = null; let accStage = "innings_break";
+  // the record table under the dashboard follows the same changes (Batch 18D)
+  document.addEventListener("crease:data-changed", () => { if (location.hash === "#accuracy") loadInningsTrial(); });
   async function loadAccuracy() {
     loadInningsTrial();
-    try { accCache = await api("/api/accuracy"); } catch (err) { $("#acc-body").innerHTML = `<div class="empty">Could not load the report: ${esc(err.message)}</div>`; return; }
+    try { accCache = await window.__creaseGet("/api/accuracy"); } catch (err) { $("#acc-body").innerHTML = `<div class="empty is-error" role="alert">Could not load the report: ${esc(err.message)}</div>`; return; }
     renderAccuracy(); loadHonesty();
   }
   // ---- "How honest are the percentages?": for each band of what the model said, how often that side really won
   async function loadHonesty() {
     const box = $("#acc-honesty"); if (!box) return;
     let h;
-    try { h = await api("/api/honesty"); } catch { box.hidden = true; return; }
+    try { h = await window.__creaseGet("/api/honesty"); } catch { box.hidden = true; return; }
     const BAND_ORDER = ["50-60%", "60-70%", "70-80%", "80-90%", "90-100%"];
     const cell = (r) => {
       if (!r) return `<td class="hn-none">–</td>`;
@@ -4304,6 +4524,13 @@
   // ------------------------------------------------------------------ history
   // ---- history: every saved prediction, checked against the real result
   let histData = null; let histFilter = "all";
+  // History search and filters (kept for this visit only): words to find, format, stage, competition, practice runs
+  const histF = { q: "", fmt: "", stage: "", mode: "", practice: "", ver: "" }; let histGroups = [];
+  // the model version a save was made with: the chase model's training date for a live-chase save, else the win
+  // model's ("" for saves made before stamps were kept)
+  const histVer = (h) => (h.type === "chase" || h.stage === "chase" ? String(h.models?.chase || "").slice(0, 10)
+    : h.models?.shown === "trial_t20i" ? `t20i:${String(h.models.trial || "").slice(0, 10)}` : String(h.models?.win || "").slice(0, 10));
+  const histVerLabel = (v) => (!v ? "Before version stamps" : v.startsWith("t20i:") ? `New T20I model of ${fd(v.slice(5))}` : `Model of ${fd(v)}`);
   // History's Yours / Model checks / Both switch: remembered on this device, sent with every History request
   let histSource = (() => { try { return ["yours", "model"].includes(localStorage.getItem("cwp.histSource")) ? localStorage.getItem("cwp.histSource") : "both"; } catch { return "both"; } })();
   const SOURCES = [["both", "Both"], ["yours", "Your predictions"], ["model", "Model checks"]];
@@ -4332,20 +4559,40 @@
     state.format = String(s.format || h.format || "t20").toLowerCase() === "odi" ? "odi" : "t20";
     $$(".segmented [data-format]").forEach((x) => x.classList.toggle("active", x.dataset.format === state.format));
     state.batting = bat; state.chasing = chs; resetXI();
-    const squadHas = (side, names) => names.every((n) => team(side === "bat" ? bat : chs).squad.some((p) => p.name === n));
-    if (Array.isArray(s.batting_xi) && s.batting_xi.length && squadHas("bat", s.batting_xi)) state.xi.bat = [...s.batting_xi];
-    if (Array.isArray(s.chasing_xi) && s.chasing_xi.length && squadHas("chase", s.chasing_xi)) state.xi.chase = [...s.chasing_xi];
+    // Batch 18: a saved XI comes back exactly as saved, in its order, even with a player who has since left the squad
+    // list (he stays ticked and is named in a warning), never silently swapped for the latest XI
+    const warn = [];
+    for (const [side, key, code] of [["bat", "batting_xi", bat], ["chase", "chasing_xi", chs]]) {
+      if (!Array.isArray(s[key]) || !s[key].length) continue;
+      state.xi[side] = [...s[key]];
+      const gone = s[key].filter((n) => !team(code).squad.some((p) => p.name === n));
+      if (gone.length) warn.push(`${team(code).name}: ${gone.join(", ")} not in the squad list now (kept as saved)`);
+    }
     // the batting order you dragged comes back too (only when that saved XI was restored)
     state.order.bat = !!s.batting_order_set && state.xi.bat.join() === (s.batting_xi || []).join();
     state.order.chase = !!s.chasing_order_set && state.xi.chase.join() === (s.chasing_xi || []).join();
-    if (s.batting_impact) state.impact.bat = s.batting_impact;
-    if (s.chasing_impact) state.impact.chase = s.chasing_impact;
+    // impact player: a save sends none when none was in, so a newer save without one means none (not the latest one)
+    const newer = "powerplay_runs" in s || "late_wickets" in s || Array.isArray(s.batting_xi);
+    for (const [side, key] of [["bat", "batting_impact"], ["chase", "chasing_impact"]]) {
+      if (s[key]) state.impact[side] = { in: s[key].in || "", out: s[key].out || "" };
+      else if (newer) state.impact[side] = { in: "", out: "" };
+    }
     const v = (s.venue && state.config.venues.find((x) => x.code === s.venue)) || state.config.venues.find((x) => x.name === h.venue);
-    if (v) { state.venue = v.code; state.country = "all"; }
+    if (v) { state.venue = v.code; state.country = "all"; } else if (s.venue || h.venue) warn.push(`Ground ${h.venue || s.venue} isn't in the list now`);
     state.pitch = s.pitch || h.pitch || "balanced"; state.dew = s.dew || h.dew || "none";
     state.par = s.par || null;
-    if (s.pitch_report) state.pitchReport = String(s.pitch_report).slice(0, 600);
+    state.pitchReport = s.pitch_report ? String(s.pitch_report).slice(0, 600) : null;  // never a report left from another match
+    // the two typed first-innings details: put back exactly (0 stays 0), empty when the save had none
+    const putFi = (id, val) => { const el = $(id); if (el) el.value = val == null || val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0)); };
+    putFi("#fi-pp", s.powerplay_runs); putFi("#fi-late", s.late_wickets); renderFiTyped();
     fillSelects(); renderCountries(); syncConditions(); syncPar(); renderXI();
+    // batters at the crease (saved since Batch 18); renderXI above keeps only names in the restored XI
+    for (const [side, key] of [["bat", "batting_crease"], ["chase", "chasing_crease"]]) {
+      const got = Array.isArray(s[key]) ? s[key] : [];
+      state.crease[side] = [0, 1].map((i) => ({ name: got[i]?.name || "", balls: got[i]?.balls == null ? "" : String(got[i].balls) }));
+    }
+    renderCrease();
+    state.restoreWarnings = warn;
     return true;
   }
   // A save that was made before the first ball (a match preview, or Before the match): nothing scored yet
@@ -4373,22 +4620,29 @@
     }
     if (h.type === "chase") {
       const target = Number(s.target || h.target) || (Number(h.first_innings_score) + 1);
-      state.runs = target - 1; state.wickets = Number(s.first_wickets ?? 10) || 10; state.balls = maxBalls();
+      // how the first innings ended (0 wickets stays 0; saves without it: all out / full overs, as before)
+      state.runs = target - 1; state.wickets = s.first_wickets != null ? Math.min(10, Math.max(0, Number(s.first_wickets) || 0)) : 10;
+      state.balls = s.first_overs != null ? toBalls(s.first_overs) : maxBalls();
       syncScore();
       chase.target = target;
       const m = String(h.chase_score || "").match(/(\d+)\/(\d+)\s*\(([\d.]+)\)/);
       const runs = s.runs ?? (m ? +m[1] : 0), wk = s.wickets ?? (m ? +m[2] : 0), ov = s.overs ?? (m ? m[3] : 0);
+      const firstW = state.wickets, firstOv = Number(oversText(state.balls));  // as set above from the save
       setStage("chase");
-      Object.assign(chase, { runs: Number(runs) || 0, wickets: Number(wk) || 0, balls: toBalls(ov), undo: [], timeline: [] });
-      saveChase(); syncChase(); predictChase(false);
+      loadChase(`h${String(h.timestamp).replace(/\D/g, "")}`, { runs: Number(runs) || 0, wickets: Number(wk) || 0, balls: toBalls(ov), timeline: [],
+        first_wickets: firstW, first_overs: firstOv });
+      showChaseResume(null); saveChase(); syncChase(); predictChase(false);
       toast(`Opened: ${team(state.chasing).name} chasing ${target}. Update the score as the chase goes on.`);
     } else {
       state.runs = Number(s.runs ?? h.first_innings_score) || 0;
       state.wickets = Number(s.wickets ?? h.wickets ?? 0) || 0;
       state.balls = (s.overs ?? h.overs) != null ? toBalls(s.overs ?? h.overs) : maxBalls();
-      setStage("first"); syncScore(); predict(false);
+      setStage("first"); syncScore();
+      await predict(false);  // a fresh calculation, not saved: opening History never makes or changes a prediction
+      if (state.lastResult) showSavedVsNow(h);
       toast(`Opened: ${team(state.batting).name} v ${team(state.chasing).name}. ${state.balls >= maxBalls() || state.wickets >= 10 ? "Press Start the chase to carry on." : "Carry on ball by ball."}`);
     }
+    if (state.restoreWarnings?.length) toast(`Restored with a note: ${state.restoreWarnings.join("; ")}.`);
     $("#predict-form").scrollIntoView({ behavior: NO_MOTION ? "auto" : "smooth", block: "start" });
   }
 
@@ -4416,7 +4670,7 @@
       const d = String(h.timestamp).slice(0, 10), today = `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
       return `${d === today ? "today" : "yesterday"} ${String(h.timestamp).slice(11, 16)}`;
     };
-    box.innerHTML = `<p class="sm-title">Continue a saved match</p>${savedList.map((h) => `<button type="button" class="sm-item" data-continue="${esc(h.timestamp)}">
+    box.innerHTML = `<p class="sm-title">${ui("saved")}Continue a saved match</p>${savedList.map((h) => `<button type="button" class="sm-item" data-continue="${esc(h.timestamp)}">
         <span class="sm-teams">${badgeHTML(h.batting_first_team)}${badgeHTML(h.chasing_team)}</span>
         <span class="sm-text"><b>${esc(h.batting_first_team)} v ${esc(h.chasing_team)}</b>
           <small>${h.venue ? `${esc(h.venue)} · ` : ""}${esc(String(h.format || "").toUpperCase())} · saved ${esc(when(h))}${h.saved_from === "preview" ? " · match preview" : ""}</small></span>
@@ -4428,7 +4682,7 @@
     const h = savedList.find((x) => x.timestamp === b.dataset.continue); if (h) openFromHistory(h, { atBreak: true });
   });
 
-  // ---- the last inputs on this device (teams, ground, format, XIs, conditions, score): a closed tab or a reload
+  // ---- the last inputs on this device (teams, ground, format, XIs, conditions, score, chase target): a closed tab or a reload
   // doesn't lose them. Restored once when the app opens, if they're from the last 3 days and the same IPL /
   // International switch.
   let draftReady = false; let draftTimer = null;
@@ -4437,9 +4691,10 @@
       par: state.par || null, pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null,
       batting_xi: state.xi.bat, chasing_xi: state.xi.chase, batting_order_set: state.order.bat, chasing_order_set: state.order.chase,
       batting_impact: state.impact.bat, chasing_impact: state.impact.chase,
-      runs: state.runs, wickets: state.wickets, overs: Number(oversText(state.balls)) };
+      runs: state.runs, wickets: state.wickets, overs: Number(oversText(state.balls)),
+      ...fiTyped(), batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase") };
   }
-  function saveDraft() { if (draftReady && state.config) store.set("predict.draft", { at: Date.now(), setup: currentSetup() }); }
+  function saveDraft() { if (draftReady && state.config) store.set("predict.draft", { at: Date.now(), chase_target: chase.target, setup: currentSetup() }); }
   function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 800); }
   async function restoreDraft() {
     try {
@@ -4447,6 +4702,8 @@
       if (d && d.setup && d.setup.mode === state.mode && Date.now() - (d.at || 0) < 3 * 86400e3 && (await applySetup(d.setup))) {
         state.runs = Number(d.setup.runs) || 0; state.wickets = Number(d.setup.wickets) || 0;
         state.balls = d.setup.overs != null ? parseOvers(String(d.setup.overs)) : maxBalls();
+        const target = Math.round(Number(d.chase_target));  // the chase saved for these teams is filed under its target
+        if (target >= 1 && target <= 800) chase.target = target;
         syncScore();
       }
     } catch { /* an old or broken draft: start from the defaults */ }
@@ -4457,7 +4714,7 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
   let histBackups = [];
   async function loadHistory() {
-    try { histData = await api("/api/history", PUBLIC ? {} : undefined); } catch (err) { $("#history-body").innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    try { histData = await api("/api/history", PUBLIC ? {} : undefined); } catch (err) { $("#history-body").innerHTML = `<div class="empty is-error" role="alert">${esc(err.message)}</div>`; return; }
     if (!PUBLIC) { try { histBackups = (await api("/api/history/backups")).backups || []; } catch { histBackups = []; } }
     renderHistory();
     if (!PUBLIC) {  // did your pitch / dew calls help the pick? (re-runs older saves once, so it comes a moment later)
@@ -4472,6 +4729,52 @@
       <ul class="bk-list">${histBackups.map((b) => `<li><span><b>${esc(b.when)}</b> · ${esc(b.why)}</span><span class="muted small">${b.count} prediction${b.count === 1 ? "" : "s"}</span>
         <button type="button" class="chip-btn" data-restore-backup="${esc(b.name)}" data-count="${b.count}">Restore</button></li>`).join("")}</ul></details>`;
   }
+  // ---- History search and filters: the status tabs above, plus words (team, ground, winner) and drop-downs.
+  // A match card shows when its latest save fits the tab and any of its saves fit the drop-downs.
+  const H_STAGE = { pre_match: "Before the match", innings_break: "Innings break", chase: "Live chase" };
+  function histToolsHTML(items) {
+    const opts = (key, list, all) => `<option value="">${all}</option>` + list.map(([v, l]) => `<option value="${esc(v)}"${histF[key] === v ? " selected" : ""}>${esc(l)}</option>`).join("");
+    const uniq = (f) => [...new Set(items.map(f).filter(Boolean))];
+    const fmts = uniq((h) => h.format).sort(), stages = Object.keys(H_STAGE).filter((s) => items.some((h) => h.stage === s));
+    const modes = uniq((h) => h.mode), practice = items.some((h) => h.is_practice);
+    const vers = [...new Set(items.filter((h) => !h.auto).map(histVer))].sort().reverse();
+    return `<div class="hist-tools" role="search">
+        <label class="ht-q"><span class="sr-only">Search saved predictions</span>
+          <input type="search" id="hist-q" placeholder="Search a team, ground or winner…" value="${esc(histF.q)}" autocomplete="off"></label>
+        ${fmts.length > 1 ? `<select data-hfk="fmt" aria-label="Format">${opts("fmt", fmts.map((f) => [f, f]), "All formats")}</select>` : ""}
+        ${stages.length > 1 ? `<select data-hfk="stage" aria-label="Stage">${opts("stage", stages.map((s) => [s, H_STAGE[s]]), "All stages")}</select>` : ""}
+        ${modes.length > 1 ? `<select data-hfk="mode" aria-label="Competition">${opts("mode", modes.map((m) => [m, m === "ipl" ? "IPL" : "International"]), "All competitions")}</select>` : ""}
+        ${vers.length > 1 ? `<select data-hfk="ver" aria-label="Model version">${opts("ver", vers.map((v) => [v || "none", histVerLabel(v)]), "All model versions")}</select>` : ""}
+        ${practice ? `<select data-hfk="practice" aria-label="Practice runs">${opts("practice", [["hide", "Hide practice"], ["only", "Only practice"]], "With practice")}</select>` : ""}
+        <button type="button" class="chip-btn" id="hist-reset"${Object.values(histF).some(Boolean) || histFilter !== "all" ? "" : " hidden"}>Clear filters</button>
+        <span class="muted small" id="hist-count" aria-live="polite"></span>
+      </div>`;
+  }
+  function histShown() {
+    const words = histF.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const tabOk = (st) => histFilter === "all" || (histFilter === "checked" ? ["right", "wrong"].includes(st) : st === histFilter);
+    return histGroups.filter((g) => tabOk(g[0].outcome.status) && g.some((h) => {
+      if (histF.fmt && h.format !== histF.fmt) return false;
+      if (histF.stage && h.stage !== histF.stage) return false;
+      if (histF.mode && h.mode !== histF.mode) return false;
+      if (histF.practice === "hide" && h.is_practice) return false;
+      if (histF.practice === "only" && !h.is_practice) return false;
+      if (histF.ver && (histVer(h) || "none") !== histF.ver) return false;
+      if (!words.length) return true;
+      const text = [h.batting_first_team, h.chasing_team, h.venue, h.predicted_winner, h.format, h.actual?.winner].filter(Boolean).join(" ").toLowerCase();
+      return words.every((w) => text.includes(w));
+    }));
+  }
+  function histListHTML() {
+    const shown = histShown();
+    queueMicrotask(() => {
+      const c = $("#hist-count"); if (c) c.textContent = shown.length === histGroups.length ? "" : `${shown.length} of ${histGroups.length} matches`;
+      const r = $("#hist-reset"); if (r) r.hidden = !(Object.values(histF).some(Boolean) || histFilter !== "all");
+    });
+    return shown.length ? datedListHTML(shown) : `<div class="panel empty">No saved predictions match. <button type="button" class="link-btn" data-hist-clear>Clear the search and filters</button></div>`;
+  }
+  function refreshHistList() { const box = $("#hist-list"); if (box) { box.innerHTML = histListHTML(); cheerRights(); } }
+  function clearHistFilters() { Object.keys(histF).forEach((k) => { histF[k] = ""; }); histFilter = "all"; renderHistory(); }
   function renderHistory() {
     const { items, summary: s } = histData;
     $("#clear-history").hidden = !items.length;
@@ -4492,7 +4795,7 @@
       if (!byKey.has(k)) { const g = []; byKey.set(k, g); groups.push(g); }
       byKey.get(k).push(h);
     });
-    const shownGroups = groups.filter((g) => histFilter === "all" || (histFilter === "checked" ? ["right", "wrong"].includes(g[0].outcome.status) : g[0].outcome.status === "waiting"));
+    histGroups = groups;
     const nChecked = groups.filter((g) => ["right", "wrong"].includes(g[0].outcome.status)).length;
     const nWaiting = groups.filter((g) => g[0].outcome.status === "waiting").length;
     // pie of how every saved prediction went
@@ -4538,9 +4841,11 @@
       ${trackerHTML(s.tracker, s.all)}
       ${pitchCallsHTML(s.pitch)}
       <div id="cond-calls">${condCallsHTML(condData)}</div>
-      <div class="seg-tabs" id="hist-filter">${[["all", `All matches (${groups.length})`], ["checked", `Checked (${nChecked})`], ["waiting", `Waiting (${nWaiting})`]]
+      <div class="seg-tabs" id="hist-filter">${[["all", `All matches (${groups.length})`], ["checked", `Checked (${nChecked})`],
+          ["right", `Right (${groups.filter((g) => g[0].outcome.status === "right").length})`], ["wrong", `Wrong (${groups.filter((g) => g[0].outcome.status === "wrong").length})`],
+          ["waiting", `Waiting (${nWaiting})`]]
         .map(([k, l]) => `<button type="button" data-hf="${k}" class="${k === histFilter ? "active" : ""}">${l}</button>`).join("")}</div>
-      <div class="hist-list">${shownGroups.length ? datedListHTML(shownGroups) : `<div class="panel empty">Nothing here.</div>`}</div>
+      <div class="hist-list" id="hist-list">${histListHTML()}</div>
       ${backupsHTML()}`;
     cheerRights();
   }
@@ -4594,7 +4899,7 @@
       : `<tr><td colspan="3" class="muted">No checked matches yet.</td></tr>`;
     return `<section class="panel section tracker">
       <div class="row-between"><div><p class="eyebrow">Tracker</p><h2>How your predictions are doing</h2></div>
-        ${t.streak >= 2 ? `<span class="tk-streak">🔥 ${t.streak} right in a row</span>` : ""}</div>
+        ${t.streak >= 2 ? `<span class="tk-streak">${ui("flame")}${t.streak} right in a row</span>` : ""}</div>
       ${n < 10 ? `<p class="tk-note">Early days: ${n} checked prediction${n === 1 ? "" : "s"} so far. With fewer than 10 these numbers swing a lot; save predictions on real matches (before the match, at the innings break, during chases) and they'll settle.</p>` : ""}
       ${chart}
       <div class="tk-grid">
@@ -4804,16 +5109,51 @@
     if (g[0].auto) {  // the model's own check of a match (from CricketData): not a save of yours, so nothing to open, edit or delete
       card = card.replace(/(<span>)[^<]*?( · [A-Z0-9]+ · )/, `$1${esc(fd(String(g[0].timestamp).slice(0, 10)))}$2`)
         .replace(/<div class="hist-actions">[\s\S]*?<\/details><\/div>/,
-          `<div class="hist-actions"><span class="hist-auto">Model check · the model's own call at the innings break, ${String(g[0].match_id || "").startsWith("cs:") ? "from your downloaded match data" : "result from CricketData"}</span></div>`);
+          `<div class="hist-actions"><span class="hist-auto">Model check · the model's own call at the innings break, ${String(g[0].match_id || "").startsWith("cs:") ? "from your downloaded match data" : "result from CricketData"}</span>
+          <button type="button" class="hist-del" data-del="${esc(g[0].timestamp)}" data-mid="${esc(g[0].match_id || "")}" title="Delete this model check" aria-label="Delete this model check">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v6M14 11v6"/></svg>Delete</button></div>`);
+    }
+    const lockedSave = g.find((h) => h.locked === "locked");  // the save that made the real-world record (validation.py)
+    if (lockedSave) {
+      const lp = Math.round(lockedSave.predicted_winner === lockedSave.batting_first_team ? lockedSave.batting_first_win_probability : lockedSave.chasing_win_probability);
+      card = card.replace('<div class="hist-actions">', `<span class="rw-lock">${ui("lock")}<b>Real-world record</b> · the ${esc(String(lockedSave.timestamp).slice(11, 16))} call is locked (${esc(lockedSave.predicted_winner)} ${lp}%)${g.length > 1 ? "; later saves don't change it" : ""}</span><div class="hist-actions">`);
     }
     if (g.length < 2) return card;
     const pct = (h) => Math.round(h.predicted_winner === h.batting_first_team ? h.batting_first_win_probability : h.chasing_win_probability);
-    const rows = g.map((h, i) => `<li class="${i === 0 ? "now" : ""}"><span class="hu-time">${esc(String(h.timestamp).slice(11, 16))}</span>
+    const rows = g.map((h, i) => `<li class="${i === 0 ? "now" : ""}"><span class="hu-time">${h.locked === "locked" ? ui("lock") : ""}${esc(String(h.timestamp).slice(11, 16))}</span>
         <span class="hu-when">${esc(saveWhen(h))}</span><span class="hu-pick">${esc(h.predicted_winner)} <b>${pct(h)}%</b></span>
         <span class="hu-btns">${i === 0 ? `<i>latest</i>` : `<button type="button" class="hu-open" data-open="${esc(h.timestamp)}">Open</button>
         <button type="button" class="hu-del" data-del="${esc(h.timestamp)}" aria-label="Delete this save">&times;</button>`}</span></li>`).join("");
     const more = `<details class="hist-updates"><summary>${g.length} saves of this match <small>· how the prediction changed</small></summary><ol>${rows}</ol></details>`;
     return card.replace(/<\/article>\s*$/, `${more}</article>`);
+  }
+  // "Why it went wrong": for a wrong first-innings call saved since 21 Dec 2026, the steps that made the prediction
+  // (saved with it: measured factors, how they combine, dew call, averaging with the chase model), each in points
+  // toward a team. Older saves and live-chase saves have no such record, so nothing is shown for them.
+  const WHY_LABEL = { score_vs_par: "Score v par", team_ratings: "Team ratings", playing_xi: "Playing XIs",
+    innings_details: "Innings details you typed", combine: "How they combine", dew: "Your dew call", blend: "Averaged with the chase model" };
+  function whyWrongHTML(h) {
+    const w = h.why; if (!w || h.outcome?.status !== "wrong" || !w.factors) return "";
+    const bat = h.batting_first_team, chase = h.chasing_team, picked = h.predicted_winner;
+    const steps = [...Object.entries(w.factors), ["combine", w.combine], ["dew", w.dew], ["blend", w.blend]]
+      .map(([k, v]) => [k, Number(v) || 0]).filter(([, v]) => Math.abs(v) >= 0.1);
+    if (!steps.length) return "";
+    const max = Math.max(...steps.map(([, v]) => Math.abs(v)));
+    const toward = (v) => (v > 0 ? bat : chase);
+    const lead = [...steps].filter(([k, v]) => k !== "combine" && toward(v) === picked).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))[0];
+    const rows = steps.map(([k, v]) => `<li class="${toward(v) === picked ? "ww-picked" : "ww-other"}">
+        <span class="ww-k">${esc(WHY_LABEL[k] || k)}</span>
+        <span class="ww-bar"><i style="width:${Math.max(4, Math.abs(v) / max * 100).toFixed(0)}%"></i></span>
+        <span class="ww-v">${Math.abs(v).toFixed(1)} toward ${esc(toward(v))}</span></li>`).join("");
+    const shownPick = picked === bat ? w.shown : 100 - w.shown;
+    return `<details class="why-wrong"><summary><b>Why it went wrong</b> · ${lead
+        ? `the biggest push toward ${esc(picked)} was ${esc((WHY_LABEL[lead[0]] || lead[0]).toLowerCase())}`
+        : `no single step stood out`}</summary>
+      <p class="muted small">How the model reached ${esc(picked)} ${Number(shownPick).toFixed(1)}%: from 50%, each step in percentage points
+        (measured by re-running the model with that factor neutral). Red pushed toward the pick that lost.</p>
+      <ul class="ww-list">${rows}</ul>
+      <p class="muted small">Only what the model weighed when you saved. Things it can't measure (the toss, injuries, how the second innings went) aren't in it.</p>
+    </details>`;
   }
   function historyItem(h) {
     const winnerIsBat = h.predicted_winner === h.batting_first_team;
@@ -4824,9 +5164,13 @@
       <div class="hist-main"><strong>${h.type === "chase"
         ? `${esc(h.chasing_team)} ${esc(h.chase_score)} chasing ${esc(h.target)} v ${esc(h.batting_first_team)}`
         : `${esc(h.batting_first_team)} ${esc(h.first_innings_score)} v ${esc(h.chasing_team)}`}</strong>
-        <span>${esc(fd(String(h.timestamp).slice(0, 16)))} · ${esc(h.format)} · ${h.type === "chase" ? "live chase · " : ""}${h.saved_from === "preview" ? "saved from the match preview · " : ""}${esc((h.model || "formula").replace(/^ML (chase )?\((.*)\)$/, "$2"))}</span>
+        <span>${esc(fd(String(h.timestamp).slice(0, 16)))} · ${esc(h.format)} · ${h.type === "chase" ? "live chase · " : ""}${h.saved_from === "preview" ? "saved from the match preview · " : ""}${esc((h.model || "formula").replace(/^ML (chase )?\((.*)\)$/, "$2"))}${(() => {
+          const v = histVer(h), m = h.models || {}, data = (h.type === "chase" || h.stage === "chase") ? m.chase_data : m.win_data;
+          return v ? ` · <span title="Model trained ${esc(fd(String((h.type === "chase" || h.stage === "chase") ? m.chase : m.win)))}${data ? `, from matches up to ${esc(fd(data))}` : ""}">${`model of ${esc(fd(v))}`}</span>` : "";
+        })()}</span>
         <span class="outcome ${cls}"><b>${icon} ${label}</b> · ${esc(h.outcome.detail || "")}${h.outcome.source === "you" ? "" : ""}</span>
         ${h.pitch_check ? `<span class="pitch-check pc-${esc(h.pitch_check.status)}"><b>Pitch call</b> · ${esc(h.pitch_check.detail)}</span>` : ""}
+        ${whyWrongHTML(h)}
         ${h.pre_call ? `<span class="pre-call ${h.pre_call.right == null ? "wait" : h.pre_call.right ? "ok" : "no"}"><b>${h.pre_call.yours ? "Preview before the match" : "Model before the match"}</b> · ${esc(h.pre_call.team)} ${Math.round(h.pre_call.pct)}%${h.pre_call.yours && h.pre_call.team !== h.predicted_winner ? " · a different pick from this one" : ""} · ${h.pre_call.right == null ? "waiting for the result" : h.pre_call.right ? "✓ right" : "✗ wrong"}</span>` : ""}
         <div class="hist-actions">
         ${h.type === "chase" && ["right", "wrong", "no_result"].includes(h.outcome.status) ? "" /* chase over: nothing to continue */ : `<button type="button" class="hist-open" data-open="${esc(h.timestamp)}" title="Open this prediction on the Predict page, with the same teams, ground, conditions and XIs">
@@ -4847,6 +5191,15 @@
       <div class="hist-pct">${Number(p).toFixed(0)}%<small>${esc(h.predicted_winner)}</small></div>
     </article>`;
   }
+  let histQTimer = 0;
+  $("#history-body").addEventListener("input", (e) => {
+    if (e.target.id !== "hist-q") return;
+    clearTimeout(histQTimer); histQTimer = setTimeout(() => { histF.q = e.target.value.trim(); refreshHistList(); }, 150);
+  });
+  $("#history-body").addEventListener("change", (e) => {
+    const k = e.target.dataset?.hfk; if (!k) return;
+    histF[k] = e.target.value; refreshHistList();
+  });
   $("#history-body").addEventListener("click", async (e) => {
     const src = e.target.closest("[data-hsrc]");
     if (src) {
@@ -4856,7 +5209,8 @@
       loadHistory(); return;
     }
     const f = e.target.closest("[data-hf]");
-    if (f) { histFilter = f.dataset.hf; renderHistory(); return; }
+    if (f) { histFilter = f.dataset.hf; $$("#hist-filter [data-hf]").forEach((b) => b.classList.toggle("active", b === f)); refreshHistList(); return; }
+    if (e.target.closest("#hist-reset, [data-hist-clear]")) { clearHistFilters(); return; }
     const op = e.target.closest("[data-open]");
     if (op) { const h = (histData?.items || []).find((x) => x.timestamp === op.dataset.open); if (h) openFromHistory(h); return; }
     const bk = e.target.closest("[data-restore-backup]");
@@ -4874,7 +5228,7 @@
       del.disabled = true;
       const row = del.closest(".hist-item"); row?.classList.add("removing");
       try {
-        const [res] = await Promise.all([api("/api/history/delete", { timestamp: del.dataset.del }), new Promise((r) => setTimeout(r, 220))]);
+        const [res] = await Promise.all([api("/api/history/delete", { timestamp: del.dataset.del, match_id: del.dataset.mid || null }), new Promise((r) => setTimeout(r, 220))]);
         histData = res; renderHistory();
         toastUndo("Prediction deleted", () => undoDelete(res.removed));
       } catch (err) { row?.classList.remove("removing"); del.disabled = false; toast(err.message); }
@@ -4947,7 +5301,7 @@
     if (!list.children.length) list.innerHTML = `<div class="rp-wait"><span class="spinner" aria-hidden="true"></span>Opening the archive of past matches… this can take up to a minute the first time after new data.</div>`;
     let res;
     try { res = await api(`/api/replay/search?q=${encodeURIComponent(rp.q)}&competition=${encodeURIComponent(rp.comp || "")}&sort=${encodeURIComponent(rp.sort)}`); }
-    catch (err) { if (seq === rp.seq) list.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    catch (err) { if (seq === rp.seq) list.innerHTML = `<div class="empty is-error" role="alert">${esc(err.message)}</div>`; return; }
     if (seq !== rp.seq) return;
     if (!res.ready) { list.innerHTML = `<div class="empty">Past matches aren't available right now (the data is being rebuilt). Try again in a few minutes.</div>`; $("#rp-count").textContent = ""; return; }
     const sorts = Object.entries(res.sorts || {});
@@ -5051,7 +5405,7 @@
     stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
     let r;
     try { r = fetchNow ? await api("/api/last5", { kind }) : await api(`/api/last5?kind=${encodeURIComponent(kind)}`); }
-    catch (err) { if (rp.selection === selection) stage.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    catch (err) { if (rp.selection === selection) stage.innerHTML = `<div class="empty is-error" role="alert">${esc(err.message)}</div>`; return; }
     if (rp.selection !== selection) return;
     if (!r.ready) { stage.innerHTML = `<div class="empty">The match archive isn't ready yet. Try again in a minute.</div>`; return; }
     const pct = r.checked ? Math.round((r.right / r.checked) * 100) : null;
@@ -5120,10 +5474,10 @@
     const selection = rp.selection = {};
     pauseReplay();
     const stage = $("#rp-stage");
-    stage.innerHTML = `<div class="rp-wait"><span class="spinner" aria-hidden="true"></span>Loading the match…</div>`;
+    stage.innerHTML = skel("Loading the match…", "rows", 3);
     let d;
     try { d = await api(`/api/replay?id=${encodeURIComponent(id)}`); }
-    catch (err) { if (rp.selection === selection) stage.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    catch (err) { if (rp.selection === selection) stage.innerHTML = `<div class="empty is-error" role="alert">${esc(err.message)}</div>`; return; }
     if (rp.selection !== selection) return;
     rp.data = d; rp.t = 0;
     $$("#rp-list .rp-item").forEach((b) => b.classList.toggle("on", Number(b.dataset.rpId) === d.id));
@@ -5357,6 +5711,10 @@
           <h3 class="sub">Suggested XI <button type="button" class="chip-btn" data-tune-reset="suggest">Reset</button></h3>
           ${sliderRow("st-suggest-form_weight", "Recent form", S.suggest.form_weight, 0, 100, 5, "%", "0% = career only, 100% = last 10 innings/spells only")}
           ${sliderRow("st-suggest-matchup_weight", "Matchups", S.suggest.matchup_weight, 0, 100, 5, "%", "The most a record against this opponent can move a rating")}
+          ${S.model ? `<h3 class="sub">Win model for T20 internationals</h3>
+          <div class="tune-row"><span>Model</span><span class="tune-seg" id="st-trial">
+            ${[[1, "New model"], [0, "Previous model"]].map(([v, l]) => `<button type="button" data-trial="${v}" class="${(S.model.trial_t20i >= 0.5) === (v === 1) ? "active" : ""}">${l}</button>`).join("")}</span><span></span>
+            <small>New: opposition-adjusted player ratings, margin-aware team ratings and the innings details you type (better on unseen T20Is: 72.0% v 70.3% right before the match). IPL and ODIs always use the previous model.</small></div>` : ""}
         </div>
       </div>
       <p class="muted small">Look settings are saved on this device. Prediction settings are saved in the app and used for every prediction from now on;
@@ -5380,6 +5738,12 @@
         catch (err) { toast(`Couldn't save (${err.message})`); }
       });
     });
+    $("#st-trial")?.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-trial]"); if (!b) return;
+      try { SETTINGS = await api("/api/settings", { model: { trial_t20i: Number(b.dataset.trial) } }); await loadSettings(); renderTuning();
+        toast(b.dataset.trial === "1" ? "T20 internationals now use the new model" : "T20 internationals back on the previous model"); }
+      catch (err) { toast(`Couldn't save (${err.message})`); }
+    });
     $$("[data-tune-reset]").forEach((b) => b.addEventListener("click", async () => {
       const what = b.dataset.tuneReset;
       if (what === "look") { LOOK = { ...LOOK_DEFAULTS }; store.set("look", LOOK); applyLook(); }
@@ -5392,14 +5756,14 @@
   function liveResultsHTML(L) {
     if (!L) return "";
     if (!L.enabled) return `<section class="panel section live-card">
-        <h2><span class="step-num">◉</span>Recent results (CricketData)</h2>
+        <h2><span class="step-num">${ui("nav-chase")}</span>Recent results (CricketData)</h2>
         <p class="muted small">Off. Put a free CricketData.org API key in <code>data/cricketdata_key.txt</code> and restart the app to check your predictions within hours instead of waiting for Cricsheet.</p></section>`;
     const used = `${L.hits_today} of ${L.hits_limit} calls used today (this app stops at ${L.budget})`;
     const rows = (L.men || []).map((m) => `<li><span class="lr-date">${esc(fd(m.date))}</span>
         <span class="lr-name">${esc(m.team1)} v ${esc(m.team2)} <small>${esc(m.format.toUpperCase())}</small></span>
         <span class="lr-res">${esc(m.winner ? `${m.winner} won by ${m.margin}` : m.status)}</span></li>`).join("");
     return `<section class="panel section live-card">
-        <div class="row-between"><h2><span class="step-num">◉</span>Recent results (CricketData)</h2>
+        <div class="row-between"><h2><span class="step-num">${ui("nav-chase")}</span>Recent results (CricketData)</h2>
           <button type="button" class="chip-btn" id="live-check">Check now</button></div>
         <p class="muted small">Checks every 3 hours while the app runs, so your History predictions are marked right or wrong before Cricsheet publishes the match. The models still learn only from Cricsheet.</p>
         <p class="data-fresh">${L.fetched_at ? `Last checked <b>${esc(fd(L.fetched_at))}</b> · ` : "Not checked yet · "}${used} · ${L.count} recent results kept</p>
@@ -5428,7 +5792,7 @@
   }
   async function loadData(redraw = false) {  // redraw: the 1.5 s refresh during an update (no fade-in)
     let s;
-    try { s = await api("/api/status"); } catch (err) { $("#data-body").innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+    try { s = await api("/api/status"); } catch (err) { $("#data-body").innerHTML = `<div class="empty is-error" role="alert">${esc(err.message)}</div>`; return; }
     const up = s.update || {}; const rt = s.retrain || {};
     const updating = up.state === "running"; const retraining = rt.state === "running";
     let hc = null;
@@ -5443,11 +5807,11 @@
              <button class="action-btn" id="repair-btn" ${updating || retraining ? "disabled" : ""}>${retraining ? "Repairing…" : "Repair now"}</button>`}
       </section>`;
     const banner = retraining ? "" : s.needs_retrain
-      ? `<div class="banner warn">⚡ <span>New match data arrived after the model was trained. Press <b>Retrain model</b> so predictions use it.</span></div>`
+      ? `<div class="banner warn">${ui("refresh")}<span>New match data arrived after the model was trained. Press <b>Retrain model</b> so predictions use it.</span></div>`
       : `<div class="banner ok">✓ <span>The model is trained on the newest data you have.</span></div>`;
     const bk = s.backup || {};
     const backupHTML = PUBLIC ? "" : `<p class="data-fresh backup-line">${bk.at
-      ? `${bk.ok ? "✓" : "⚠"} Copy of your predictions, squads and settings in OneDrive: <b>${esc(fd(bk.at))}</b> · ${esc(bk.note || "")}`
+      ? `${ui(bk.ok ? "check" : "alert")} Copy of your predictions, squads and settings in OneDrive: <b>${esc(fd(bk.at))}</b> · ${esc(bk.note || "")}`
       : "A copy of your predictions, squads and settings goes to OneDrive each time the app starts."}</p>`;
     $("#data-body").classList.toggle("redraw", redraw);
     $("#data-body").innerHTML = `${banner}${healthHTML}${backupHTML}
@@ -5468,7 +5832,7 @@
           <p class="muted small">Downloads the newest IPL, T20 international and ODI files from Cricsheet (only if they changed), then rebuilds and retrains every model and loads them. If nothing is new it stops after the download.</p>
         </article>
         <article class="panel data-card auto-card">
-          <h2><span class="step-num">⟳</span>Automatic updates</h2>
+          <h2><span class="step-num">${ui("refresh")}</span>Automatic updates</h2>
           ${autoBlock(s.auto || {})}
         </article>
         <article class="panel data-card">
@@ -5684,8 +6048,15 @@
         <p class="muted small">${esc(r.why)} Change the buttons above if you see it differently.</p>
         <div class="pr-words"><span class="pr-lab">Pitch words</span>${words}</div>
         <div class="pr-words"><span class="pr-lab">Dew / later</span>${dews}</div>
+        ${r.stated_par ? `<p class="pr-par">The report's par: <b>${r.stated_par}</b> ${autoPar() ? `<small class="muted">(the app's usual par here: ${autoPar()})</small>` : ""}
+          ${state.par === r.stated_par ? `<small class="muted">· in use as your par</small>` : `<button type="button" class="chip-btn" id="pr-use-par" data-par="${r.stated_par}">Use ${r.stated_par} as your par</button>`}</p>` : ""}
         ${before && pick ? `<button type="button" class="chip-btn" id="pr-undo">Undo (back to ${esc(PITCH[before.pitch][0])}, ${esc(DEW[before.dew][0])})</button>` : ""}`;
       $("#pr-out").hidden = false;
+      $("#pr-use-par")?.addEventListener("click", (e) => {  // a typed par always wins over the pitch buttons' par change
+        const inp = $("#par-input"); inp.value = e.currentTarget.dataset.par; inp.dispatchEvent(new Event("change"));
+        e.currentTarget.replaceWith(Object.assign(document.createElement("small"), { className: "muted", textContent: "· in use as your par" }));
+        status("Your par is set from the report. \"Use model par\" puts it back.");
+      });
       $("#pr-undo")?.addEventListener("click", () => {
         state.pitch = before.pitch; state.dew = before.dew; syncConditions(); syncPar();
         if (state.stage === "chase") predictChase(false); else livePredict();
@@ -5707,17 +6078,17 @@
     $("#pr-read").addEventListener("click", () => {
       const text = $("#pr-text").value.trim();
       if (!text) { status("Paste or type a pitch report first."); return; }
-      ask("/api/pitch-read", { text }, "Reading…");
+      ask("/api/pitch-read", { text, par: autoPar(), fam: state.format === "odi" ? "odi" : "t20" }, "Reading…");
     });
     // pictures: on your PC Windows reads them (sent as PNG); online this device reads them and sends only the text
     const readPicture = async (file) => {
       try {
         const c = await pictureCanvas(file);
-        if (!PUBLIC) { ask("/api/pitch-read-image", { image: c.toDataURL("image/png") }, "Reading the picture… (a few seconds)"); return; }
+        if (!PUBLIC) { ask("/api/pitch-read-image", { image: c.toDataURL("image/png"), par: autoPar(), fam: state.format === "odi" ? "odi" : "t20" }, "Reading the picture… (a few seconds)"); return; }
         const text = await browserOcr(c, status);
         if (!text) { status("No text found in that picture. Try a clearer one, or type the report."); return; }
         $("#pr-text").value = text;
-        ask("/api/pitch-read", { text, picture: true }, "Reading…");
+        ask("/api/pitch-read", { text, picture: true, par: autoPar(), fam: state.format === "odi" ? "odi" : "t20" }, "Reading…");
       } catch (err) { status(err.message || "Couldn't read that picture."); }
     };
     $("#pr-pic").addEventListener("change", (e) => { readPicture(e.target.files[0]); e.target.value = ""; });
@@ -5768,7 +6139,7 @@
         }).join("");
         const subs = got.subs.length ? `<div class="xr-subs"><span class="muted small">${state.mode === "ipl" ? "Substitutes:" : "Also listed (not in the XI):"}</span>
           ${got.subs.map((p) => state.mode === "ipl" && p.status === "squad" && !state.xi[s].includes(p.name)
-            ? `<button type="button" class="chip-btn" data-xr-impact="${s}" value="${esc(p.name)}" title="Use as the Impact Player">${esc(p.name)} ⚡</button>`
+            ? `<button type="button" class="chip-btn" data-xr-impact="${s}" value="${esc(p.name)}" title="Use as the Impact Player">${esc(p.name)} ${ui("zap")}</button>`
             : `<span class="xr-chip">${p.status === "check" ? `${esc(p.as_read)} <small>(maybe ${esc(p.name)})</small>` : esc(p.name)}</span>`).join("")}</div>` : "";
         const squadBox = got.squad_like ? `<div class="xr-squad"><b>This looks like a full squad (${got.sheet.length} players), so your XI wasn't changed.</b>
             <div class="pr-row">${r.can_save_squad ? `<button type="button" class="chip-btn" data-xr-squad="${s}">Save as the ${esc(r.teams[s])} squad</button>` : ""}
@@ -5969,13 +6340,14 @@
     for (const s of ["bat", "chase"]) {
       const first = $(`#xi-sq-${s} .pr-row`); if (!first) continue;
       const row = document.createElement("div"); row.className = "pr-row sq-official";
-      row.innerHTML = `<label class="sq-link-field"><span>Squad link</span>
-          <input type="url" data-sq-series="${s}" placeholder="Paste a CREX or Cricinfo URL"></label>
-        <button type="button" class="chip-btn sq-paste-link">Paste link</button>
-        <button type="button" class="chip-btn" data-sq-official="${s}">Load squad</button>
-        <a class="chip-btn" data-sq-site="${s}" target="_blank" rel="noopener noreferrer">Open CREX</a>
-        <span class="muted small" data-sq-ostatus="${s}" aria-live="polite"></span>
-        <a class="chip-btn" data-sq-source="${s}" target="_blank" rel="noopener noreferrer" hidden>Open Cricinfo squad</a>`;
+      // three plain sections (21 Dec 2026): squad link / copied players / add players. Same buttons and data-* hooks.
+      row.innerHTML = `<span class="sq-sec-h" id="sq-link-h-${s}">Squad link</span>
+        <div class="sq-field"><input type="url" data-sq-series="${s}" placeholder="CREX or Cricinfo link" aria-labelledby="sq-link-h-${s}">
+          <button type="button" class="sq-paste-link" title="Paste the link you copied">Paste</button>
+          <button type="button" class="sq-go" data-sq-official="${s}">Load squad</button></div>
+        <div class="sq-meta"><span class="muted small" data-sq-ostatus="${s}" aria-live="polite"></span>
+          <a data-sq-source="${s}" target="_blank" rel="noopener noreferrer" hidden>Open Cricinfo squad ↗</a>
+          <a data-sq-site="${s}" target="_blank" rel="noopener noreferrer">Open CREX ↗</a></div>`;
       const input = $("[data-sq-series]", row);
       const st = $("[data-sq-ostatus]", row);
       const copyHint = "Paste a squad page address, a Cricinfo player profile URL, or player links copied from one team.";
@@ -6068,14 +6440,17 @@
       });
       const paste = document.createElement("input");
       paste.type = "text";
-      paste.placeholder = "Paste a Cricinfo player URL or copied squad players";
+      paste.placeholder = "Cricinfo player links, or a squad list you copied";
       paste.addEventListener("paste", onPaste);
       const copyField = document.createElement("label");
       copyField.className = "sq-copy-field";
-      copyField.innerHTML = "<span>Player links or copied squad list</span>";
+      copyField.innerHTML = `<span class="sq-sec-h">Copied players</span>`;
       copyField.append(paste);
       first.before(row);
       first.before(copyField);
+      const addHead = document.createElement("span"); addHead.className = "sq-sec-h"; addHead.textContent = "Add players";
+      first.before(addHead);
+      const addRow = $(`#xi-sq-${s} .sq-add`); if (addRow) first.after(addRow);  // add-by-name sits with "latest match", above the list
     }
     const paintSites = () => ["bat", "chase"].forEach(s => {
       const input = $(`[data-sq-series="${s}"]`);
@@ -6109,7 +6484,7 @@
           <ul class="sq-list">${existing.map(p => `<li>${esc(p.in_squad || p.name)}</li>`).join("")}</ul></details>` : ""}
         ${r.withdrawn.length ? `<p class="muted small">Withdrawn (not added): ${r.withdrawn.map(esc).join(", ")}</p>` : ""}`;
     };
-    const loadOfficial = async (s) => {
+    const loadOfficial = async (s, quiet = false) => {  // quiet: opening the panel (no hint about an empty link)
       const request = ++requestId[s];
       const stamp = context(s);
       const series = $(`[data-sq-series="${s}"]`).value.trim();
@@ -6117,7 +6492,7 @@
       const source = $(`[data-sq-source="${s}"]`);
       source.hidden = true;
       $(`[data-sq-out="${s}"]`).replaceChildren();
-      if (!series && state.mode !== "ipl") { st.textContent = "Paste a CREX or Cricinfo squad link."; return; }
+      if (!series && state.mode !== "ipl") { st.textContent = quiet ? "" : "Paste a CREX or Cricinfo squad link."; return; }
       st.textContent = "Looking up the squad…";
       try {
         const r = await api("/api/official-squad", { mode: state.mode, format: state.format, team: teamOf(s), series_url: series });
@@ -6184,10 +6559,25 @@
       try { const r = await api("/api/squad-update", { mode: state.mode, team: teamOf(s), add: names }); await refresh(s, r.note); return true; }
       catch (err) { status(s, err.message); return false; }
     };
+    const openPanel = (s) => { const p = $(`#xi-sq-${s}`); p.hidden = false; showAdded(s); loadOfficial(s, true); p.scrollIntoView({ block: "nearest" }); };
+    // the Update squad window (squad-import.js) saves through here: same add step, same refresh, browser-only squads online
+    window.creaseSquad = {
+      public: PUBLIC, mode: () => state.mode, team: (s) => teamOf(s), panel: openPanel,
+      async add(s, names) {
+        if (PUBLIC) {
+          const key = `squad.${state.mode}.${teamOf(s)}`;
+          store.set(key, [...new Set([...store.get(key, []), ...names])]);
+          renderXI(); showAdded(s); return "Squad saved in this browser.";
+        }
+        const r = await api("/api/squad-update", { mode: state.mode, team: teamOf(s), add: names });
+        await refresh(s, ""); return r.note || `Added ${names.length} to the squad.`;
+      },
+    };
     document.addEventListener("click", async (e) => {
       const t = (sel) => e.target.closest(sel);
       let b;
-      if ((b = t("[data-sq-open]"))) { const p = $(`#xi-sq-${b.dataset.sqOpen}`); p.hidden = !p.hidden; if (!p.hidden) { showAdded(b.dataset.sqOpen); loadOfficial(b.dataset.sqOpen); } return; }
+      if ((b = t("[data-sq-open]")) && window.creaseSquadWindow) { window.creaseSquadWindow(b.dataset.sqOpen); return; }
+      if ((b = t("[data-sq-open]"))) { const p = $(`#xi-sq-${b.dataset.sqOpen}`); p.hidden = !p.hidden; if (!p.hidden) { showAdded(b.dataset.sqOpen); loadOfficial(b.dataset.sqOpen, true); } return; }
       if ((b = t("[data-sq-close]"))) { $(`#xi-sq-${b.dataset.sqClose}`).hidden = true; return; }
       if ((b = t("[data-sq-latest]"))) { latest(b.dataset.sqLatest, {}); return; }
       if ((b = t("[data-sq-fetch]"))) { latest(b.dataset.sqFetch, { fetch: true }); return; }
@@ -6245,7 +6635,7 @@
       pauseReplay(); rp.data = null;
       msg(`<div class="rp-wait"><span class="spinner" aria-hidden="true"></span>${extra.fetch ? "Getting the scorecard from CricketData…" : extra.look ? "Looking for the match on CricketData…" : "Reading the link…"}</div>`);
       let r;
-      try { r = await api("/api/link-check", { url, ...extra }); } catch (err) { msg(`<div class="empty">${esc(err.message)}</div>`); return; }
+      try { r = await api("/api/link-check", { url, ...extra }); } catch (err) { msg(`<div class="empty is-error" role="alert">${esc(err.message)}</div>`); return; }
       if (r.state === "needs_fetch") {
         msg(`${head(r)}<p>Its scorecard isn't saved yet. Getting it uses about <b>${r.cost}</b> of today's CricketData calls (${r.calls_left} left); after that it's saved and also counted in History as a model check.</p>
           ${r.enabled && r.calls_left >= r.cost ? `<button type="button" class="chip-btn" data-lc="fetch">Get the scorecard (${r.cost} calls)</button>` : `<p class="muted small">Not enough calls left today, or no CricketData key: try again after midnight.</p>`}`);
@@ -6678,11 +7068,59 @@
     const paint = () => document.querySelectorAll("[data-motion]").forEach((b) => b.classList.toggle("active",
       (b.dataset.motion === "full") === root.classList.contains("full-motion")));
     paint();
+    // one setting for both switches: the Data page's Calm / Full and the Look panel's Full / Calm / Off
+    if (root.classList.contains("full-motion") && LOOK.motion === "calm") { LOOK.motion = "full"; store.set("look", LOOK); applyLook(); }
     document.addEventListener("click", (e) => {
       const b = e.target.closest?.("[data-motion]"); if (!b) return;
       const full = b.dataset.motion === "full";
-      root.classList.toggle("full-motion", full); store.set("motion", full ? "full" : "calm"); paint();
+      root.classList.toggle("full-motion", full); store.set("motion", full ? "full" : "calm");
+      root.classList.toggle("no-motion", !full && SYSTEM_STILL);  // Full also wins over the computer's setting
+      if (full && glassWaitsForFull) initGlass(true);  // and brings back the glass that was left off at the start
+      LOOK.motion = b.dataset.motion; store.set("look", LOOK); applyLook();
+      $$("#lk-motion button").forEach((x) => x.classList.toggle("active", x.dataset.motion === LOOK.motion));
+      paint();
     });
+  })();
+
+  // Opening quality is a browser preference. Keep it independent of prediction settings.
+  (function openingSettings() {
+    const group = $("#opening-settings");
+    if (!group || PUBLIC) return;
+    const buttons = $$("[data-quality]", group);
+    const descriptions = {
+      auto: "Auto chooses 720p or 1080p from how smoothly your device plays it.",
+      "720": "720p uses less processing power during startup.",
+      "1080": "Full HD renders the opening at 1080p for sharper detail.",
+    };
+    function paint() {
+      const saved = store.get("openingQuality", "auto");
+      const quality = buttons.some((b) => b.dataset.quality === saved) ? saved : "auto";
+      for (const button of buttons) {
+        const selected = button.dataset.quality === quality;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      }
+      $("#opening-note").textContent = descriptions[quality] + " It plays each time the app opens; press Skip to close it.";
+      // last play on this device: frames, hitches and the screen it played on (for checking smoothness)
+      let s = null; try { s = JSON.parse(localStorage.getItem("cwp.introStats")); } catch {}
+      let line = $("#opening-stats");
+      if (!line) { line = document.createElement("p"); line.id = "opening-stats"; line.className = "muted small"; $("#opening-note").after(line); }
+      line.textContent = s ? `Last opening (${s.at}): ${s.frames} frames, ${s.late} hitch${s.late === 1 ? "" : "es"}, slowest ${s.worstMs} ms, steady ${s.medianMs} ms · ${s.height}p on ${s.screen}${s.canvas ? ` (drawn ${s.canvas})` : ""} · ${s.path === "thread" ? "background" : "page"} drawing${s.holdMs ? ` · held ${s.holdMs} ms` : ""}${s.lateAt?.length ? ` · at ${s.lateAt.join(", ")}` : ""}` : "";
+    }
+    group.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-quality]");
+      if (!button) return;
+      const value = button.dataset.quality;
+      store.set("openingQuality", value);
+      paint();
+      toast(store.get("openingQuality", null) === value ? "Opening quality saved on this device" : "Your browser couldn't save this setting");
+    });
+    document.addEventListener("click", (event) => {
+      if (event.target.closest?.('[data-motion], [data-tune-reset="look"]')) paint();
+    });
+    window.addEventListener("storage", (event) => { if (event.key === "cwp.openingQuality") paint(); });
+    document.addEventListener("crease:intro-stats", paint);
+    paint();
   })();
 
   // ================= motion layer: charts that grow into view =================
@@ -6728,5 +7166,6 @@
   })();
 
   state.stage = store.get("stage", "first") === "chase" ? "chase" : "first";
-  loadPhotos().finally(() => setMode(state.mode).then(restoreDraft).then(() => { setStage(state.stage); route(); }));
+  loadPhotos().finally(() => setMode(state.mode).then(restoreDraft).then(() => { setStage(state.stage); route(); }))
+    .finally(() => document.dispatchEvent(new Event("crease:ready")));
 })();

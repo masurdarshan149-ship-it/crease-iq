@@ -403,7 +403,7 @@ def _read_totals() -> list[dict[str, Any]]:
                 _TOTALS.update(stamp=None, rows=[])
         return _TOTALS["rows"]
     archives = [p for p in _archives() if p.exists()]
-    stamp = [[str(p), p.stat().st_mtime_ns, p.stat().st_size] for p in archives]
+    stamp = [[str(p), p.stat().st_mtime_ns, p.stat().st_size] for p in archives] + [["rows", 2]]  # 2: with "method"
     if _TOTALS.get("stamp") == stamp:
         return _TOTALS["rows"]
     try:
@@ -435,6 +435,7 @@ def _read_totals() -> list[dict[str, Any]]:
                     "bat": first.get("team", ""), "chase": next((t for t in teams if t != first.get("team")), ""),
                     "total": sum(b["runs"]["total"] for b in balls), "wickets": sum(len(b.get("wickets", [])) for b in balls),
                     "winner": (info.get("outcome") or {}).get("winner"),
+                    "method": (info.get("outcome") or {}).get("method"),  # "D/L", "VJD"...: a shortened match
                 })
     _TOTALS.update({"stamp": stamp, "rows": rows})
     try:

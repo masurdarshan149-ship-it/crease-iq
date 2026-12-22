@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from datetime import datetime  # noqa: F811
 from pathlib import Path
 from types import ModuleType
@@ -258,10 +259,12 @@ def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             "pitch": _pk, "dew": dew_key, "setup": _setup(payload),
             "trust": trust["level"] if trust else None,  # Strong / Lean / Toss-up when saved (History cheers a right Strong pick)
             "no_call_pct": _no_call_pct(app, payload, "chase"),  # (History: did your pitch / dew call help the pick?)
+            "models": _model_stamp(),  # which model versions made it (History shows and filters by it)
         }
-        items = app._read_history()
-        items.insert(0, entry)
-        app._write_history(items[: app.HISTORY_LIMIT])
+        with saving(app):
+            items = app._read_history()
+            items.insert(0, entry)
+            app._write_history(items[: app.HISTORY_LIMIT])
     return {**out, "batting_team": bat, "chasing_team": chase_team, "batting_code": form["batting_first_team_code"],
             "chasing_code": form["chasing_team_code"], "verdict": verdict, "winner": winner, "format": fmt, "trust": trust,
             "data_note": stand_in_note(fmt, bat, chase_team)}
@@ -322,6 +325,24 @@ def _attach_crease(payload: dict[str, Any], context: Any) -> None:
                          for r in rows]
     context.crease = out or None
     context.order = _batting_orders(payload)
+    context.first_innings = _first_innings_typed(payload, context)
+
+
+def _first_innings_typed(payload: dict[str, Any], context: Any) -> dict[str, int | None] | None:
+    """The two optional innings-break numbers (powerplay score, wickets in the last overs) for the trial model
+    (cricket_predictor/first_innings.py). Left out when empty or impossible (more than the score / wickets)."""
+    def num(key: str, most: int) -> int | None:
+        v = payload.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            n = int(float(v))
+        except (TypeError, ValueError):
+            return None
+        return n if 0 <= n <= most else None
+    pp = num("powerplay_runs", max(0, int(context.first_innings_score or 0)))
+    late = num("late_wickets", max(0, int(context.wickets_lost or 0)))
+    return {"powerplay": pp, "late_wickets": late} if pp is not None or late is not None else None
 
 
 def _batting_orders(payload: dict[str, Any]) -> dict[str, list[str] | None]:
@@ -561,13 +582,18 @@ def verdict_for_trust(verdict: str, trust: dict[str, Any] | None) -> str:
 def trust_level(model: str, stage: str, mode: str, fav_pct: float) -> dict[str, Any] | None:
     """Strong / Lean / Toss-up for a prediction, with how often that level was right in unseen matches like it
     (scripts/trust_levels.py, rebuilt with every retrain). The competition's own figure is used; with few matches it
-    says so, and with very few it falls back to all competitions."""
-    path = ML_DIR / "trust_levels.json"
+    says so, and with very few it falls back to all competitions. model "win_trial": the new T20I model's own record
+    (scripts/trust_levels_trial.py, its unseen T20Is), read as "win"."""
+    path = ML_DIR / ("trust_levels_trial.json" if model == "win_trial" else "trust_levels.json")
+    if model == "win_trial" and not path.exists():  # no record yet: the previous model's figures
+        path, model = ML_DIR / "trust_levels.json", "win"
+    model = "win" if model == "win_trial" else model
     try:
         key = str(path.stat().st_mtime)
-        if _TRUST_CACHE.get("key") != key:
-            _TRUST_CACHE.update(key=key, data=json.loads(path.read_text(encoding="utf-8")))
-        t = _TRUST_CACHE["data"]
+        cache = _TRUST_CACHE if path.name == "trust_levels.json" else _TRUST_CACHE.setdefault("trial", {})  # (tests read "data")
+        if cache.get("key") != key:
+            cache.update(key=key, data=json.loads(path.read_text(encoding="utf-8")))
+        t = cache["data"]
     except (OSError, ValueError):
         return None
     band = "strong" if fav_pct >= t["strong_from"] else "lean" if fav_pct >= t["lean_from"] else "toss-up"
@@ -604,7 +630,10 @@ def trust_level(model: str, stage: str, mode: str, fav_pct: float) -> dict[str, 
 
 
 SETUP_KEYS = ("mode", "format", "batting", "chasing", "venue", "par", "pitch", "dew", "pitch_report", "batting_xi", "chasing_xi",
-              "batting_impact", "chasing_impact", "batting_order_set", "chasing_order_set", "runs", "wickets", "overs", "target")
+              "batting_impact", "chasing_impact", "batting_order_set", "chasing_order_set", "runs", "wickets", "overs", "target",
+              "powerplay_runs", "late_wickets", "batting_crease", "chasing_crease", "first_wickets", "first_overs")
+# (Batch 18: the batters at the crease and how the first innings ended are saved too, so reopening a save gives the
+# same inputs; older saves don't have them and are reopened without them, never with made-up values)
 
 
 def _setup(payload: dict[str, Any]) -> dict[str, Any]:
@@ -613,6 +642,12 @@ def _setup(payload: dict[str, Any]) -> dict[str, Any]:
     for k in ("batting_xi", "chasing_xi"):
         if isinstance(out.get(k), list):
             out[k] = [str(x) for x in out[k]][:12]
+    for k in ("batting_crease", "chasing_crease"):  # [{"name", "balls"}] - only real names
+        got = [{"name": str(c.get("name")), "balls": c.get("balls")} for c in (out.get(k) or []) if isinstance(c, dict) and c.get("name")][:2]
+        if got:
+            out[k] = got
+        else:
+            out.pop(k, None)
     if "pitch_report" in out:  # the report you read, kept with the prediction (so a record of real reports builds up)
         out["pitch_report"] = str(out["pitch_report"])[:600]
     return out
@@ -627,12 +662,58 @@ def _stage_of(overs: float, wickets: int, fmt: str) -> str:
     return "mid_innings"
 
 
+def _model_stamp(shown: str | None = None) -> dict[str, Any] | None:
+    """Which models made a prediction (when each was trained, and the newest match it learned from), saved with it so
+    History can tell predictions of an older model from the current one. Read from the models already loaded."""
+    try:
+        win = ml_model.model_info() or {}
+        from . import chase_model  # (already loaded by the prediction)
+
+        chase = chase_model._load() or {}
+    except Exception:  # noqa: BLE001 - a missing stamp never stops a save
+        return None
+    out = {"win": win.get("trained_at"), "win_data": win.get("data_through"),
+           "chase": chase.get("trained_at"), "chase_data": chase.get("data_through")}
+    if shown == "trial_t20i":  # the new T20I model made the first-innings number (settings "model.trial_t20i")
+        trial = ml_model._challenger() or {}
+        out.update(shown=shown, trial=trial.get("trained_at"), trial_data=trial.get("data_through"))
+    return {k: v for k, v in out.items() if v} or None
+
+
+def _why_record(result, dew_info: dict[str, Any] | None, own_bat: float, bat_pct: float) -> dict[str, Any] | None:
+    """What moved this prediction, kept with the save so History can show what the model leaned on when it was wrong.
+    All numbers are percentage points toward the team batting first, the same steps as "Why this prediction":
+    the three measured factors (each re-run with that factor neutral), how they combine, your dew call, and the
+    averaging with the chase model at the innings break. They add up to the percentage shown."""
+    factors = (result.details or {}).get("factors")
+    if not factors:
+        return None
+    dew = -float((dew_info or {}).get("chase_pts") or 0)  # dew moves the chasing side; here toward batting first
+    model = own_bat - dew  # the win model's own number, before the dew call
+    out = {"factors": {k: round(float(v), 1) for k, v in factors.items()},
+           "combine": round(model - 50 - sum(float(v) for v in factors.values()), 1),
+           "dew": round(dew, 1), "blend": round(bat_pct - own_bat, 1), "shown": round(bat_pct, 1)}
+    return out
+
+
+# History is one file: every change reads the list, changes it and writes it back. Only one change at a time, so two tabs
+# saving together can't lose or mix up each other's predictions. (Re-entrant: main.py's read and write take it too.)
+HISTORY_LOCK = threading.RLock()
+
+
+def saving(app: ModuleType) -> Any:
+    """Hold History for one read-change-write. The online copy has no shared file, so nothing waits there."""
+    return nullcontext() if getattr(app, "PUBLIC", False) else HISTORY_LOCK
+
+
 def _tag_latest(app: ModuleType, extra: dict[str, Any]) -> None:
-    """Add details to the prediction that was just saved (stage, competition…) for the History tracker."""
-    items = app._read_history()
-    if items:
-        items[0].update({k: v for k, v in extra.items() if v is not None})
-        app._write_history(items)
+    """Add details to the prediction that was just saved (stage, competition…) for the History tracker.
+    Call it inside the same saving(app) block as the save, so the newest entry is still that one."""
+    with saving(app):
+        items = app._read_history()
+        if items:
+            items[0].update({k: v for k, v in extra.items() if v is not None})
+            app._write_history(items)
 
 
 def stand_in_note(fmt: str, *teams: str) -> str | None:
@@ -691,6 +772,67 @@ def _track_innings_break(context, result, mode: str, dew_key: str, now: datetime
     )
 
 
+def _lock_validation(app: ModuleType, payload: dict[str, Any], context, result, mode: str, fmt: str, stage: str,
+                     pitch_key: str, dew_key: str, now: datetime, own_bat: float | None, opening: float | None) -> dict[str, Any]:
+    """Lock this prediction into the real-world record (cricket_predictor/validation.py), with everything needed to
+    judge it later. Probabilities are for the batting-first side."""
+    from . import validation
+
+    bat, chase = result.batting_first_team, result.chasing_team
+    origin = validation.origin_for(payload, validation.competition(mode, fmt), fmt, bat, chase, now.date())
+    probs: dict[str, Any] = {}
+    if stage == "innings_break":
+        if own_bat is not None:
+            probs["first_innings"] = round(own_bat / 100, 6)
+        if opening is not None:
+            probs["chase_start"] = round((100 - opening) / 100, 6)
+    else:
+        probs["first_innings"] = round(result.batting_first_win_probability / 100, 6)  # the win model, before a ball
+    try:
+        ch = ml_model.challenger_probability(context)
+    except Exception:  # noqa: BLE001 - the trial model is optional
+        ch = None
+    # previous v new win model (Batch 18): both models' OWN numbers for this same match state (no dew call, no
+    # innings-break average), whichever one is shown, so the comparison is like for like and never the new model
+    # against itself (before 22 Dec 2026 the previous model's number was kept only while the new one was shown)
+    # Batch 18.1: each number is stored only when it is a real probability, with the model that made it; when the
+    # previous model gives none, the record simply has no pair (validation.pair_status) - nothing stands in for it
+    ch = validation._prob(ch)
+    if ch is not None:
+        try:
+            prev = validation._prob(ml_model.production_probability(context))
+        except Exception:  # noqa: BLE001 - optional
+            prev = None
+        probs["challenger"] = {"p": round(ch, 6), "model": "new_t20i", "compare_with": "previous_model" if prev is not None else None}
+        if prev is not None:
+            probs["previous_model"] = {"p": round(prev, 6), "model": "previous", "compare_with": "challenger"}
+
+    def ids(side: str, team: str) -> list[list[Any]]:
+        out = []
+        for name in payload.get(f"{side}_xi") or []:
+            pid, how = ml_model.identify(str(name), team)
+            out.append([name, pid, how])
+        return out
+
+    venue = (app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}).get("name") or payload.get("venue")
+    inputs = {
+        "venue": venue, "pitch": pitch_key, "dew": dew_key, "par": payload.get("par"),
+        "runs": context.first_innings_score, "wickets": context.wickets_lost, "overs": context.overs_faced,
+        "balls": int(context.overs_faced) * 6 + round((context.overs_faced % 1) * 10),
+        "batting_xi": list(payload.get("batting_xi") or []), "chasing_xi": list(payload.get("chasing_xi") or []),
+        "batting_impact": payload.get("batting_impact"), "chasing_impact": payload.get("chasing_impact"),
+        "xi_confirmed": bool(payload.get("xi_confirmed")),
+        "first_innings_typed": getattr(context, "first_innings", None),
+        "players": {"batting": ids("batting", bat), "chasing": ids("chasing", chase)},
+        "shown_pct": round(result.batting_first_win_probability, 2), "saved_from": payload.get("saved_from"),
+        "model_shown": (result.details or {}).get("model_version") or "previous",
+    }
+    out = validation.lock(validation.database_path(), now=now, stage=stage, mode=mode, fmt=fmt, batting=bat,
+                          chasing=chase, origin=origin, p_app=result.batting_first_win_probability / 100,
+                          probs=probs, inputs=inputs)
+    return {**(out or {}), "origin": origin}
+
+
 def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     trial_requested = not getattr(app, "PUBLIC", False) and (
         payload.get("save") is True or payload.get("track_innings_break") is True
@@ -702,7 +844,15 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         pass
     mode = app._mode_key(payload.get("mode"))
     fmt = payload.get("format") if payload.get("format") in {"t20", "odi"} else "t20"
-    payload, pitch_info = _apply_pitch(app, mode, fmt, payload)
+    early_stage = _stage_of(_clean_overs(payload.get("overs"), fmt), max(0, min(10, int(payload.get("wickets") or 0))), fmt)
+    if mode == "international" and fmt == "t20" and early_stage == "innings_break" and settings.trial_t20i() \
+            and ml_model._challenger() is not None:
+        pitch_info = None  # the new T20I model reads the first innings itself (pitch call kept for the chase and History)
+        if _conditions(payload)[0] != "balanced" and not payload.get("par"):
+            pitch_info = {"key": _conditions(payload)[0], "label": PITCH[_conditions(payload)[0]][0], "par": None,
+                          "note": "At the innings break the new T20I model reads the first innings itself, so the pitch call doesn't change the par here."}
+    else:
+        payload, pitch_info = _apply_pitch(app, mode, fmt, payload)
     _pitch_key, dew_key = _conditions(payload)
     form: dict[str, Any] = {
         "mode": mode,
@@ -762,9 +912,10 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     # sheet) or each side's last XI, which the app fills in until then: those calls are right less often (leakage
     # audit, 20 Dec 2026; scripts/trust_levels.py "pre_match_last_xi")
     trust_stage = "pre_match_last_xi" if stage == "pre_match" and not payload.get("xi_confirmed") else stage
-    trust = trust_level("win", trust_stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
+    win_key = "win_trial" if (result.details or {}).get("model_version") == "trial_t20i" else "win"  # new T20I model: its own record
+    trust = trust_level(win_key, trust_stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
     if trust is None and trust_stage != stage:  # trust levels made before 20 Dec 2026 don't have the last-XI figures
-        trust = trust_level("win", stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
+        trust = trust_level(win_key, stage, mode, max(bat_pct, 100 - bat_pct)) if "ML" in str(result.model_used) else None
     # what the preview (before the first ball) picks for this same match: kept with your save (History counts it in
     # the "Before the match" pie and shows it beside your call) and, in T20 internationals at the innings break, used
     # for the "agree" / "careful" card. One extra model run; nothing about this prediction changes.
@@ -773,23 +924,29 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     if stage != "pre_match" and "ML" in str(result.model_used) and not payload.get("_no_agree") and (payload.get("save", True) or t20i_break):
         pre = _preview_pick(app, payload)
     if payload.get("save", True):
-        app._save_prediction(context, result)
         missing = (result.details or {}).get("players_missing")
-        _tag_latest(app, {"pitch": _pitch_key, "dew": dew_key, "setup": _setup(payload),
-                          "missing": missing if missing and any(missing.values()) else None,  # (for "What changed")
-                          "trust": trust["level"] if trust else None,  # (History cheers a right Strong pick)
-                          # "preview": saved from the match preview at the toss (Predict offers to continue it)
-                          "saved_from": "preview" if payload.get("saved_from") == "preview" else None,
-                          "preview_call": pre,
-                          "no_call_pct": _no_call_pct(app, payload, "first")})  # (History: did your call help the pick?)
-        _tag_latest(app, {"mode": mode, "venue": (app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}).get("name"),
-                          "wickets": context.wickets_lost, "overs": context.overs_faced,
-                          "stage": stage})
-    if trial_time is not None and stage == "innings_break":
-        try:
-            _track_innings_break(context, result, mode, dew_key, trial_time, own_bat, opening)
+        extra = {"pitch": _pitch_key, "dew": dew_key, "setup": _setup(payload),
+                 "missing": missing if missing and any(missing.values()) else None,  # (for "What changed")
+                 "trust": trust["level"] if trust else None,  # (History cheers a right Strong pick)
+                 # "preview": saved from the match preview at the toss (Predict offers to continue it)
+                 "saved_from": "preview" if payload.get("saved_from") == "preview" else None,
+                 "preview_call": pre,
+                 "no_call_pct": _no_call_pct(app, payload, "first"),  # (History: did your call help the pick?)
+                 "why": _why_record(result, dew_info, own_bat, bat_pct),  # (History: what it leaned on if wrong)
+                 "models": _model_stamp((result.details or {}).get("model_version")),  # (History shows and filters by it)
+                 "mode": mode, "venue": (app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}).get("name"),
+                 "wickets": context.wickets_lost, "overs": context.overs_faced,
+                 "stage": stage}
+        with saving(app):
+            app._save_prediction(context, result)
+            _tag_latest(app, extra)
+    record = None  # Batch 18F: what the real-world record did with this save (shown under the result)
+    if trial_time is not None and stage in ("pre_match", "innings_break") and (result.details or {}).get("engine") == "ml":
+        try:  # Real-world record: the first call of this match and stage is locked (repeats never change it)
+            got = _lock_validation(app, payload, context, result, mode, fmt, stage, _pitch_key, dew_key, trial_time, own_bat, opening) or {}
+            record = {"origin": got.get("origin"), "locked": bool(got.get("locked")), "skipped": bool(got.get("skipped"))}
         except Exception:
-            logging.getLogger(__name__).warning("Could not record the innings-break trial forecast", exc_info=True)
+            logging.getLogger(__name__).warning("Could not lock the real-world record", exc_info=True)
     margin = abs(bat_pct - 50)
     verdict = "Too close to call" if margin < 5 else "Slight edge" if margin < 12 else "Clear favourite" if margin < 25 else "Strong favourite"
     verdict = verdict_for_trust(verdict, trust)
@@ -815,7 +972,42 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         "agree": agree,
         "blend": blend,
         "data_note": stand_in_note(fmt, result.batting_first_team, result.chasing_team),
+        "inputs_used": _inputs_used(payload, result, mode, fmt, stage, pitch_info),
+        "record": record,
     }
+
+
+def _inputs_used(payload: dict[str, Any], result, mode: str, fmt: str, stage: str, pitch_info) -> dict[str, Any]:
+    """Batch 18F: which model made the number and which of your inputs it used, ignored or didn't have, from the same
+    rules predict() follows (nothing is re-run). The new T20I model reads powerplay runs and late wickets (men's T20
+    internationals at the innings break); every other model and stage ignores them."""
+    d = result.details or {}
+    new_model = d.get("model_version") == "trial_t20i"
+    engine = d.get("engine") or ("ml" if "ML" in str(result.model_used) else "formula")
+    used, ignored, missing = [], [], []
+    used.append("score, wickets and overs" if stage != "pre_match" else "teams and ground (before the first ball)")
+    for side in ("batting", "chasing"):
+        if not payload.get(f"{side}_xi"):
+            missing.append(f"{side} XI (the usual XI was used)")
+    scaled = bool(pitch_info and pitch_info.get("par_from") is not None)  # the pitch call scaled the ground's par
+    if payload.get("par") and not scaled:
+        used.append("your par")
+    if (payload.get("pitch") or "balanced") != "balanced":
+        if scaled:
+            used.append("pitch call (it moved the par)")
+        else:
+            ignored.append("pitch call (your par replaces it)" if payload.get("par") else "pitch call (the new T20I model reads the innings itself)")
+    if (payload.get("dew") or "none") != "none":
+        used.append("dew call")
+    for key, label in (("powerplay_runs", "powerplay runs"), ("late_wickets", "late wickets")):
+        if payload.get(key) not in (None, ""):
+            (used if new_model else ignored).append(label)
+        elif new_model:
+            missing.append(f"{label} (counted as typical)")
+    if stage == "mid_innings" and any(c.get("name") for c in (payload.get("batting_crease") or []) if isinstance(c, dict)):
+        used.append("batters at the crease")
+    return {"model": "new T20I model" if new_model else ("previous win model" if engine == "ml" else "original formula"),
+            "fallback": engine != "ml", "used": used, "ignored": ignored, "missing": missing}
 
 
 # ---- "Preview and innings break agree" / "Careful" cards (T20 internationals only). Measured on 1,310 unseen matches
@@ -860,6 +1052,12 @@ def _preview_agreement(pre: dict[str, Any], result: Any) -> dict[str, Any] | Non
     group = "full" if (result.batting_first_team in FULL_MEMBERS and result.chasing_team in FULL_MEMBERS) else "associate"
     band = 70 if fav_pct >= 70 else 65 if fav_pct >= 65 else 0
     record = AGREE_RECORD if same else DISAGREE_RECORD
+    if (result.details or {}).get("model_version") == "trial_t20i":  # the new T20I model's own record (trust_levels_trial.py)
+        try:
+            t = json.loads((ML_DIR / "trust_levels_trial.json").read_text(encoding="utf-8"))
+            record = {g: {int(b): tuple(v) for b, v in bands.items()} for g, bands in t["agree_record" if same else "disagree_record"].items()}
+        except (OSError, ValueError, KeyError):
+            pass
     right, matches = record[group][band]
     base_right, base_matches = record[group][0]
     return {"kind": "agree" if same else "careful", "team": result.predicted_winner, "preview_team": pre["team"],
@@ -1010,6 +1208,107 @@ def player_insights(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             "chase_v_bat": insights.key_battles(chase_xi, chase_team, bat_xi, bat_team, fmt),
         },
     }
+
+
+_WATCH_BASE = {"t20": {"sr": 130, "avg": 25, "econ": 8.0}, "odi": {"sr": 85, "avg": 35, "econ": 5.5}}
+
+
+def players_to_watch(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    """Players to watch on each side (read-only): each player's reasons from data the app already has. Recent form
+    (last 10 innings / spells), head-to-head with the other XI, record at this ground, powerplay / death strength, and
+    recent games against this opponent. A reason needs enough balls; a player with no reason isn't listed.
+    payload: {"mode", "format", "batting", "chasing", "batting_xi", "chasing_xi", "venue"}."""
+    from . import insights
+
+    mode = app._mode_key(payload.get("mode"))
+    fam = payload.get("format") if payload.get("format") in {"t20", "odi"} else "t20"
+    if mode == "ipl":
+        fam = "t20"
+    base = _WATCH_BASE[fam]
+    data = insights._load() or {}
+    if not data:
+        return {"available": False}
+    teams = {"bat": _team_name(app, mode, payload.get("batting")), "chase": _team_name(app, mode, payload.get("chasing"))}
+    xis = {"bat": [str(n) for n in (payload.get("batting_xi") or [])][:12], "chase": [str(n) for n in (payload.get("chasing_xi") or [])][:12]}
+    if not teams["bat"] or not teams["chase"] or not xis["bat"] or not xis["chase"]:
+        raise ValueError("Pick both teams and their XIs first.")
+    venue = app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}
+    vkey, vfields = venue.get("_key"), data.get("venue_player_fields", [])
+    vtable = data.get("venue_players", {}).get(fam, {})
+    pairs = data.get("pairs", {}).get(fam, {})
+    ids = {s: {n: insights._pid(n, teams[s]) for n in xis[s]} for s in teams}
+    phases = {s: {r["name"]: r for r in insights.phase_rows(xis[s], teams[s], fam)} for s in teams}
+    ph_name = {"pp": "powerplay", "death": "death overs"}
+    bank = app._team_bank(mode)
+    short = {"batter": "bat", "bowler": "bowl", "all_rounder": "all", "wicket_keeper": "keep"}
+    roles = {s: {p["name"]: short.get(p.get("role")) for p in (bank.get(payload.get(k) or "") or {}).get("squad", [])}
+             for s, k in (("bat", "batting"), ("chase", "chasing"))}
+
+    def outs(n: int) -> str:
+        return "never out" if not n else "out once" if n == 1 else f"out {n} times"
+
+    def side(s: str) -> list[dict[str, Any]]:
+        other = "chase" if s == "bat" else "bat"
+        rows = []
+        for name in xis[s]:
+            pid, tags, score = ids[s][name], [], 0.0
+            if not pid:
+                continue
+            form = (insights.form(name, teams[s]).get(fam) or {})
+            bs, ws = form.get("bat_summary") or {}, form.get("bowl_summary") or {}
+            # recent form
+            if bs.get("innings", 0) >= 4 and (bs.get("strike_rate") or 0) >= base["sr"] * 1.1 and (bs.get("average") or 99) >= base["avg"]:
+                tags.append({"kind": "form", "text": f"{bs['runs']} runs in last {bs['innings']}, SR {bs['strike_rate']:.0f}"}); score += 2
+            elif bs.get("fifties", 0) >= 2:
+                tags.append({"kind": "form", "text": f"{bs['fifties']} fifties in last {bs['innings']} innings"}); score += 1.5
+            if ws.get("spells", 0) >= 4 and (ws.get("wickets", 0) >= ws["spells"] * 1.5 or ((ws.get("economy") or 99) <= base["econ"] * 0.85 and ws.get("wickets", 0) >= ws["spells"])):
+                tags.append({"kind": "form", "text": f"{ws['wickets']} wickets in last {ws['spells']}, economy {ws['economy']}"}); score += 2
+            # head-to-head with the other XI
+            for oname, oid in ids[other].items():
+                if not oid:
+                    continue
+                for raw, as_bat in ((pairs.get(f"{pid}|{oid}"), True), (pairs.get(f"{oid}|{pid}"), False)):
+                    st = insights._pair_stats(raw)
+                    if not st or st["balls"] < 12:
+                        continue
+                    e = insights.edge(st, fam)
+                    if as_bat and e == "batter":
+                        tags.append({"kind": "h2h", "text": f"Has the edge on {oname}: {st['runs']} off {st['balls']}, {outs(st['outs'])}"}); score += 1.5
+                    elif not as_bat and e == "bowler":
+                        tags.append({"kind": "h2h", "text": f"Has {oname}'s number: {outs(st['outs'])} in {st['balls']} balls"}); score += 1.5
+            # at this ground
+            raw = vtable.get(f"{pid}|{vkey}") if vkey else None
+            if raw:
+                v = dict(zip(vfields, raw))
+                if v["innings"] >= 3 and v["balls"] >= 40 and v["runs"] >= 100 and v["outs"] and v["runs"] / v["outs"] >= base["avg"] * 1.2:
+                    tags.append({"kind": "venue", "text": f"Strong here: {v['runs']} runs in {v['innings']} innings, avg {v['runs'] / v['outs']:.0f}"}); score += 1.5
+                if v["spells"] >= 3 and v["balls_bowled"] >= 48 and v["wickets"] >= v["spells"] * 1.3:
+                    tags.append({"kind": "venue", "text": f"Strong here: {v['wickets']} wickets in {v['spells']} spells"}); score += 1.5
+            # phase strength
+            ph = phases[s].get(name) or {}
+            for p in ("pp", "death"):
+                b, w = (ph.get("bat") or {}).get(p) or {}, (ph.get("bowl") or {}).get(p) or {}
+                if b.get("sr") and not b.get("small") and b["sr"] >= base["sr"] * (1.25 if p == "death" else 1.15):
+                    tags.append({"kind": "phase", "text": f"Dangerous in the {ph_name[p]}: SR {b['sr']:.0f}"}); score += 1
+                if w.get("econ") and not w.get("small") and w["econ"] <= base["econ"] * (1.05 if p == "death" else 0.9):
+                    tags.append({"kind": "phase", "text": f"Tight in the {ph_name[p]}: economy {w['econ']}"}); score += 1
+            # recent games against this opponent
+            vs = [b for b in form.get("batting", []) if b.get("opponent") == teams[other]]
+            if len(vs) >= 2 and sum(b["runs"] for b in vs) >= len(vs) * base["avg"] * 1.2:
+                tags.append({"kind": "team", "text": f"{sum(b['runs'] for b in vs)} runs in the last {len(vs)} games vs {teams[other]}"}); score += 1
+            vw = [b for b in form.get("bowling", []) if b.get("opponent") == teams[other]]
+            if len(vw) >= 2 and sum(b["wickets"] for b in vw) >= len(vw) * 1.5:
+                tags.append({"kind": "team", "text": f"{sum(b['wickets'] for b in vw)} wickets in the last {len(vw)} games vs {teams[other]}"}); score += 1
+            if tags:
+                bats, bowls = bs.get("innings", 0) >= 3, ws.get("spells", 0) >= 3
+                rows.append({"name": name, "role": roles[s].get(name) or ("all" if bats and bowls else "bowl" if bowls else "bat"),  # the squad list's own role
+                             "score": round(score, 1), "level": "high" if score >= 5 else "watch", "tags": tags[:5]})
+        rows.sort(key=lambda r: -r["score"])
+        return rows[:5]
+
+    return {"available": True, "format": fam, "venue": venue.get("name"), "teams": teams,
+            "sides": {s: side(s) for s in teams},
+            "note": "From recent form (last 10), head-to-head, this ground and phase records. Chasing / defending splits aren't in the data yet."}
 
 
 def compare_players(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1517,6 +1816,12 @@ def history(app: ModuleType) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - an extra; History works without it
         logging.getLogger(__name__).warning("Before-the-match calls failed", exc_info=True)
     _attach_preview_calls(items)
+    if not getattr(app, "PUBLIC", False):
+        try:  # which save locked the real-world record (🔒), and which were repeats
+            from . import validation
+            validation.mark_history(validation.database_path(), items)
+        except Exception:  # noqa: BLE001 - an extra; History works without it
+            logging.getLogger(__name__).warning("Real-world record marks failed", exc_info=True)
     # the model's own score on unseen matches, for comparison with yours
     bench: dict[str, float] = {}
     try:
@@ -1557,31 +1862,41 @@ def set_result(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Set (or clear) the real result of one saved prediction, found by its timestamp."""
     stamp = str(payload.get("timestamp") or "")
     winner = payload.get("winner")  # a team name, "No result", or None to clear and use the data again
-    items = app._read_history()
-    for entry in items:
-        if entry.get("timestamp") == stamp:
-            if winner:
-                entry["actual"] = {"winner": str(winner), "note": "Result entered by you"}
-            else:
-                entry.pop("actual", None)
-            break
-    else:
-        raise ValueError("That prediction wasn't found in your history.")
-    app._write_history(items)
+    with saving(app):
+        items = app._read_history()
+        for entry in items:
+            if entry.get("timestamp") == stamp:
+                if winner:
+                    entry["actual"] = {"winner": str(winner), "note": "Result entered by you"}
+                else:
+                    entry.pop("actual", None)
+                break
+        else:
+            raise ValueError("That prediction wasn't found in your history.")
+        app._write_history(items)
     return history(app)
 
 
 def set_practice(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Mark a saved prediction (and so its match) as a practice run, not counted, or as a real match."""
     stamp = str(payload.get("timestamp") or "")
-    items = app._read_history()
-    for entry in items:
-        if entry.get("timestamp") == stamp:
-            entry["practice"] = bool(payload.get("practice"))
-            break
-    else:
-        raise ValueError("That prediction wasn't found in your history.")
-    app._write_history(items)
+    with saving(app):
+        items = app._read_history()
+        for entry in items:
+            if entry.get("timestamp") == stamp:
+                entry["practice"] = bool(payload.get("practice"))
+                try:  # the real-world record keeps the locked call and logs this note
+                    from . import validation
+                    fmt = str(entry.get("format") or "").lower()
+                    validation.note_practice(validation.database_path(), validation.competition(str(entry.get("mode") or ""), fmt),
+                                             fmt, entry.get("batting_first_team") or "", entry.get("chasing_team") or "",
+                                             stamp[:10], bool(payload.get("practice")))
+                except Exception:  # noqa: BLE001 - History's own switch still works
+                    logging.getLogger(__name__).warning("Could not note practice in the real-world record", exc_info=True)
+                break
+        else:
+            raise ValueError("That prediction wasn't found in your history.")
+        app._write_history(items)
     return history(app)
 
 
@@ -1589,12 +1904,21 @@ def delete_entry(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Delete one saved prediction (found by its timestamp). The removed entry and its place in the list are sent
     back, so the page can offer Undo (restore_entries)."""
     stamp = str(payload.get("timestamp") or "")
-    items = app._read_history()
-    for i, entry in enumerate(items):
-        if entry.get("timestamp") == stamp:
-            del items[i]
-            app._write_history(items)
-            return {**history(app), "removed": [{"index": i, "entry": entry}]}
+    removed = None
+    with saving(app):
+        items = app._read_history()
+        for i, entry in enumerate(items):
+            if entry.get("timestamp") == stamp:
+                del items[i]
+                app._write_history(items)
+                removed = [{"index": i, "entry": entry}]
+                break
+    if removed:
+        return {**history(app), "removed": removed}
+    mid = str(payload.get("match_id") or "")
+    if mid:  # a model check: hidden from History (Undo shows it again)
+        _set_hidden_check(mid, True)
+        return {**history(app), "removed": [{"hidden": mid}]}
     raise ValueError("That prediction wasn't found in your history (maybe it was already deleted).")
 
 
@@ -1603,18 +1927,22 @@ def restore_entries(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     removed = payload.get("removed")
     if not isinstance(removed, list):
         raise ValueError("Nothing to restore.")
-    items = app._read_history()
-    have = {e.get("timestamp") for e in items}
-    good = [r for r in removed[: app.HISTORY_LIMIT] if isinstance(r, dict) and isinstance(r.get("entry"), dict)
-            and isinstance(r["entry"].get("timestamp"), str)]
-    for r in sorted(good, key=lambda r: int(r.get("index") or 0)):
-        entry = r["entry"]
-        if entry["timestamp"] in have:
-            continue
-        idx = min(max(int(r.get("index") or 0), 0), len(items))
-        items.insert(idx, entry)
-        have.add(entry["timestamp"])
-    app._write_history(items[: app.HISTORY_LIMIT])
+    for r in removed:
+        if isinstance(r, dict) and r.get("hidden"):
+            _set_hidden_check(str(r["hidden"]), False)  # a deleted model check: show it again
+    with saving(app):
+        items = app._read_history()
+        have = {e.get("timestamp") for e in items}
+        good = [r for r in removed[: app.HISTORY_LIMIT] if isinstance(r, dict) and isinstance(r.get("entry"), dict)
+                and isinstance(r["entry"].get("timestamp"), str)]
+        for r in sorted(good, key=lambda r: int(r.get("index") or 0)):
+            entry = r["entry"]
+            if entry["timestamp"] in have:
+                continue
+            idx = min(max(int(r.get("index") or 0), 0), len(items))
+            items.insert(idx, entry)
+            have.add(entry["timestamp"])
+        app._write_history(items[: app.HISTORY_LIMIT])
     return history(app)
 
 
@@ -1646,14 +1974,16 @@ def restore_backup(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     if name not in known:  # only a file from the list: never a path from the page
         raise ValueError("That backup wasn't found.")
     items = json.loads((app.HISTORY_BACKUP_DIR / name).read_text(encoding="utf-8"))
-    app._backup_history(reason="before_restore")
-    app._write_history(items[: app.HISTORY_LIMIT])
+    with saving(app):
+        app._backup_history(reason="before_restore")
+        app._write_history(items[: app.HISTORY_LIMIT])
     return {**history(app), **history_backups(app), "restored": len(items)}
 
 
 def clear_history(app: ModuleType) -> dict[str, Any]:
-    items = app._read_history()
-    app._write_history([])
+    with saving(app):
+        items = app._read_history()
+        app._write_history([])
     return {"items": [], "removed": [{"index": i, "entry": e} for i, e in enumerate(items)]}
 
 
@@ -1734,8 +2064,11 @@ class Retrainer:
         steps = [
             ("Building training data (a few minutes)", [sys.executable, str(ROOT / "scripts" / "build_training_data.py")]),
             ("Rating every player before every match (a few minutes)", [sys.executable, str(ROOT / "scripts" / "build_player_ratings.py")]),
+            ("Opposition-adjusted ratings for the trial model (a few minutes)", [sys.executable, str(ROOT / "scripts" / "build_v1_ratings.py")]),
+            ("Winning margins and margin-aware team ratings for the trial model (about a minute)", [sys.executable, str(ROOT / "scripts" / "build_margins.py")]),
             ("Measuring phase par (how innings are built, over by over)", [sys.executable, str(ROOT / "scripts" / "phase_par.py")]),
             ("Training and testing the first-innings model (about a minute)", [sys.executable, str(ROOT / "scripts" / "train_win_model.py"), label_text]),
+            ("Training the new T20I model (a few minutes)", [sys.executable, str(ROOT / "scripts" / "train_challenger.py"), "--final"]),
             ("Training and testing the live chase model (about a minute)", [sys.executable, str(ROOT / "scripts" / "train_chase_model.py"), label_text]),
             ("Training and testing the projected-score model (about a minute)", [sys.executable, str(ROOT / "scripts" / "train_score_model.py"), label_text]),
             ("Scoring the models on unseen matches, season by season", [sys.executable, str(ROOT / "scripts" / "scorecard.py")]),
@@ -1772,8 +2105,10 @@ class Retrainer:
             self.state.update(step="Loading the new models into the app", step_no=len(steps) + 1)
         ml_model.reload()
         try:
-            from . import player_ratings
+            from . import kalman, player_ratings, v1_ratings
             player_ratings.reload()
+            v1_ratings.reload()
+            kalman.load_margin_state.cache_clear()
         except Exception:  # noqa: BLE001
             pass
         try:  # the Replay archive and its lists are prepared again for the new data / models, in the background
@@ -2329,7 +2664,8 @@ def model_check_entries(app: ModuleType, user_items: list[dict[str, Any]], inclu
                 e = _archive_entry(m)
                 if not any(_same_match(e, x) for x in cd) and not any(_same_match(e, x) for x in mine):
                     out.append(e)
-    return out
+    hidden = set(_hidden_checks())  # model checks you deleted
+    return [e for e in out if str(e.get("match_id")) not in hidden] if hidden else out
 
 
 # which part of History the page is showing: "both" (default), "yours" (your own predictions) or "model" (the model's
@@ -2507,12 +2843,35 @@ def _archive_ids() -> list[str]:
         return []
 
 
-def _save_archive_ids(ids: list[str]) -> None:
+def _archive_file() -> dict[str, Any]:
+    try:
+        d = json.loads(_archive_path().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_archive_file(d: dict[str, Any]) -> None:
     path = _archive_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"ids": sorted({str(x) for x in ids})}), encoding="utf-8")
+    tmp.write_text(json.dumps(d), encoding="utf-8")
     tmp.replace(path)
+
+
+def _save_archive_ids(ids: list[str]) -> None:
+    _write_archive_file({**_archive_file(), "ids": sorted({str(x) for x in ids})})  # keeps the deleted model checks
+
+
+def _hidden_checks() -> list[str]:
+    """Model checks you deleted from History (by match id; kept in the same small file as the fetched matches)."""
+    return [str(x) for x in _archive_file().get("hidden", []) if x]
+
+
+def _set_hidden_check(match_id: str, hide: bool) -> None:
+    hidden = set(_hidden_checks())
+    hidden = hidden | {match_id} if hide else hidden - {match_id}
+    _write_archive_file({**_archive_file(), "hidden": sorted(hidden)})
 
 
 def _archive_pool(app: ModuleType, kind: str = "") -> list[dict[str, Any]]:
@@ -2730,8 +3089,10 @@ def player_check(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
 
 # ---- What changed: the same match predicted again, compared with your last save of it
 _CHANGE_GROUPS = (
-    ("score", ("runs", "wickets", "overs", "target")),
+    ("score", ("runs", "wickets", "overs", "target", "first_wickets", "first_overs")),
     ("xi", ("batting_xi", "chasing_xi", "batting_order_set", "chasing_order_set", "batting_impact", "chasing_impact")),
+    ("crease", ("batting_crease", "chasing_crease")),
+    ("innings_details", ("powerplay_runs", "late_wickets")),
     ("conditions", ("venue", "par", "pitch", "dew", "pitch_report")),
 )
 
@@ -2754,6 +3115,14 @@ def _change_text(app: ModuleType, group: str, old: dict[str, Any], new: dict[str
                  or bool(old.get(f"{side}_order_set")) != bool(new.get(f"{side}_order_set"))
                  or old.get(f"{side}_impact") != new.get(f"{side}_impact")]
         return " · ".join(parts) or "Playing XIs"
+    if group == "crease":
+        who = lambda s, side: ", ".join(f"{c['name']}{'' if c.get('balls') in (None, '') else f' ({c['balls']} balls)'}" for c in s.get(f"{side}_crease") or []) or "not set"  # noqa: E731
+        return " · ".join(f"At the crease ({names[side]}): {who(old, side)} → {who(new, side)}" for side in ("batting", "chasing")
+                          if (old.get(f"{side}_crease") or []) != (new.get(f"{side}_crease") or []))
+    if group == "innings_details":
+        val = lambda s, k: "not typed" if s.get(k) is None else str(s.get(k))  # noqa: E731
+        return " · ".join(f"{label} {val(old, k)} → {val(new, k)}" for k, label in (("powerplay_runs", "Powerplay runs"), ("late_wickets", "Late wickets"))
+                          if old.get(k) != new.get(k))
     labels = {"venue": "ground", "par": "your par", "pitch": "pitch", "dew": "dew / second innings", "pitch_report": "pitch report"}
     bits = []
     for k in ("venue", "par", "pitch", "dew", "pitch_report"):
@@ -2765,11 +3134,30 @@ def _change_text(app: ModuleType, group: str, old: dict[str, Any], new: dict[str
     return "Conditions: " + ", ".join(bits)
 
 
+def _model_change_text(then: dict[str, Any] | None, now: dict[str, Any] | None) -> str | None:
+    """'The win model was retrained (20 Dec → 22 Dec)' from the saved and current model stamps, or None if the same
+    or unknown (saves before 22 Dec 2026 have no stamp)."""
+    if not then or not now:
+        return None
+    bits = []
+    for key, label in (("win", "win model"), ("chase", "chase model"), ("shown", "model shown")):
+        a, b = then.get(key), now.get(key)
+        if a and b and a != b:
+            bits.append(f"{label} {str(a)[:16]} → {str(b)[:16]}")
+    return "Model changed since: " + ", ".join(bits) if bits else None
+
+
 def what_changed(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
-    """Your last save of this match (same teams, format and stage, in the last two days) against the inputs now, with
-    the points each change moved: the same inputs again today (player records or data changed since), then the score,
-    the XIs and the conditions, one at a time, in that order."""
-    cur = _setup({**payload, "mode": app._mode_key(payload.get("mode"))})
+    """A save of this match against the inputs now, with the points each change moved: the same saved inputs again
+    today first (a different answer there = the model, player records or match data changed since), then the score,
+    the XIs, the batters at the crease, the typed innings details and the conditions, one group at a time.
+
+    Which save: payload["compare_to"] (a History timestamp: reopening that save), else your last save of the same
+    teams, format and stage in the last two days. Every step is a real re-run of the app's own prediction, so the steps
+    add up exactly to the change; each group is measured after the ones above it (with features interacting, another
+    order could split the total differently). The last number is checked against a straight prediction of the inputs
+    now, i.e. the card; any gap is shown as unexplained rather than hidden. Read-only: nothing is saved."""
+    cur = _setup({k: v for k, v in {**payload, "mode": app._mode_key(payload.get("mode"))}.items() if k != "compare_to"})
     need = ("mode", "format", "batting", "chasing")
     if any(not cur.get(k) for k in need):
         return {"found": False}
@@ -2777,8 +3165,14 @@ def what_changed(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     stage = stage_of(cur)
     now = datetime.now()
     prev = None
+    want = str(payload.get("compare_to") or "")
     for e in app._read_history():
         s = e.get("setup") or {}
+        if want:
+            if str(e.get("timestamp")) == want and e.get("type") != "chase" and all(s.get(k) == cur.get(k) for k in need):
+                prev = e
+                break
+            continue
         if e.get("auto") or e.get("type") == "chase" or any(s.get(k) != cur.get(k) for k in need) or stage_of(s) != stage:
             continue
         try:
@@ -2791,26 +3185,29 @@ def what_changed(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             continue  # the save you just made
         prev = e
         break
-    if not prev or prev.get("batting_first_win_probability") is None:
+    if not prev or prev.get("batting_first_win_probability") is None or not prev.get("setup"):
         return {"found": False}
     old = dict(prev["setup"])
 
     def pct(setup: dict[str, Any]) -> float:
-        return float(predict(app, {**setup, "save": False})["batting_pct"])
+        return float(predict(app, {**setup, "save": False, "_no_agree": True, "_no_warm": True})["batting_pct"])
 
     bank = app._team_bank(cur["mode"])
     names = {side: (bank.get(cur[side]) or {}).get("name", cur[side]) for side in ("batting", "chasing")}
     saved = float(prev["batting_first_win_probability"])
     steps = []
-    first = predict(app, {**old, "save": False})
+    first = predict(app, {**old, "save": False, "_no_agree": True, "_no_warm": True})
     last = float(first["batting_pct"])
-    if abs(last - saved) >= 0.5:
+    if abs(last - saved) >= 0.05:
         then = prev.get("missing") or {}
         now_missing = (first.get("details") or {}).get("players_missing") or {}
         found = [n for side in ("batting", "chasing") for n in then.get(side, []) if n not in now_missing.get(side, [])]
+        reasons = [t for t in (_model_change_text(prev.get("models"), _model_stamp((first.get("details") or {}).get("model_version"))),
+                               f"records now found for {', '.join(found)}" if found else None) if t]
         steps.append({"what": "records", "pts": round(last - saved, 1),
-                      "text": (f"Records now found for {', '.join(found)}" if found else
-                               "Same inputs, different answer today: player records or match data changed since")})
+                      "text": ("Same saved inputs, today's answer: " + "; ".join(reasons) if reasons else
+                               "Same saved inputs, different answer today: player records, team ratings or match data changed since"),
+                      "identified": bool(reasons)})
     for group, keys in _CHANGE_GROUPS:
         if all(old.get(k) == cur.get(k) for k in keys):
             continue
@@ -2821,13 +3218,15 @@ def what_changed(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             else:
                 old.pop(k, None)
         new = pct(old)
-        steps.append({"what": group, "pts": round(new - last, 1), "text": text})
+        steps.append({"what": group, "pts": round(new - last, 1), "text": text, "identified": True})
         last = new
-    return {"found": True, "at": prev["timestamp"], "then_pct": saved, "now_pct": last,
-            "batting": names["batting"], "chasing": names["chasing"], "steps": steps}
-
-
-_REPLAY_SAVE_LOCK = threading.Lock()
+    card = pct(cur) if old != cur else last  # what the card shows for the inputs now
+    if abs(card - last) >= 0.05:
+        steps.append({"what": "other", "pts": round(card - last, 1), "text": "Other inputs that differ from the save", "identified": False})
+        last = card
+    return {"found": True, "at": prev["timestamp"], "then_pct": saved, "now_pct": last, "total_pts": round(last - saved, 1),
+            "batting": names["batting"], "chasing": names["chasing"], "steps": steps, "saved_models": prev.get("models"),
+            "order_note": "Each change is measured after the ones listed above it; the steps add up to the total (before rounding)."}
 
 
 def save_replay_report(app, payload):
@@ -2868,7 +3267,7 @@ def save_replay_report(app, payload):
     else:
         raise ValueError("Select a match in Replay.")
     entry.update(auto=True, replay_report=True, stage="innings_break")
-    with _REPLAY_SAVE_LOCK:
+    with saving(app):
         stored = app._read_history()
         keys = tracking.assign_matches(stored + [entry], tracking._results()[0], tracking._live())
         # one saved model check per match; your own prediction of the match doesn't stop it (it is shown beside yours)
@@ -3126,6 +3525,47 @@ def _index_calls(kind: str = "") -> dict[str, list[tuple[float, bool]]]:
             "innings_break": [(m["m"]["brk_conf"], not m["m"]["brk_wrong"]) for m in rows]}
 
 
+def accuracy_breakdown() -> dict[str, Any]:
+    """Accuracy dashboard: right / matches (with 95% ranges) by month, team and ground, before the match and at the
+    innings break, from the same unseen-match calls as the honesty table (_index_calls), plus the T20I model check
+    (Batch 17, same matches for both models) when its results file is here. Read-only."""
+    from collections import defaultdict
+
+    from . import replay
+    from .validation import _wilson
+
+    rows = [m for m in (replay._quick_index() or []) if m.get("m") and replay.reported(m)]
+    comp = {"ipl": "IPL", "t20i": "T20I", "odi": "ODI"}
+    tally: dict[str, Any] = {k: defaultdict(lambda: [0, 0, 0, 0]) for k in ("monthly", "teams", "venues")}
+    for m in rows:
+        pre, brk = int(not m["m"]["upset"]), int(not m["m"]["brk_wrong"])
+        c = comp.get(m["competition"], str(m["competition"]).upper())
+        keys = {"monthly": [("All", m["date"][:7]), (c, m["date"][:7])], "teams": [(c, m["bat"]), (c, m["chase"])], "venues": [(c, m["venue"])]}
+        for kind, ks in keys.items():
+            for k in ks:
+                t = tally[kind][k]
+                t[0] += pre; t[1] += 1; t[2] += brk; t[3] += 1
+
+    def cell(right: int, n: int) -> dict[str, Any]:
+        lo, hi = _wilson(right, n) if n else (0.0, 100.0)
+        return {"right": right, "n": n, "pct": round(100 * right / n, 1) if n else None, "lo": lo, "hi": hi}
+
+    def listed(kind: str, name_key: str, name=lambda v: v) -> list[dict[str, Any]]:
+        return [{"group": g, name_key: name(v), "pre": cell(t[0], t[1]), "brk": cell(t[2], t[3])}
+                for (g, v), t in sorted(tally[kind].items(), key=lambda kv: kv[0][1])]
+
+    out: dict[str, Any] = {"source": "Unseen matches the model never trained on (the same calls as Replay and the honesty table)",
+                           "from": min((m["date"] for m in rows), default=None), "to": max((m["date"] for m in rows), default=None),
+                           "matches": len(rows), "monthly": listed("monthly", "month"), "teams": listed("teams", "name"),
+                           "venues": listed("venues", "name", replay._venue_name)}
+    try:  # the T20I model check: previous v new model on the same matches (not shipped online; the table is then left out)
+        res = json.loads((ROOT / "data" / "experiments" / "batch17_final" / "results.json").read_text(encoding="utf-8"))
+        out["model_compare"] = {"seasons": res["matches"]["seasons"], "by_competition": {"T20I": res["by_competition"]["T20I"]}}
+    except (OSError, ValueError, KeyError):
+        pass
+    return out
+
+
 def honesty(app: ModuleType) -> dict[str, Any]:
     kinds = [("", "All"), ("ipl", "IPL"), ("t20i", "T20 internationals"), ("odi", "ODIs")]
     stages = {}
@@ -3247,10 +3687,11 @@ def official_squad(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         if exact:
             mine = next((n for n in squad if ml_model.identify(n, team["name"])[0] == exact), None)
             if mine:
-                players.append({"name": p["name"], "in_squad": mine, "status": "squad", "exact": True})
+                players.append({"name": p["name"], "in_squad": mine, "status": "squad", "exact": True, "cricinfo_id": p.get("cricinfo_id")})
                 continue
             known = (store.get("player_names") or {}).get(exact)
-            players.append({"name": known or p["name"], "in_squad": None, "status": "data" if known else "new", "exact": True})
+            players.append({"name": known or p["name"], "in_squad": None, "status": "data" if known else "new", "exact": True,
+                            "cricinfo_id": p.get("cricinfo_id")})
             continue
         best, strength, _ = xi_reader._best(p["name"], squad)
         mine = best if best and strength >= xi_reader.SURE else _match_player(p["name"], squad)
@@ -3263,6 +3704,90 @@ def official_squad(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         players.append({"name": known or p["name"], "in_squad": None, "status": "data" if known else "new"})
     return {"found": True, "team": team["name"], "season": got["season"], "source": got["title"], "url": got["url"],
             "players": players, "withdrawn": withdrawn}
+
+
+def squad_review(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    """Update Squad review (read-only; adding stays with squad_update after you tick and confirm).
+    payload: {"mode", "team", "format": "t20" | "odi", "players": [name or {"name", "cricinfo_id"?}], "withdrawn": [names]}.
+    Each player: status "squad" (already in the squad), "data" (has a record, not in the squad), "new" (no record yet),
+    or "duplicate" (close to a squad player, or the same record as another imported name); plus matches in each
+    format and in the chosen one. Uses the same matching as the CREX / Cricinfo squad lookup (official_squad)."""
+    from . import xi_reader
+    mode = app._mode_key(payload.get("mode"))
+    team = app._team_bank(mode).get(str(payload.get("team") or ""))
+    if not team:
+        raise ValueError("Pick the team first.")
+    fam = "odi" if payload.get("format") == "odi" else "t20"
+    raw = payload.get("players")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("No players to check: paste a link, names or a team sheet first.")
+    loaded = ml_model.load_store() or {}
+    store = loaded.get("store") or {}
+    names_of = store.get("player_names") or {}
+    squad = [p["name"] for p in team["squad"]]
+
+    def counts(pid: str | None) -> dict[str, int]:
+        return {f: store["players"][f][pid]["matches"] for f in ("t20", "odi")
+                if pid and pid in (store.get("players") or {}).get(f, {})}
+
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw[:60]:
+        name = str((item.get("name") if isinstance(item, dict) else item) or "").strip()[:80]
+        if not name or _fold(name) in seen:
+            continue
+        seen.add(_fold(name))
+        cid = item.get("cricinfo_id") if isinstance(item, dict) else None
+        row: dict[str, Any] = {"name": name, "in_squad": None, "record": None, "id": None, "status": "new", "note": None}
+        exact = ml_model.cricinfo_to_cricsheet(cid) if cid else None
+        if exact:
+            row.update(id=exact, record=names_of.get(exact), exact=True)
+            mine = next((n for n in squad if ml_model.identify(n, team["name"])[0] == exact), None)
+            row.update(status="squad", in_squad=mine) if mine else row.update(status="data" if exact in names_of else "new")
+        else:
+            best, strength, _ = xi_reader._best(name, squad)
+            mine = best if best and strength >= xi_reader.SURE else _match_player(name, squad)
+            if mine:
+                pid = ml_model.identify(mine, team["name"])[0]
+                row.update(status="squad", in_squad=mine, id=pid, record=names_of.get(pid) if pid else None)
+            else:
+                pid = ml_model.resolve_id(name, fam, team["name"]) or ml_model.resolve_id(name, "t20" if fam == "odi" else "odi", team["name"])
+                row.update(id=pid, record=names_of.get(pid) if pid else None, status="data" if pid and pid in names_of else "new")
+                if best and strength >= xi_reader.MAYBE:  # close to a squad player, not close enough to be sure
+                    row.update(status="duplicate", duplicate_of=best, note=f"looks like {best}, already in the squad")
+        if exact and row["record"] and xi_reader._score(name, row["record"]) < xi_reader.MAYBE and not (
+                row["in_squad"] and xi_reader._score(name, row["in_squad"]) >= xi_reader.MAYBE):
+            row["note"] = f"the link says {name}, but its record is {row['record']}: check the link"
+        c = counts(row["id"])
+        row.update(matches=c, format_matches=c.get(fam, 0))
+        if row["status"] == "new":
+            row["note"] = "no record yet: the model counts an average newcomer"
+        elif row["note"]:
+            pass
+        elif row["status"] == "data" and not c.get(fam):
+            row["note"] = f"no {fam.upper()} matches yet"
+        rows.append(row)
+    by_id: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        if r["id"] and r["status"] != "squad":
+            by_id.setdefault(r["id"], []).append(r)
+    for group in by_id.values():  # two imported names, one person
+        if len(group) > 1:
+            for r in group[1:]:
+                r.update(status="duplicate", duplicate_of=group[0]["name"], note=f"same record as {group[0]['name']}")
+    first_for: dict[str, str] = {}
+    for r in rows:  # two imported names for the same squad player
+        if r["status"] == "squad" and r["in_squad"]:
+            if r["in_squad"] in first_for:
+                r.update(status="duplicate", duplicate_of=first_for[r["in_squad"]], note=f"same player as {first_for[r['in_squad']]}")
+            else:
+                first_for[r["in_squad"]] = r["name"]
+    withdrawn = [str(n).strip()[:80] for n in (payload.get("withdrawn") or []) if str(n).strip()][:30]
+    order = {"new": 0, "duplicate": 1, "data": 2, "squad": 3}
+    rows.sort(key=lambda r: (order[r["status"]], -r["format_matches"], r["name"]))
+    tally = {k: sum(r["status"] == k for r in rows) for k in order}
+    return {"team": team["name"], "format": fam, "players": rows, "withdrawn": withdrawn, "counts": tally,
+            "squad_size": len(squad)}
 
 
 MODES = ("international", "ipl")
@@ -3335,3 +3860,15 @@ def link_check(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     st = live_results.status()
     return {**base, "state": "ok", "match": summary, "check": chk, "calls_left": max(0, st["budget"] - st["hits_today"]),
             "trust": trust_level("win", "innings_break", chk["mode"], pct), "sure_note": _link_note(chk["format"], pct)}
+
+
+def real_world(app: ModuleType) -> dict[str, Any]:
+    """Accuracy → Real-world record: locked predictions of real matches, scored once the result is known."""
+    from . import validation
+
+    try:
+        hist = app._read_history()
+    except Exception:  # noqa: BLE001 - results you typed in are only an extra source
+        hist = []
+    return validation.report(validation.database_path(), hist)
+

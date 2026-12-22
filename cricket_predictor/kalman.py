@@ -40,8 +40,33 @@ def _drifted(var: float, days: int) -> float:
     return min(var + DRIFT * min(max(days, 0), MAX_GAP_DAYS), START_VAR)
 
 
-def run(matches: Iterable[tuple[Any, int, str, str, str, int]]) -> tuple[dict[Any, tuple[float, float]], dict[str, dict[str, list[float]]]]:
-    """matches: (match_id, day ordinal, fam, batting-first team, chasing team, 1 if batting first won), oldest first.
+def _update(fam: str, ma: float, va: float, mb: float, vb: float, a_won: int, margin: float | None = None,
+            params: dict[str, Any] | None = None) -> tuple[float, float, float, float]:
+    """One result: the win/loss update (the app's ratings), then, for the margin-aware ratings of the trial model
+    (Batch 9 "E", cricket_predictor/margins.py), a second update on the margin against the one the gap led us to
+    expect (margin ~ Normal(lam * gap, s2 / w)). margin: signed for side a; None = win/loss only."""
+    d = ma - mb
+    p = 1.0 / (1.0 + math.exp(-d))
+    h = p * (1.0 - p)
+    s = h * h * (va + vb) + h
+    ka, kb = va * h / s, vb * h / s
+    err = float(a_won) - p
+    ma, mb = ma + ka * err, mb - kb * err
+    va, vb = va * (1.0 - ka * h), vb * (1.0 - kb * h)
+    if margin is not None and params:
+        lam = params["lam"][fam]
+        r = margin - lam * d  # the margin beyond what the pre-match gap led us to expect
+        S = lam * lam * (va + vb) + params["s2"][fam] / params["w"]
+        ga, gb = va * lam / S, vb * lam / S
+        ma, mb = ma + ga * r, mb - gb * r
+        va, vb = va * (1.0 - ga * lam), vb * (1.0 - gb * lam)
+    return ma, va, mb, vb
+
+
+def run(matches: Iterable[tuple], margin_params: dict[str, Any] | None = None) -> tuple[dict[Any, tuple[float, float]], dict[str, dict[str, list[float]]]]:
+    """matches: (match_id, day ordinal, fam, batting-first team, chasing team, 1 if batting first won[, margin]),
+    oldest first. With margin_params, the 7th item (signed margin for the side batting first, or None) also moves the
+    ratings (the trial model's margin-aware ratings); without, results are win/loss only (the app's ratings).
 
     Returns the pre-match (rating gap bat - chase, uncertainty) per match and the final state {fam: {team: [mean, var, day]}}.
     """
@@ -49,7 +74,8 @@ def run(matches: Iterable[tuple[Any, int, str, str, str, int]]) -> tuple[dict[An
     var: dict[tuple[str, str], float] = {}
     last: dict[tuple[str, str], int] = {}
     out: dict[Any, tuple[float, float]] = {}
-    for match_id, day, fam, bat, chase, bat_won in matches:
+    for item in matches:
+        match_id, day, fam, bat, chase, bat_won = item[:6]
         a, b = (fam, bat), (fam, chase)
         for t in (a, b):
             if t not in mean:
@@ -59,15 +85,8 @@ def run(matches: Iterable[tuple[Any, int, str, str, str, int]]) -> tuple[dict[An
                 last[t] = day
         d = mean[a] - mean[b]
         out[match_id] = (d, math.sqrt(var[a] + var[b]))
-        p = 1.0 / (1.0 + math.exp(-d))
-        h = p * (1.0 - p)
-        s = h * h * (var[a] + var[b]) + h
-        ka, kb = var[a] * h / s, var[b] * h / s
-        err = float(bat_won) - p
-        mean[a] += ka * err
-        mean[b] -= kb * err
-        var[a] *= 1.0 - ka * h
-        var[b] *= 1.0 - kb * h
+        margin = item[6] if margin_params is not None and len(item) > 6 else None
+        mean[a], var[a], mean[b], var[b] = _update(fam, mean[a], var[a], mean[b], var[b], bat_won, margin, margin_params)
     state: dict[str, dict[str, list[float]]] = {}
     for (fam, team), m in mean.items():
         state.setdefault(fam, {})[team] = [round(m, 5), round(var[(fam, team)], 6), last[(fam, team)]]
@@ -189,16 +208,20 @@ def newer_results(teams: dict[str, dict[str, list[float]]] | None = None) -> lis
 _LIVE: dict[Any, Any] = {}
 
 
-def _live_state(day: int | None) -> dict[str, dict[str, list[float]]]:
-    """The saved ratings plus the newer results from before `day` (all of them for None), worked out once per change."""
+def _live_state(day: int | None, margin: bool = False) -> dict[str, dict[str, list[float]]]:
+    """The saved ratings plus the newer results from before `day` (all of them for None), worked out once per change.
+    margin=True: the trial model's margin-aware ratings (load_margin_state), whose newer results also use the margin
+    when a scorecard of the match is saved (none is fetched for this); otherwise win/loss only."""
     from . import live_results
 
-    saved = load_state().get("teams", {})
+    saved_all = load_margin_state() if margin else load_state()
+    saved = saved_all.get("teams", {})
+    params = saved_all.get("params") if margin else None
     try:
         stamp = live_results.CACHE_PATH.stat().st_mtime_ns
     except OSError:
         stamp = 0
-    key = (id(saved), stamp, day)
+    key = (id(saved), stamp, day, margin)
     if key in _LIVE:
         return _LIVE[key]
     base = _with_stand_ins(saved)
@@ -207,19 +230,80 @@ def _live_state(day: int | None) -> dict[str, dict[str, list[float]]]:
         state = base
     else:
         state = {fam: dict(t) for fam, t in base.items()}
-        for d, fam, t1, t2, won, _ in extra:
+        texts = _margin_texts() if params else {}
+        for d, fam, t1, t2, won, mid in extra:
             (ma, va, la), (mb, vb, lb) = state[fam][t1], state[fam][t2]
             va, vb = _drifted(va, d - int(la)), _drifted(vb, d - int(lb))
-            p = 1.0 / (1.0 + math.exp(-(ma - mb)))
-            h = p * (1.0 - p)
-            s = h * h * (va + vb) + h
-            ka, kb = va * h / s, vb * h / s
-            state[fam][t1] = [ma + ka * (won - p), va * (1.0 - ka * h), d]
-            state[fam][t2] = [mb - kb * (won - p), vb * (1.0 - kb * h), d]
+            m = None
+            if params and mid in texts:
+                from . import margins
+
+                m = margins.from_scorecard(live_results.scorecard(mid), fam, won, texts[mid], params)
+            ma, va, mb, vb = _update(fam, ma, va, mb, vb, won, m, params)
+            state[fam][t1] = [ma, va, d]
+            state[fam][t2] = [mb, vb, d]
     if len(_LIVE) > 64:
         _LIVE.clear()
     _LIVE[key] = state
     return state
+
+
+def _margin_texts() -> dict[str, str]:
+    """CricketData result id -> its margin text ('25 runs', '7 wkts')."""
+    from . import live_results
+
+    try:
+        return {str(m.get("id")): str(m.get("margin") or "") for m in live_results.load().get("matches", [])}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+# ---- the trial model's margin-aware ratings (Batch 9): same filter, plus each result's margin v the expected margin
+MARGIN_STATE_PATH = ROOT / "data" / "ml" / "kalman_margin_ratings.json"
+
+
+@locked_cache
+def load_margin_state() -> dict[str, Any]:
+    try:
+        return json.loads(MARGIN_STATE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def margin_sequence(params: dict[str, Any], rows_path: Path = ROWS_PATH, before: str | None = None) -> list[tuple]:
+    """Every rated match (as from_training_rows) with its signed margin under these settings, oldest first."""
+    from . import margins
+
+    seq = margins.sequence(rows_path, before=before)
+    ms = margins.margins_for(seq, params)
+    return [(r.match_id, date.fromisoformat(str(r.date)[:10]).toordinal(), r.fam, r.batting_team, r.chasing_team,
+             int(r.label_batting_first_won), m) for r, m in zip(seq.itertuples(index=False), ms)]
+
+
+def build_margin_state(params: dict[str, Any], rows_path: Path = ROWS_PATH, save: bool = True) -> dict[Any, tuple[float, float]]:
+    """Margin-aware ratings for every training match (pre-match gap, uncertainty), optionally saving the final state."""
+    per_match, state = run(margin_sequence(params, rows_path), params)
+    if save:
+        tmp = MARGIN_STATE_PATH.with_name(MARGIN_STATE_PATH.name + ".tmp")
+        tmp.write_text(json.dumps({"drift": DRIFT, "start_var": START_VAR, "params": params, "teams": state}), encoding="utf-8")
+        tmp.replace(MARGIN_STATE_PATH)
+        load_margin_state.cache_clear()
+    return per_match
+
+
+def margin_gap(fam: str, bat: str, chase: str, day: int | None = None) -> tuple[float, float] | None:
+    """(margin-aware rating gap bat - chase, uncertainty) for the trial model, like gap(); None if not built."""
+    if not load_margin_state().get("teams"):
+        return None
+    when = day if day is not None else _AS_OF.get()
+    state = _live_state(when, margin=True)
+    today = when or date.today().toordinal()
+
+    def one(team):
+        e = (state.get(fam) or {}).get(team)
+        return (e[0], _drifted(e[1], today - int(e[2]))) if e else (0.0, START_VAR)
+    a, b = one(bat), one(chase)
+    return a[0] - b[0], math.sqrt(a[1] + b[1])
 
 
 def team_rating(fam: str, team: str, day: int | None = None) -> tuple[float, float] | None:

@@ -1,0 +1,77 @@
+/* Crease IQ final polish (22 Dec 2026): contrast, focus, headings, buttons, messages, tooltips, reduced motion.
+   Small overrides on top of app.css; the olive-and-gold look stays. Remove this file to undo. */
+
+/* ---- colour contrast ---- */
+html:not([data-theme="dark"]) { --muted: #66665c; --focus-ring: #4a4a36; }     /* grey text: 4.06 -> 5.1 : 1 on the page */
+html[data-theme="dark"] { --accent-text: #bdb886; --focus-ring: #e3bf62; }     /* olive text: 3.36 -> 8 : 1 on cards */
+html:not([data-theme="dark"]) .chip-btn.suggest > svg.ui-ic { color: #8f6a14; }
+.sm-title > svg.ui-ic { color: var(--accent-text, var(--accent)); }
+/* light header: solid enough that page text no longer shows through it while scrolling */
+@media (min-width: 761px) { html:not([data-theme="dark"]) .topbar { background: color-mix(in srgb, var(--shell) 93%, transparent); } }
+
+/* ---- focus: one clear ring everywhere (olive in light, gold in dark) ---- */
+:root :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:root input:focus-visible, :root select:focus-visible, :root textarea:focus-visible { outline-offset: 1px; }
+
+/* ---- headings: three steady sizes (page, section, card) ---- */
+html:not(.m-phone) #predict-title { font-size: clamp(2rem, 4.4vw, 3.1rem); }
+.data-card h2 { font-size: 1.3rem; }
+.view h2.sub, #view-history h2 { font-family: var(--display); letter-spacing: .2px; }
+h1, h2, h3 { text-wrap: balance; }
+p, li, small { text-wrap: pretty; }
+.step-num > svg.ui-ic { width: 15px; height: 15px; }
+
+/* ---- buttons: one height and alignment; bigger tap areas on touch screens ---- */
+.chip-btn { min-height: 30px; display: inline-flex; align-items: center; justify-content: center; line-height: 1.15; }
+@media (pointer: coarse), (max-width: 760px) {
+  .chip-btn, .segmented button { min-height: 38px; }
+  .hist-del, .hu-del, .hu-open, .hist-open, .xp-x { min-height: 36px; min-width: 36px; }
+}
+
+/* ---- empty states and error messages ---- */
+.empty { display: grid; justify-items: center; gap: 10px; padding: 36px 20px; line-height: 1.5; }
+.empty::before {
+  content: ""; width: 30px; height: 30px; background: currentColor; opacity: .5;
+  -webkit-mask: var(--empty-ico) center / contain no-repeat; mask: var(--empty-ico) center / contain no-repeat;
+  --empty-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5M8.5 11h5'/%3E%3C/svg%3E");
+}
+.empty.is-error {
+  color: var(--text); padding: 22px 18px; border-radius: var(--radius-sm, 14px);
+  background: color-mix(in srgb, var(--bad) 7%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 28%, transparent);
+}
+.empty.is-error::before {
+  color: var(--bad); opacity: .9;
+  --empty-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4.5M12 17.2v.1'/%3E%3C/svg%3E");
+}
+.form-error:not([hidden]) { display: flex; gap: 8px; align-items: flex-start; }
+.form-error:not([hidden])::before { content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--bad); color: #fff; font: 700 .72rem/18px var(--font); text-align: center; margin-top: 2px; }
+
+/* ---- pop-up messages: a tick for done, a warning sign for problems ---- */
+.toast:not([hidden]) { display: flex; align-items: center; gap: 9px; }
+.toast > svg.ui-ic { width: 18px; height: 18px; }
+.toast[data-tone="ok"] > svg.ui-ic { color: #9fd18a; }
+.toast[data-tone="err"] > svg.ui-ic { color: #ff9b8c; }
+html[data-theme="dark"] .toast[data-tone="ok"] > svg.ui-ic { color: #2f7a3a; }
+html[data-theme="dark"] .toast[data-tone="err"] > svg.ui-ic { color: #b3261e; }
+
+/* ---- tooltips (web/polish.js): shown on hover and on keyboard focus ---- */
+.tip {
+  position: fixed; z-index: 90; max-width: min(280px, calc(100vw - 24px)); padding: 7px 10px; border-radius: 9px; pointer-events: none;
+  background: #2e2e24; color: #f6f4ea; font: 500 .78rem/1.4 var(--font); box-shadow: 0 10px 24px -10px rgba(0,0,0,.45);
+}
+html[data-theme="dark"] .tip { background: #ecebe1; color: #18180f; }
+.tip[hidden] { display: none; }
+
+/* the opening's 0.8 s fade-in is part of the opening itself, which plays every time by choice */
+html #opening canvas { transition-duration: .8s !important; }
+html #opening.fade-in canvas { transition-duration: 0s !important; }
+
+/* ---- reduced motion: when the device asks for less motion (or Animations is Off), stop everything that moves ---- */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.full-motion) *, html:not(.full-motion) *::before, html:not(.full-motion) *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+html.motion-off *, html.motion-off *::before, html.motion-off *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+}

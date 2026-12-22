@@ -1,0 +1,214 @@
+{
+ "made_at": "2026-12-21 13:06",
+ "test_from": "2025-01-01",
+ "lean_from": 60.0,
+ "strong_from": 70.0,
+ "min_matches": 25,
+ "source": "walk-forward T20I predictions of the new model (data/experiments/batch9, batch17_final)",
+ "win": {
+  "pre_match": {
+   "international": {
+    "toss-up": {
+     "right_pct": 59.3,
+     "matches": 268,
+     "share_pct": 27.4
+    },
+    "lean": {
+     "right_pct": 66.0,
+     "matches": 215,
+     "share_pct": 22.0
+    },
+    "strong": {
+     "right_pct": 87.9,
+     "matches": 495,
+     "share_pct": 50.6
+    }
+   },
+   "all": {
+    "toss-up": {
+     "right_pct": 59.3,
+     "matches": 268,
+     "share_pct": 27.4
+    },
+    "lean": {
+     "right_pct": 66.0,
+     "matches": 215,
+     "share_pct": 22.0
+    },
+    "strong": {
+     "right_pct": 87.9,
+     "matches": 495,
+     "share_pct": 50.6
+    }
+   }
+  },
+  "mid_innings": {
+   "international": {
+    "toss-up": {
+     "right_pct": 54.4,
+     "matches": 163,
+     "share_pct": 16.7
+    },
+    "lean": {
+     "right_pct": 65.1,
+     "matches": 176,
+     "share_pct": 18.1
+    },
+    "strong": {
+     "right_pct": 88.9,
+     "matches": 637,
+     "share_pct": 65.2
+    }
+   },
+   "all": {
+    "toss-up": {
+     "right_pct": 54.4,
+     "matches": 163,
+     "share_pct": 16.7
+    },
+    "lean": {
+     "right_pct": 65.1,
+     "matches": 176,
+     "share_pct": 18.1
+    },
+    "strong": {
+     "right_pct": 88.9,
+     "matches": 637,
+     "share_pct": 65.2
+    }
+   }
+  },
+  "innings_break": {
+   "international": {
+    "toss-up": {
+     "right_pct": 49.3,
+     "matches": 138,
+     "share_pct": 14.1
+    },
+    "lean": {
+     "right_pct": 63.6,
+     "matches": 151,
+     "share_pct": 15.5
+    },
+    "strong": {
+     "right_pct": 91.3,
+     "matches": 687,
+     "share_pct": 70.4
+    }
+   },
+   "all": {
+    "toss-up": {
+     "right_pct": 49.3,
+     "matches": 138,
+     "share_pct": 14.1
+    },
+    "lean": {
+     "right_pct": 63.6,
+     "matches": 151,
+     "share_pct": 15.5
+    },
+    "strong": {
+     "right_pct": 91.3,
+     "matches": 687,
+     "share_pct": 70.4
+    }
+   }
+  },
+  "pre_match_last_xi": {
+   "international": {
+    "toss-up": {
+     "right_pct": 59.3,
+     "matches": 268,
+     "share_pct": 27.4
+    },
+    "lean": {
+     "right_pct": 66.0,
+     "matches": 215,
+     "share_pct": 22.0
+    },
+    "strong": {
+     "right_pct": 87.9,
+     "matches": 495,
+     "share_pct": 50.6
+    }
+   },
+   "all": {
+    "toss-up": {
+     "right_pct": 59.3,
+     "matches": 268,
+     "share_pct": 27.4
+    },
+    "lean": {
+     "right_pct": 66.0,
+     "matches": 215,
+     "share_pct": 22.0
+    },
+    "strong": {
+     "right_pct": 87.9,
+     "matches": 495,
+     "share_pct": 50.6
+    }
+   }
+  }
+ },
+ "agree_record": {
+  "full": {
+   "0": [
+    96,
+    121
+   ],
+   "65": [
+    83,
+    95
+   ],
+   "70": [
+    73,
+    82
+   ]
+  },
+  "associate": {
+   "0": [
+    559,
+    640
+   ],
+   "65": [
+    511,
+    552
+   ],
+   "70": [
+    486,
+    516
+   ]
+  }
+ },
+ "disagree_record": {
+  "full": {
+   "0": [
+    28,
+    46
+   ],
+   "65": [
+    13,
+    20
+   ],
+   "70": [
+    12,
+    16
+   ]
+  },
+  "associate": {
+   "0": [
+    108,
+    169
+   ],
+   "65": [
+    67,
+    94
+   ],
+   "70": [
+    56,
+    73
+   ]
+  }
+ }
+}

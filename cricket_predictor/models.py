@@ -51,3 +51,4 @@ class MatchContext:
     crease: dict | None = None  # {"bat": [{"name", "balls"}], "chase": [...]}: batters at the crease, if the user said
     venue: dict | None = None  # {"key", "kind", "name", "city"} of the chosen ground, when known (home advantage, venue bias)
     order: dict | None = None  # {"bat": [names] or None, "chase": ...}: the batting order the user dragged, if they did
+    first_innings: dict | None = None  # {"powerplay": runs or None, "late_wickets": n or None}, typed at the innings break
