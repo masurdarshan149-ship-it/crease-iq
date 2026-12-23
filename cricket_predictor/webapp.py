@@ -265,6 +265,7 @@ def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             items = app._read_history()
             items.insert(0, entry)
             app._write_history(items[: app.HISTORY_LIMIT])
+            _drop_repeat(app)
     return {**out, "batting_team": bat, "chasing_team": chase_team, "batting_code": form["batting_first_team_code"],
             "chasing_code": form["chasing_team_code"], "verdict": verdict, "winner": winner, "format": fmt, "trust": trust,
             "data_note": stand_in_note(fmt, bat, chase_team)}
@@ -716,6 +717,19 @@ def _tag_latest(app: ModuleType, extra: dict[str, Any]) -> None:
             app._write_history(items)
 
 
+def _drop_repeat(app: ModuleType) -> None:
+    """Pressing Predict again with nothing changed is not a new prediction: when the save just made is the same as the
+    one before it, that same day, in everything but the time, only the earlier one stays."""
+    with saving(app):
+        items = app._read_history()
+        if len(items) < 2:
+            return
+        new, old = items[0], items[1]
+        if (str(new.get("timestamp"))[:10] == str(old.get("timestamp"))[:10]
+                and all(old.get(k) == v for k, v in new.items() if k != "timestamp")):
+            app._write_history(items[1:])
+
+
 def stand_in_note(fmt: str, *teams: str) -> str | None:
     """A note when a side has no match data of its own (kalman.STAND_IN: Cricsheet doesn't publish its matches)."""
     from . import kalman
@@ -947,6 +961,8 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             record = {"origin": got.get("origin"), "locked": bool(got.get("locked")), "skipped": bool(got.get("skipped"))}
         except Exception:
             logging.getLogger(__name__).warning("Could not lock the real-world record", exc_info=True)
+    if payload.get("save", True) and not (record or {}).get("locked"):  # a save that made the record always stays
+        _drop_repeat(app)
     margin = abs(bat_pct - 50)
     verdict = "Too close to call" if margin < 5 else "Slight edge" if margin < 12 else "Clear favourite" if margin < 25 else "Strong favourite"
     verdict = verdict_for_trust(verdict, trust)

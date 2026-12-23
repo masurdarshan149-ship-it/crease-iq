@@ -4810,6 +4810,8 @@
   function refreshHistList() { const box = $("#hist-list"); if (box) { box.innerHTML = histListHTML(); cheerRights(); } }
   function clearHistFilters() { Object.keys(histF).forEach((k) => { histF[k] = ""; }); histFilter = "all"; renderHistory(); }
   function renderHistory() {
+    openSaves = new Set($$("#history-body .hist-updates[open]").map((d) => d.dataset.mk));
+    openCards = new Set($$("#history-body .hist-item.m-open").map((c) => c.dataset.mk));
     const { items, summary: s } = histData;
     $("#clear-history").hidden = !items.length;
     if (!items.length) {
@@ -5138,6 +5140,9 @@
     }
     return html;
   }
+  // matches whose list of saves (and, on phones, whose card) is open: a redraw (delete, undo, result) keeps them open
+  let openSaves = new Set(), openCards = new Set();
+  const cardKey = (h) => `${h.match_key || h.timestamp}${h.auto ? "#model" : ""}`;
   function historyCard(g) {
     let card = historyItem(g[0]);
     if (g[0].auto) {  // the model's own check of a match (from CricketData): not a save of yours, so nothing to open, edit or delete
@@ -5153,12 +5158,14 @@
       card = card.replace('<div class="hist-actions">', `<span class="rw-lock">${ui("lock")}<b>Real-world record</b> · the ${esc(String(lockedSave.timestamp).slice(11, 16))} call is locked (${esc(lockedSave.predicted_winner)} ${lp}%)${g.length > 1 ? "; later saves don't change it" : ""}</span><div class="hist-actions">`);
     }
     if (g.length < 2) return card;
+    // the card's own Delete removes only the latest save, so it says so (the others have their own × in the list)
+    card = card.replace(/title="Delete this prediction" aria-label="Delete this prediction"([\s\S]*?)<\/svg>Delete</, `title="Delete only the latest save of this match" aria-label="Delete only the latest save of this match"$1</svg>Delete latest<`);
     const pct = (h) => Math.round(h.predicted_winner === h.batting_first_team ? h.batting_first_win_probability : h.chasing_win_probability);
     const rows = g.map((h, i) => `<li class="${i === 0 ? "now" : ""}"><span class="hu-time">${h.locked === "locked" ? ui("lock") : ""}${esc(String(h.timestamp).slice(11, 16))}</span>
         <span class="hu-when">${esc(saveWhen(h))}</span><span class="hu-pick">${esc(h.predicted_winner)} <b>${pct(h)}%</b></span>
         <span class="hu-btns">${i === 0 ? `<i>latest</i>` : `<button type="button" class="hu-open" data-open="${esc(h.timestamp)}">Open</button>
         <button type="button" class="hu-del" data-del="${esc(h.timestamp)}" aria-label="Delete this save">&times;</button>`}</span></li>`).join("");
-    const more = `<details class="hist-updates"><summary>${g.length} saves of this match <small>· how the prediction changed</small></summary><ol>${rows}</ol></details>`;
+    const more = `<details class="hist-updates" data-mk="${esc(cardKey(g[0]))}"${openSaves.has(cardKey(g[0])) ? " open" : ""}><summary>${g.length} saves of this match <small>· how the prediction changed</small></summary><ol>${rows}</ol></details>`;
     return card.replace(/<\/article>\s*$/, `${more}</article>`);
   }
   // "Why it went wrong": for a wrong first-innings call saved since 21 Dec 2026, the steps that made the prediction
@@ -5193,7 +5200,7 @@
     const winnerIsBat = h.predicted_winner === h.batting_first_team;
     const p = winnerIsBat ? h.batting_first_win_probability : h.chasing_win_probability;
     const [icon, label, cls] = OUTCOME[h.outcome.status] || OUTCOME.waiting;
-    return `<article class="panel hist-item ${cls}" data-ts="${esc(h.timestamp)}">
+    return `<article class="panel hist-item ${cls}${openCards.has(cardKey(h)) ? " m-open" : ""}" data-ts="${esc(h.timestamp)}" data-mk="${esc(cardKey(h))}">
       <div class="hist-teams">${badgeHTML(h.batting_first_team)}<span class="vs">v</span>${badgeHTML(h.chasing_team)}</div>
       <div class="hist-main"><strong>${h.type === "chase"
         ? `${esc(h.chasing_team)} ${esc(h.chase_score)} chasing ${esc(h.target)} v ${esc(h.batting_first_team)}`
@@ -5260,7 +5267,10 @@
     const del = e.target.closest("[data-del]");
     if (del) {
       del.disabled = true;
-      const row = del.closest(".hist-item"); row?.classList.add("removing");
+      // only what is deleted slides away: one line of the list, or the whole card if it is the match's only save
+      const card = del.closest(".hist-item"); const list = card?.querySelector(".hist-updates");
+      const row = del.closest(".hist-updates li") || (list?.open ? list.querySelector("li.now") : list ? null : card);
+      row?.classList.add("removing");
       try {
         const [res] = await Promise.all([api("/api/history/delete", { timestamp: del.dataset.del, match_id: del.dataset.mid || null }), new Promise((r) => setTimeout(r, 220))]);
         histData = res; renderHistory();

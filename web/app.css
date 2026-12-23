@@ -2714,6 +2714,7 @@ html[data-theme="dark"] .rp-tag.new { color: #e6cf86; }
 .hist-updates ol { list-style: none; margin: 8px 0 0; padding: 0; }
 .hist-updates li { display: grid; grid-template-columns: 46px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--line); }
 .hist-updates li:first-child { border-top: 0; }
+.hist-updates li.removing { opacity: 0; transform: translateX(-24px); transition: opacity .2s, transform .2s; }
 .hist-updates li.now { font-weight: 600; }
 .hu-time { font-family: var(--num); color: var(--muted); }
 .hu-when, .hu-pick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
