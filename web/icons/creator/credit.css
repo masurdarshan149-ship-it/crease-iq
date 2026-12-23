@@ -54,7 +54,7 @@
   letter-spacing: .012em;
   text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
-  opacity: .995;
+  color: #eef6eb; opacity: .999;
 }
 .dm-credit--footer { margin: 16px 0 0 -6px; }
 html:not([data-theme="dark"]) .dm-credit--footer { margin-left: 0; gap: 12px; }
@@ -100,6 +100,7 @@ html:not([data-theme="dark"]) .dm-credit--footer .dm-credit__mark {
 @media (max-height: 470px) and (orientation: landscape) {
   .dm-credit--intro { top: 10px; bottom: auto; }
 }
+html:not([data-theme="dark"]) .dm-credit--footer .dm-credit__name { color: #20392f; }
 
 /* Crease IQ: the opening's own clock turns the credit on and off (opening.js). Own layer, so a fade never repaints it.
    !important: the calm-motion rules shorten every transition, and a fade is gentler than a blink. */

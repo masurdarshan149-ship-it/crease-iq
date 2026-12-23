@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="288" height="288" viewBox="0 0 720 720" role="img" aria-labelledby="title" shape-rendering="geometricPrecision">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="1440" viewBox="0 0 720 720" role="img" aria-labelledby="title" shape-rendering="geometricPrecision">
   <title id="title">Darshan Masur · Prism</title>
   <defs>
   <path id="crescent" d="M124 181
@@ -37,7 +37,7 @@
     C360.7 547.02 357.19 548.83 354.46 551.55
     C350.75 555.25 349.99 561.36 351.82 561.36
     C354.26 561.36 360.09 553.96 362.14 548.78Z" fill-rule="evenodd"/>
-  <g id="handwriting" fill="none" stroke="#fffefc" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
+  <g id="handwriting" fill="none" stroke="#fffefc" stroke-width="6.1" stroke-linejoin="round" stroke-linecap="round">
     <path d="M364.94 545.86
       C362.85 556.49 366.8 558.93 374.55 553.1
       C382.22 547.33 389.47 535.88 391.79 529.56
@@ -54,7 +54,7 @@
       C444.66 489.23 448.78 485.26 451.5 480.17
       C454.98 473.66 452.73 491.3 458.19 488.09"/>
   </g>
-  <path id="terminal" stroke="#fffefc" stroke-width="2" stroke-linejoin="round" d="M457.6 487.074 C462.45 484.23 469.03 470.43 475.78 455.94
+  <path id="terminal" stroke="#fffefc" stroke-width="2.8" stroke-linejoin="round" d="M457.6 487.074 C462.45 484.23 469.03 470.43 475.78 455.94
     C472.33 469.17 464.12 485.96 458.78 489.106Z"/>
 
     <path id="rim" d="M124 181 A269 274.5 0 1 1 124 539"/>
@@ -137,7 +137,7 @@
     </radialGradient>
     <linearGradient id="taper" gradientUnits="userSpaceOnUse" x1="124" y1="0" x2="182" y2="0">
       <stop stop-color="#fff" stop-opacity="0" offset="0"/>
-      <stop stop-color="#fff" stop-opacity=".18" offset=".29"/>
+      <stop stop-color="#fff" stop-opacity=".10" offset=".29"/>
       <stop stop-color="#fff" offset="1"/>
     </linearGradient>
     <mask id="rim-end" maskUnits="userSpaceOnUse" x="104" y="65" width="520" height="590">
@@ -145,7 +145,7 @@
     </mask>
     <g id="colour" fill="none" mask="url(#rim-end)">
       <use xlink:href="#rim" stroke="url(#outer)"/>
-      <use xlink:href="#edge" stroke="url(#inner)" opacity=".78"/>
+      <use xlink:href="#edge" stroke="url(#inner)" opacity=".84"/>
     </g>
     <g id="star-light" fill="url(#side)" stroke="url(#side)" stroke-linejoin="round">
       <use xlink:href="#star-and-signature" mask="url(#limit)"/>
@@ -153,13 +153,13 @@
     <mask id="limit" maskUnits="userSpaceOnUse" x="90" y="120" width="260" height="398">
       <rect x="90" y="120" width="260" height="398" fill="url(#cast)"/>
     </mask>
-    <path id="beam" d="M41 360 Q119 359.38 173 353 L289 353 Q343 359.38 421 360 Q343 360.62 289 367 L173 367 Q119 360.62 41 360Z" fill="url(#starbeam)"/>
+    <path id="beam" d="M41 360 Q119 359.38 173 354.5 L289 354.5 Q343 359.38 421 360 Q343 360.62 289 365.5 L173 365.5 Q119 360.62 41 360Z" fill="url(#starbeam)"/>
   </defs>
-  <g opacity=".84"><use xlink:href="#colour" stroke-width="8.8"/></g>
-  <g opacity=".68"><use xlink:href="#star-light" stroke-width="6.5"/></g>
+  <g opacity=".97"><use xlink:href="#colour" stroke-width="7.35"/></g>
+  <g opacity=".76"><use xlink:href="#star-light" stroke-width="5.4"/></g>
   <use xlink:href="#beam" opacity=".90"/>
   <use xlink:href="#crescent" fill="url(#pearl)"/>
-  <use xlink:href="#star-and-signature" fill="#fffefc" stroke="#fffefc" stroke-linejoin="round" stroke-width="2.15"/>
+  <use xlink:href="#star-and-signature" fill="#fffefc" stroke="#fffefc" stroke-linejoin="round" stroke-width="3.15"/>
   <use xlink:href="#handwriting"/>
   <use xlink:href="#terminal" fill="#fffefc"/>
 </svg>
