@@ -72,11 +72,18 @@
     }
     if (!w?.available) { box.hidden = true; return; }
     box.hidden = false;
-    box.innerHTML = `<div class="mw-head"><h3>Players to watch</h3><small>${esc(w.venue ? `at ${w.venue} · ` : "")}${w.format === "odi" ? "ODI" : "T20"} · ${esc(w.note)}</small></div>
+    box.innerHTML = `<div class="mw-head"><h3>Players to watch</h3><small>${esc(w.venue ? `at ${w.venue} · ` : "")}${w.format === "odi" ? "ODI" : "T20"} · ${esc(w.note)}</small>
+        <button type="button" class="chip-btn mw-toggle" data-mw-toggle aria-expanded="${box.classList.contains("mw-open")}">${box.classList.contains("mw-open") ? "Hide players" : "Show players"}</button></div>
       <div class="mw-cols">${["bat", "chase"].map((s) => `<div><h4>${badge(M.watchFor?.[s === "bat" ? "batting" : "chasing"] || "")} ${esc(w.teams[s])} <small>${s === "bat" ? "defending" : "chasing"}</small></h4>
         <ul class="mw-list">${watchCards(w.sides[s], false)}</ul></div>`).join("")}</div>`;
   }
 
+  // the older phone layout: the long list stays shut so Predict winner is close by (hidden everywhere else, see app.css)
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-mw-toggle]"); if (!b) return;
+    const open = b.closest(".mw-panel").classList.toggle("mw-open");
+    b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Hide players" : "Show players";
+  });
   document.addEventListener("click", (e) => { if (e.target.closest?.("[data-mw-retry]") && M.watchFor) loadWatch(M.watchFor); });
 
   // ---------- Match Mode

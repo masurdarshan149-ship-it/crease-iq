@@ -184,7 +184,7 @@
         <section class="ax-card"><header><h3>By how sure it was</h3><div class="ax-chips" role="group" aria-label="Stage">${[["pre_match", "Before"], ["innings_break", "Break"]].map(([k, l]) => `<button type="button" class="ax-chip${S.calStage === k ? " on" : ""}" data-xcal="${k}">${l}</button>`).join("")}</div></header>
           <div class="ax-chart" data-chart="conf"></div></section>
         <section class="ax-card"><header><h3>Is the percentage honest?</h3></header><div class="ax-chart" data-chart="cal"></div>
-          <p class="ax-note">Dots on the diagonal: when it says 70%, that side wins about 70% of the time. Bigger dot, more matches. All stages, ${nTxt(r.calibration.reduce((s, c) => s + c.matches, 0))} states.</p></section>
+          <p class="ax-note">Dots on the diagonal: when it says 70%, that side wins about 70% of the time. Bigger dot, more matches. All stages, ${r.calibration.reduce((s, c) => s + c.matches, 0).toLocaleString()} match states.</p></section>
       </div>
         <section class="ax-card"><header><h3>Model versions</h3></header><div class="ax-chart" data-chart="ver"></div>
           <p class="ax-note">Innings break, each retrain on its own test period, so these aren't like-for-like.</p>${t20iCompare()}</section>

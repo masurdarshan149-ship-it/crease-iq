@@ -73,6 +73,7 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   html.m2-chase #predict-form > #form-error { order: 0; } html.m2-chase #predict-form > #chase-step { order: 1; } html.m2-chase #predict-form > #predict-btn { order: 2; position: relative; bottom: auto; }
   html.m2-chase #result-panel { order: 3; position: relative; top: auto; } html.m2-chase #predict-form > :is(.m2-setup, .step:not(#chase-step)) { order: 4; }
   html.m2-chase #predict-form > .m2-watch { order: 6; } html.m2-chase #predict-form > #mw-panel { order: 7; } html.m2-chase:not(.m2-watch-open) #mw-panel { display: none; }
+  html.m2-chase #predict-form > .step:not(#chase-step) .step-num { display: none; }  /* 1, 2, 4 read like a missing step */
   html.m2-chase .m2-setup { display: block; margin: 12px 4px 0 !important; font: 700 1.0625rem/1.3 var(--font); text-transform: none; scroll-margin-top: 84px; }
   html:is(.m2-chase, .m2-res) .m2-watch { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: left; cursor: pointer; }
   .m2-watch b, .m2-watch small { display: block; } .m2-watch small { color: var(--muted); font-size: .8125rem; } .m2-watch i { width: 9px; height: 9px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .m2-watch[aria-expanded="true"] i { transform: rotate(225deg); }
@@ -255,3 +256,5 @@ html.public #view-accuracy .m2-parts [data-m2-part=real] { display: none; }
 @media screen {
   html.m2 :is(textarea, #home-q, #hist-q, #par-input, #fi-pp, #fi-late, .bowl-other, [data-crease-name], [data-impact-in], [data-impact-out], [data-hfk], [data-xr-pick], [data-sq-choices], #ax-min, #sx-url, .hist-tools :is(input, select), .chase-inputs select, dialog :is(input[type=url], input[type=search]:not(#kx-q), input[type=text]:not(#kx-q), input:not([type], #kx-q), textarea, select)) { font-size: max(16px, 1rem) !important; }
 }
+/* an open bottom sheet covers the action bar, not the other way round */
+html.m2.sheet-open .m2-bar { display: none !important; }

@@ -1068,6 +1068,35 @@
 
 
   // ------------------------------------------------------------------ home page
+  // Scroll to something, opening the phone fold or closed step it sits in first. A smooth scroll is dropped by the browser
+  // when the page changes height on the way (new results do that), so look again and finish the trip, unless the visitor
+  // has started scrolling themselves.
+  function bringTo(el, block = "start") {
+    if (!el) return;
+    if (document.documentElement.classList.contains("m-phone")) {
+      const fold = el.closest(".m-fold");
+      if (fold) {
+        if (!fold.classList.contains("open")) $(".m-fold-btn", fold)?.click();
+        if (fold.classList.contains("as-sheet")) return;  // it opened over the page: already in view
+        el = fold;
+      }
+      const step = el.closest(".step.m-closed"); if (step) $(".step-head", step)?.click();
+    }
+    let moved = false; const stop = () => { moved = true; };
+    const opts = { passive: true, once: true };
+    addEventListener("touchstart", stop, opts); addEventListener("wheel", stop, opts);
+    const go = (behavior) => el.scrollIntoView({ behavior, block });
+    requestAnimationFrame(() => go(NO_MOTION ? "auto" : "smooth"));
+    let last = null, tries = 0;
+    const check = () => {
+      if (moved || ++tries > 12) return;
+      const top = Math.round(el.getBoundingClientRect().top);
+      if (top !== last) { last = top; setTimeout(check, 160); return; }  // still moving
+      if (top < 0 || top > innerHeight * .5) go("instant");
+      removeEventListener("touchstart", stop); removeEventListener("wheel", stop);
+    };
+    setTimeout(check, 400);
+  }
   // Go to the Predict page, then run `after` once it is showing (route() scrolls to the top first).
   function goPredict(after) {
     const already = location.hash === "#predict";
@@ -1085,11 +1114,11 @@
       goPredict(() => {
         if (state.stage !== "first") setStage("first");
         const btn = $('[data-suggest-xi="bat"]'); btn?.click();
-        setTimeout(() => $("#xi-bat-suggest")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+        setTimeout(() => bringTo($("#xi-bat-suggest"), document.documentElement.classList.contains("m-phone") ? "start" : "center"), 150);
       });
       return;
     }
-    if (what === "matchups") { goPredict(() => $("#insights").scrollIntoView({ behavior: "smooth", block: "start" })); }
+    if (what === "matchups") { goPredict(() => bringTo($("#insights"))); }
   }
   async function loadTopTeams(mode) {
     const row = $("#team-row"); if (!row) return;
@@ -1994,7 +2023,7 @@
       renderResult(r); renderFirstWorm(r); state.lastResult = r; state.resultFor = matchKey();
       document.dispatchEvent(new CustomEvent("crease:first-result", { detail: { result: r, request: payload(false) } }));  // web/explain.js
       if (save) showWhatChanged(r, seq); else $("#r-changed").hidden = true;
-      if (save && window.matchMedia("(max-width: 1020px)").matches) $("#result-panel").scrollIntoView({ behavior: "smooth" });
+      if (save && window.matchMedia("(max-width: 1020px)").matches) bringTo($("#result-panel"));
       return r;
     } catch (err) { if (seq === predictSeq) { showError(`Prediction failed: ${err.message}`); hideOldResult(); } }
     finally { btn.disabled = false; }
@@ -2156,7 +2185,8 @@
     state.hasResult = true; state.lastFirst = r;
     $("#result-empty").hidden = true; $("#result").hidden = false;
     const winnerCode = r.winner === r.batting_team ? r.batting_code : r.chasing_code;
-    const winPct = Math.max(r.batting_pct, r.chasing_pct);
+    const chasingInt = Math.round(r.chasing_pct), battingInt = 100 - chasingInt;  // the two sides always make 100%
+    const winPct = Math.max(battingInt, chasingInt);
     $("#r-verdict").textContent = r.trust && r.trust.level === "toss-up" && r.verdict === "Toss-up"  // the badge says coin flip: the % is only the model's
       ? `${r.verdict} · model says ${winPct.toFixed(0)}%` : `${r.verdict} · ${winPct.toFixed(0)}% chance`;
     paintTrust("#r-trust", r.trust);
@@ -2177,8 +2207,8 @@
     bb.style.setProperty("--c1", bs.c1); bb.style.setProperty("--c2", bs.c2);
     cb.style.setProperty("--c1", cs.c1); cb.style.setProperty("--c2", cs.c2);
     bb.style.width = `${r.batting_pct}%`; cb.style.width = `${r.chasing_pct}%`;
-    $("#r-bat-pct").textContent = r.batting_pct >= 12 ? `${r.batting_pct.toFixed(0)}%` : "";
-    $("#r-chase-pct").textContent = r.chasing_pct >= 12 ? `${r.chasing_pct.toFixed(0)}%` : "";
+    $("#r-bat-pct").textContent = r.batting_pct >= 12 ? `${battingInt}%` : "";
+    $("#r-chase-pct").textContent = r.chasing_pct >= 12 ? `${chasingInt}%` : "";
     renderAgree(r.agree, winnerCode);
 
     const d = r.details || {};
@@ -3246,6 +3276,8 @@
       saveChase(); chase.last = r; state.resultFor = matchKey(); renderChase(r);
       document.dispatchEvent(new CustomEvent("crease:chase-result", { detail: { result: r, request: { ...body, save: false } } }));  // web/match-mode.js
       if (save) toast("Saved to History");
+      const cls = document.documentElement.classList;  // the new phone layout keeps the chance at the top already
+      if (save && cls.contains("m-phone") && !cls.contains("m2")) bringTo($("#result-panel"));
       loadNeed(r, at, seq);
     } catch (err) { if (seq === chase.seq) { showError(`Chase update failed: ${err.message}`); hideOldResult(); } }
   }
@@ -3441,11 +3473,14 @@
     queueMicrotask(() => { renderPhaseTracker("chase"); renderWhy("chase", !!r.equation); renderBowlLog("chase"); scheduleResources("chase"); schedulePar("chase", PG.chase ? 50 : 400); });
     $("#result-empty").hidden = true; $("#result").hidden = true; $("#chase-result").hidden = false;
     const e = r.equation; const bs = teamStyle(r.batting_code); const cs = teamStyle(r.chasing_code);
-    $("#c-verdict").textContent = r.status === "live" ? r.verdict : "Result";
+    // one rounded chance for every place on the card (the server rounds a half down, the page up), so the sides make 100%
+    const round1 = (v) => (r.status === "live" ? Math.min(99, Math.max(1, Math.round(v))) : Math.round(v));
+    const chaseInt = round1(r.chase_pct), batInt = 100 - chaseInt;
+    $("#c-verdict").textContent = r.status === "live" ? r.verdict.replace(/\d+(?=%)/, String(Math.max(chaseInt, batInt))) : "Result";
     paintTrust("#c-trust", r.status === "live" ? r.trust : null);
     const winnerCode = r.winner === r.chasing_team ? r.chasing_code : r.winner === r.batting_team ? r.batting_code : null;
     if (winnerCode) paintBadge($("#c-badge"), winnerCode); $("#c-badge").hidden = !winnerCode;
-    setHero("chase", winnerCode, r.status === "live" ? (winnerCode === r.chasing_code ? r.chase_pct : 100 - r.chase_pct) : null);
+    setHero("chase", winnerCode, r.status === "live" ? (winnerCode === r.chasing_code ? chaseInt : batInt) : null);
     $("#c-winner").textContent = r.status === "live" ? r.winner : r.verdict;
     paintBlend("#c-blend-note", r.status === "live" ? r.blend : null, r.chasing_team);
     paintNote("#c-data-note", r.status === "live" ? r.data_note : null);
@@ -3465,9 +3500,8 @@
     const bb = $("#c-bat-bar"), cb = $("#c-chase-bar"); const batPct = 100 - r.chase_pct;
     bb.style.setProperty("--c1", bs.c1); bb.style.setProperty("--c2", bs.c2); cb.style.setProperty("--c1", cs.c1); cb.style.setProperty("--c2", cs.c2);
     bb.style.width = `${batPct}%`; cb.style.width = `${r.chase_pct}%`;
-    const label = (v) => `${r.status === "live" ? Math.min(99, Math.max(1, Math.round(v))) : Math.round(v)}%`;  // live: never "100%"
-    $("#c-bat-pct").textContent = batPct >= 12 ? label(batPct) : "";
-    $("#c-chase-pct").textContent = r.chase_pct >= 12 ? label(r.chase_pct) : "";
+    $("#c-bat-pct").textContent = batPct >= 12 ? `${batInt}%` : "";
+    $("#c-chase-pct").textContent = r.chase_pct >= 12 ? `${chaseInt}%` : "";
     // swing since the previous update
     const tl = chase.timeline; const prev = tl.length > 1 ? tl[tl.length - 2] : null;
     const swing = prev ? r.chase_pct - prev.pct : 0;
@@ -3604,7 +3638,7 @@
         <button type="button" class="flow-go" data-flow="new-match">New match →</button>`;
     } else if (chase.balls === 0) {
       fc.innerHTML = `<span>${esc(f.B)} need <b>${chase.target}</b>. Tap a button for every ball.</span>${f.firstDone && chase.target !== f.target
-        ? `<button type="button" class="chip-btn" data-flow="use-target">Use ${esc(f.A)}'s ${state.runs}: target ${f.target}</button>` : ""}`;
+        ? `<button type="button" class="chip-btn" data-flow="use-target">Use ${esc(f.A)}${/s$/.test(f.A) ? "'" : "'s"} ${state.runs}: target ${f.target}</button>` : ""}`;
     } else fc.innerHTML = `<span>${esc(f.B)} need <b>${need}</b> off ${left} ball${left === 1 ? "" : "s"} with ${10 - chase.wickets} wicket${chase.wickets === 9 ? "" : "s"} in hand.</span>`;
     fc.classList.toggle("ready", f.chaseOver);
   }

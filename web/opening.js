@@ -17,9 +17,18 @@
   const dialog = document.getElementById("opening");
   if (!dialog || document.documentElement.classList.contains("public")) return;
   const canvas = dialog.querySelector("canvas");
-  // "Created by": a still page element beside the canvas. It fades in as the run-up starts and out before the bat (CSS)
-  const credit = dialog.querySelector(".dm-credit--intro"), CREDIT_ON = .1, CREDIT_OFF = 2.75;
-  const creditAt = (t) => credit?.classList.toggle("is-on", t >= CREDIT_ON && t < CREDIT_OFF);
+  // "Created by": a still page element beside the canvas. It fades in as the run-up starts and stays for the whole scene;
+  // the round window that opens at the bat wipes it away together with the stadium.
+  const credit = dialog.querySelector(".dm-credit--intro"), CREDIT_ON = .1;
+  let creditBox = null;
+  const creditOn = (on) => { credit?.classList.toggle("is-on", on); if (credit && !on) { credit.style.maskImage = ""; creditBox = null; } };
+  // hole: the window's centre and radius as shares of the screen's width, height and height
+  function creditWipe([x, y, r]) {
+    if (!credit) return;
+    const box = creditBox ||= credit.getBoundingClientRect(), R = r * innerHeight, X = x * innerWidth - box.left, Y = y * innerHeight - box.top;
+    if (Math.hypot(Math.max(-X, X - box.width, 0), Math.max(-Y, Y - box.height, 0)) > R) return;   // not there yet
+    credit.style.maskImage = `radial-gradient(circle at ${X.toFixed(1)}px ${Y.toFixed(1)}px, transparent ${R.toFixed(1)}px, #000 ${(R + 1).toFixed(1)}px)`;
+  }
   const systemStill = matchMedia("(prefers-reduced-motion: reduce)");
   let ready = false;
   let resume = null;
@@ -62,8 +71,8 @@
   function sceneWorkerURL() {
     if (workerURL) return workerURL;
     const source = `"use strict";
-const HIT = ${HIT}, END = ${END}, CREDIT = [${CREDIT_ON}, ${CREDIT_OFF}];
-let creditStep = 0;
+const HIT = ${HIT}, END = ${END}, CREDIT_ON = ${CREDIT_ON};
+let creditShown = false;
 let innerWidth = 1, innerHeight = 1;
 const document = { createElement: () => new OffscreenCanvas(1, 1) };
 ${createScene.toString()}
@@ -125,9 +134,10 @@ function tick(now) {
       return;
     }
     elapsed = next;
-    if (creditStep < 2 && elapsed >= CREDIT[creditStep]) { creditStep++; postMessage({ credit: elapsed }); }
+    if (!creditShown && elapsed >= CREDIT_ON) { creditShown = true; postMessage("credit"); }
     if (!revealed && elapsed >= HIT - .5) { revealed = true; postMessage("reveal"); }
-    art.draw(elapsed);
+    const hole = art.draw(elapsed);
+    if (hole) postMessage({ hole });
     frame(tick);
   } catch (error) { done = true; postMessage("error: " + error.message); }
 }
@@ -185,7 +195,7 @@ onmessage = ({ data }) => {
     function finish() {
       if (finished) return;
       finished = true;
-      creditAt(-1);
+      creditOn(false);
       covered(false);
       playing(false);
       listeners.abort();
@@ -199,7 +209,9 @@ onmessage = ({ data }) => {
     }
     worker.onmessage = ({ data }) => {
       if (data?.stats) { if (auto) rememberAuto(data.stats); saveStats({ ...data.stats, path: "thread" }); return; }
-      if (data?.credit) { if (!finished) creditAt(data.credit); return; }
+      if (finished) return;
+      if (data?.hole) { creditWipe(data.hole); return; }
+      if (data === "credit") { creditOn(true); return; }
       if (data === "shown") requestAnimationFrame(() => dialog.classList.remove("fade-in"));
       else if (data === "reveal") covered(false);
       else if (data === "done") finish();
@@ -250,7 +262,7 @@ onmessage = ({ data }) => {
     function finish() {
       if (finished) return;
       finished = true;
-      creditAt(-1);
+      creditOn(false);
       covered(false);
       playing(false);
       resume = null;
@@ -300,9 +312,10 @@ onmessage = ({ data }) => {
           finish(); return;
         }
         elapsed = next;
-        if (credit && credit.classList.contains("is-on") !== (elapsed >= CREDIT_ON && elapsed < CREDIT_OFF)) creditAt(elapsed);
+        if (elapsed >= CREDIT_ON && !credit?.classList.contains("is-on")) creditOn(true);
         if (elapsed >= HIT - .5 && dialog.style.background) covered(false);
-        art.draw(elapsed);
+        const hole = art.draw(elapsed);
+        if (hole) creditWipe(hole);
         frame = requestAnimationFrame(tick);
       } catch (error) {
         finish();
@@ -1117,6 +1130,7 @@ onmessage = ({ data }) => {
      dot(spot,radius,'#000');
      back();
      dot(spot,radius,null,'rgba(248,218,153,'+(.95*(1-u))+')',Math.max(H*.005*(1-u),1));
+     return [spot[0]/W,spot[1]/H,radius/H];
     }
 
     arena = buildArena();

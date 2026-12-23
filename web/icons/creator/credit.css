@@ -102,7 +102,7 @@ html:not([data-theme="dark"]) .dm-credit--footer .dm-credit__mark {
 }
 html:not([data-theme="dark"]) .dm-credit--footer .dm-credit__name { color: #20392f; }
 
-/* Crease IQ: the opening's own clock turns the credit on and off (opening.js). Own layer, so a fade never repaints it.
+/* Crease IQ: the opening's own clock turns the credit on, and its last round window wipes it (opening.js). Own layer, so a fade never repaints it.
    !important: the calm-motion rules shorten every transition, and a fade is gentler than a blink. */
 /* .004 can't be seen, but unlike 0 it makes the browser draw the logo during the wait before the run-up, not in the middle of it */
 .dm-credit--intro { opacity: .004; will-change: opacity; transition: opacity .4s ease-out !important; }

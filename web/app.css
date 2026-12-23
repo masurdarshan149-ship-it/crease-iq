@@ -812,7 +812,7 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
   .predict-grid { grid-template-columns: 1fr; }
   /* relative, not static: the panel's corner glow (::before, placed partly outside) must stay inside its clip; with
      static it hung 137 px past the right edge of a phone and zoomed Predict / Live chase out (27 Nov 2026) */
-  .result-panel { position: relative; min-height: 0; }
+  .result-panel { position: relative; top: auto; min-height: 0; }  /* top: the desktop's sticky 96px would push it down, over the next section */
   .cards-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stage-groups, .two-col, .data-grid { grid-template-columns: minmax(0, 1fr); }
   .brand-text small { display: none; }
@@ -3032,7 +3032,7 @@ html.m-phone .m-sum { display: block; flex-basis: 100%; padding-left: 40px; colo
 html.m-phone .step:not(.m-closed) .m-sum { display: none; }
 html.m-phone .step:not(.m-closed) .step-note { display: none; }
 html.m-phone .m-next { display: flex; width: 100%; justify-content: center; gap: 8px; margin-top: 14px; padding: 14px; border: 0; border-radius: 16px;
-  background: var(--olive-light); color: #1d1d1a; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
+  background: var(--accent); color: #fff; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
 html.m-phone #predict-form .step:last-of-type .m-next { display: none; }
 /* step 1: tap two crests; the face-off below shows who bats first */
 html.m-phone .m-crests { display: block; }
@@ -3759,3 +3759,23 @@ ul.rw-recent { padding-left: 18px; margin: 4px 0 0; }
   border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; }
 .chase-resume[hidden] { display: none; }
 .chase-resume > span { flex: 1 1 240px; }
+
+/* Phone fixes, 23 Dec 2026 */
+.live-dot { flex: none; }
+.mw-head .mw-toggle { display: none; }
+.pcd:not(.open) { visibility: hidden; transition: transform .18s ease-out, visibility 0s .18s; }  /* shut: gone, not waiting below the screen */
+html.m-phone .m-fold:has(> .m-fold-body > #insights[hidden]) { display: none; }  /* Matchups belong to Predict only */
+html.m-phone .topbar, html[data-theme="dark"].m-phone .topbar { background: var(--shell); }  /* solid: text scrolled behind it showed through */
+html.m-phone:not(.m2) .mw-toggle { display: inline-flex; margin-top: 10px; min-height: 44px; }
+html.m-phone:not(.m2) .mw-panel:not(.mw-open) .mw-cols { display: none; }
+html.m-phone .hist-item:not(.m-open) .outcome { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+html.m-phone :is(#result, #chase-result) > .trust { border-radius: 16px; padding: 6px 12px 6px 6px; }
+html.m-phone :is(#result, #chase-result) > .trust span { padding-left: 4px; }
+@media (max-width: 560px) {
+  html:not(.m2) #hist-source { display: grid; grid-template-columns: auto 1fr 1fr; border-radius: 999px; }
+  html:not(.m2) #hist-source button { padding-inline: 8px; font-size: .86rem; white-space: nowrap; }
+}
+#ax-q, #ax-min { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line-strong, var(--line)); border-radius: 12px; padding: 8px 12px; }
+#ax-min { padding: 6px 8px; }
+@media (max-width: 760px) { #ax-q { font-size: 16px; min-height: 44px; } #ax-min { font-size: 16px; min-height: 40px; } .ax-chip { min-height: 36px; padding: 6px 12px; } .ax-chips { gap: 6px; } }
+html.m-phone #xi-bat-suggest { scroll-margin-top: 84px; }
