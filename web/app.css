@@ -3779,3 +3779,7 @@ html.m-phone :is(#result, #chase-result) > .trust span { padding-left: 4px; }
 #ax-min { padding: 6px 8px; }
 @media (max-width: 760px) { #ax-q { font-size: 16px; min-height: 44px; } #ax-min { font-size: 16px; min-height: 40px; } .ax-chip { min-height: 36px; padding: 6px 12px; } .ax-chips { gap: 6px; } }
 html.m-phone #xi-bat-suggest { scroll-margin-top: 84px; }
+/* light theme on phones: the bright gold is too pale for small text on white */
+html.m-phone:not([data-theme="dark"]) :is(.m-step-no, .tabs a.active, .tabs a.active span, .tabs a[aria-current="page"] span) { color: #8a6200; }
+/* white figures on a pale team colour (Australia, Chennai) */
+#r-bat-pct, #r-chase-pct, #c-bat-pct, #c-chase-pct { text-shadow: 0 0 3px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6); }

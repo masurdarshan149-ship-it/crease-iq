@@ -7,6 +7,7 @@ T20 figures include T20 internationals, the IPL and other T20 leagues (BBL, PSL,
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ def _load() -> dict[str, Any] | None:
 
 def reload() -> None:
     _load.cache_clear()
+    phase_norms.cache_clear()
 
 
 def _pid(name: str, team: str | None) -> str | None:
@@ -143,17 +145,58 @@ def phase_rows(names: list[str], team: str | None, fam: str) -> list[dict[str, A
     return rows
 
 
-def phase_callouts(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Best powerplay / death hitter (strike rate) and best powerplay / death bowler (economy), with enough balls."""
+# How the callouts weigh a player: their own figures plus this many balls at the usual rate for that phase, so a few good
+# overs can't beat years of them. A wicket counts as WICKET_RUNS runs saved (a rule of thumb, not a fitted number).
+STEADY_BALLS = 300
+WICKET_RUNS = 5.0
+PART_TIME = 0.5   # bowled under half as many balls as they have faced: a batter who bowls a bit, not a phase bowler
+REGULAR = 0.75    # a phase bowler bowls there at least this much of the usual share: overs picked to suit someone flatter them
+
+
+@lru_cache(maxsize=4)
+def phase_norms(fam: str) -> dict[str, dict[str, float]]:
+    """Runs per ball off the bat, runs and wickets per ball bowled, and the phase's share of all balls, over everyone."""
+    data = _load() or {}
+    at = {f: i for i, f in enumerate(data.get("phase_fields", []))}
+    table = list(data.get("phase_stats", {}).get(fam, {}).values())
+
+    def per_ball(top: str, balls: str) -> float:
+        n = sum(v[at[balls]] for v in table) if balls in at else 0
+        return sum(v[at[top]] for v in table) / n if n else 0.0
+    bowled = {ph: sum(v[at[f"bowl_{ph}_balls"]] for v in table) if table else 0 for ph in PHASES}
+    return {ph: {"share": bowled[ph] / (sum(bowled.values()) or 1), "bat": per_ball(f"bat_{ph}_runs", f"bat_{ph}_balls"), "bowl": per_ball(f"bowl_{ph}_runs", f"bowl_{ph}_balls"),
+                 "wkt": per_ball(f"bowl_{ph}_wickets", f"bowl_{ph}_balls")} for ph in PHASES}
+
+
+def _part_time_bowler(row: dict[str, Any]) -> bool:
+    bowled = sum(row["bowl"][p]["balls"] for p in PHASES)
+    return bowled < PART_TIME * sum(row["bat"][p]["balls"] for p in PHASES)
+
+
+def phase_callouts(rows: list[dict[str, Any]], fam: str = "t20") -> dict[str, Any]:
+    """Each side's powerplay / death hitter and bowler. Not simply the best raw number: see STEADY_BALLS, PART_TIME and REGULAR."""
+    norms = phase_norms(fam)
     out = {}
     for ph in ("pp", "death"):
+        n = norms[ph]
+
+        def hitting(r: dict[str, Any]) -> float:
+            b = r["bat"][ph]
+            return (b["runs"] + STEADY_BALLS * n["bat"]) / (b["balls"] + STEADY_BALLS)
+
+        def bowling(r: dict[str, Any]) -> float:
+            b = r["bowl"][ph]
+            conceded = b["runs"] - WICKET_RUNS * b["wickets"] + STEADY_BALLS * (n["bowl"] - WICKET_RUNS * n["wkt"])
+            return conceded / (b["balls"] + STEADY_BALLS)
         hitters = [r for r in rows if r["bat"][ph]["sr"] is not None and not r["bat"][ph]["small"]]
-        bowlers = [r for r in rows if r["bowl"][ph]["econ"] is not None and not r["bowl"][ph]["small"]]
+        bowlers = [r for r in rows if r["bowl"][ph]["econ"] is not None and not r["bowl"][ph]["small"] and not _part_time_bowler(r)]
+        # those used in this phase regularly; when a side has none, any of its real bowlers
+        bowlers = [r for r in bowlers if r["bowl"][ph]["balls"] >= REGULAR * n["share"] * sum(r["bowl"][p]["balls"] for p in PHASES)] or bowlers
         if hitters:
-            h = max(hitters, key=lambda r: r["bat"][ph]["sr"])
+            h = max(hitters, key=hitting)
             out[f"{ph}_hitter"] = {"name": h["name"], "sr": h["bat"][ph]["sr"], "balls": h["bat"][ph]["balls"]}
         if bowlers:
-            b = min(bowlers, key=lambda r: r["bowl"][ph]["econ"])
+            b = min(bowlers, key=bowling)
             out[f"{ph}_bowler"] = {"name": b["name"], "econ": b["bowl"][ph]["econ"], "wickets": b["bowl"][ph]["wickets"], "balls": b["bowl"][ph]["balls"]}
     return out
 

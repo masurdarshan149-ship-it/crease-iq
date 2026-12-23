@@ -18,9 +18,13 @@
     html.classList.toggle("lx-roomy", S.density === "roomy");
     html.style.fontSize = S.size === 100 ? "" : `${S.size}%`;
     if (picked && S.style === "light" && html.dataset.theme === "dark") $("#theme-btn")?.click();  // the app's own theme switch, only when chosen
+    if (picked && S.style === "light") localStorage.setItem("cwp.theme", '"light"');  // stays light when the phone or computer goes dark
     localStorage.setItem(KEY, JSON.stringify(S));
     paint();
   }
+  // going dark (the moon button, or the device at night) ends the Light mode style: its white cards would sit under white text
+  const leaveLight = () => { if (S.style === "light" && html.dataset.theme === "dark") { S.style = "classic"; apply(); } };
+  new MutationObserver(leaveLight).observe(html, { attributes: true, attributeFilter: ["data-theme"] });
 
   // pause decorative animation while the app is hidden or the window isn't active
   const rest = () => html.classList.toggle("lx-paused", document.hidden || !document.hasFocus());
@@ -97,7 +101,7 @@
   const css = document.createElement("style"); css.textContent = `
   /* Comfortable: softer whites, stronger grey text, less blur / glow / shadow, calm motion */
   html.lx-comfortable, html.lx-light { --blur-k: .35 !important; --glow-k: .35 !important; --tint-k: .7 !important; }
-  html.lx-comfortable:not([data-theme=dark]), html.lx-light { --page: #e9e8e1; --surface: #fbfaf6; --surface-solid: #fbfaf6; --card: #fbfaf6; --muted: #5e5e55;
+  html.lx-comfortable:not([data-theme=dark]), html.lx-light:not([data-theme=dark]) { --page: #e9e8e1; --surface: #fbfaf6; --surface-solid: #fbfaf6; --card: #fbfaf6; --muted: #5e5e55;
     --shadow: 0 1px 2px rgba(40,40,30,.05), 0 6px 16px -12px rgba(40,40,30,.18); --shadow-lg: 0 16px 36px -26px rgba(40,40,30,.28); }
   html.lx-comfortable[data-theme=dark] { --page: #15150f; --surface: #1d1d16; --text: #e4e2d6; --muted: #b8b6a5; --shadow: 0 6px 16px -12px rgba(0,0,0,.5); --shadow-lg: 0 16px 36px -26px rgba(0,0,0,.6); }
   html.lx-calm .hero2 *, html.lx-calm .rhero *, html.lx-calm [class*="glow"], html.lx-calm [class*="orb"], html.lx-calm [class*="shine"] { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
@@ -141,5 +145,5 @@
   .lx-res th, .lx-res td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: right; } .lx-res th:first-child, .lx-res td:first-child { text-align: left; }
   .lx-res th { color: var(--muted); font-weight: 500; }`;
   document.head.append(css);
-  apply(); rest();
+  apply(); leaveLight(); rest();
 })();

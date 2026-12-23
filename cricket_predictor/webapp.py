@@ -1456,7 +1456,7 @@ def phase_stats(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     for side, key, xi_key in (("bat", "batting", "batting_xi"), ("chase", "chasing", "chasing_xi")):
         team = _team_name(app, mode, payload.get(key))
         rows = insights.phase_rows(list(payload.get(xi_key) or [])[:11], team, fmt)
-        out["teams"][side] = {"name": team, "rows": rows, "callouts": insights.phase_callouts(rows)}
+        out["teams"][side] = {"name": team, "rows": rows, "callouts": insights.phase_callouts(rows, fmt)}
     return out
 
 

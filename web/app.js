@@ -3917,10 +3917,10 @@
     $("#phases-body").innerHTML = `
       <div class="seg-tabs" id="phase-side">${[["bat", d.teams.bat.name], ["chase", d.teams.chase.name]].map(([k, l]) => `<button type="button" data-pside="${k}" class="${k === phaseSide ? "active" : ""}">${esc(l)}</button>`).join("")}</div>
       <div class="pc-grid">
-        ${callout(bat, "Fastest in the powerplay", c.pp_hitter?.name, c.pp_hitter && `strike rate ${c.pp_hitter.sr} · ${c.pp_hitter.balls} balls`)}
-        ${callout(bat, "Fastest at the death", c.death_hitter?.name, c.death_hitter && `strike rate ${c.death_hitter.sr} · ${c.death_hitter.balls} balls`)}
-        ${callout(ball, "Tightest in the powerplay", c.pp_bowler?.name, c.pp_bowler && `economy ${c.pp_bowler.econ} · ${c.pp_bowler.wickets} wkts`)}
-        ${callout(ball, "Tightest at the death", c.death_bowler?.name, c.death_bowler && `economy ${c.death_bowler.econ} · ${c.death_bowler.wickets} wkts`)}
+        ${callout(bat, "Best powerplay hitter", c.pp_hitter?.name, c.pp_hitter && `strike rate ${c.pp_hitter.sr} · ${c.pp_hitter.balls} balls`)}
+        ${callout(bat, "Best death hitter", c.death_hitter?.name, c.death_hitter && `strike rate ${c.death_hitter.sr} · ${c.death_hitter.balls} balls`)}
+        ${callout(ball, "Best new-ball bowler", c.pp_bowler?.name, c.pp_bowler && `economy ${c.pp_bowler.econ} · ${c.pp_bowler.wickets} wkts`)}
+        ${callout(ball, "Best death bowler", c.death_bowler?.name, c.death_bowler && `economy ${c.death_bowler.econ} · ${c.death_bowler.wickets} wkts`)}
       </div>
       <h4 class="v-h">Batting · strike rate by phase</h4>
       ${batRows ? `<div class="table-wrap"><table class="acc phase-t"><thead><tr><th>Batter</th><th>${L0}</th><th>${L1}</th><th>${L2}</th></tr></thead><tbody>${batRows}</tbody></table></div>` : `<p class="muted">No batting data for these players.</p>`}
