@@ -22,7 +22,8 @@ kbd.key > svg.ui-ic { width: 1em; height: 1em; margin-right: .2em; }
 .tabs svg.nav-ic { display: block; width: 16px; height: 16px; stroke-width: 1.9; opacity: .72; }
 .tabs a.active svg.nav-ic, .tabs a:hover svg.nav-ic { opacity: 1; }
 @media (min-width: 761px) { .tabs a { gap: 6px; } }
-@media (min-width: 761px) and (max-width: 1240px) { .tabs { gap: 0; } .tabs a { gap: 5px; padding-left: 7px; padding-right: 7px; } .tabs svg.nav-ic { width: 14px; height: 14px; } }
+@media (min-width: 761px) and (max-width: 1320px) { .tabs { gap: 0; } .tabs a { gap: 5px; padding-left: 7px; padding-right: 7px; } .tabs svg.nav-ic { width: 14px; height: 14px; } }
+@media (min-width: 761px) and (max-width: 870px) { .tabs a { padding-left: clamp(2px, calc((100vw - 761px) * .08), 7px); padding-right: clamp(2px, calc((100vw - 761px) * .08), 7px); } }
 @media (min-width: 761px) and (max-width: 1180px) { .tabs a { flex-direction: column; gap: 2px; padding-top: 5px; padding-bottom: 5px; font-size: 0.8rem; border-radius: 12px; } .tabs svg.nav-ic { width: 16px; height: 16px; } }
 @media (max-width: 760px) { html:not(.m-phone) .tabs a { flex-direction: column; gap: 2px; } }
 html.m-phone .tabs a::before { display: none; }

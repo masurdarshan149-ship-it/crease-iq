@@ -1233,7 +1233,11 @@ def players_to_watch(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]
     """Players to watch on each side (read-only): each player's reasons from data the app already has. Recent form
     (last 10 innings / spells), head-to-head with the other XI, record at this ground, powerplay / death strength, and
     recent games against this opponent. A reason needs enough balls; a player with no reason isn't listed.
+    The side batting first is the one defending: only its bowlers are listed, on bowling alone, each with their record
+    against the chasing batters. The chasing side is the mirror: only its batters, on batting alone, v the bowlers.
     payload: {"mode", "format", "batting", "chasing", "batting_xi", "chasing_xi", "venue"}."""
+    from datetime import date, timedelta
+
     from . import insights
 
     mode = app._mode_key(payload.get("mode"))
@@ -1263,57 +1267,77 @@ def players_to_watch(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]
     def outs(n: int) -> str:
         return "never out" if not n else "out once" if n == 1 else f"out {n} times"
 
+    year_ago = (date.today() - timedelta(days=365)).isoformat()
+    recs = {s: {n: (insights.form(n, teams[s]).get(fam) or {}) for n in xis[s]} for s in teams}
+
+    def regular(s: str, name: str, kind: str) -> bool:
+        """Really bowls / bats whatever the squad list says: 5+ spells or innings in the last year, 10+ balls each."""
+        balls = [b.get("balls") or 0 for b in recs[s][name].get(kind, []) if str(b.get("date") or "") >= year_ago]
+        return len(balls) >= 5 and sum(balls) >= 10 * len(balls)
+
+    plays = {"bat": {n for n in xis["bat"] if roles["bat"].get(n) in {"bowl", "all"} or regular("bat", n, "bowling")},   # defending: the bowlers
+             "chase": {n for n in xis["chase"] if roles["chase"].get(n) != "bowl" or regular("chase", n, "batting")}}     # chasing: the batters
+
+    def records(s: str, pid: str) -> tuple[list[dict[str, Any]], float]:
+        """A player's record against each opponent they'll face: the ones they own first, then the ones to fear."""
+        other, mine, theirs = ("chase", "bowler", "batter") if s == "bat" else ("bat", "batter", "bowler")
+        found = []
+        for oname, oid in ids[other].items():
+            if not oid or oname not in plays[other]:
+                continue
+            st = insights._pair_stats(pairs.get(f"{oid}|{pid}" if s == "bat" else f"{pid}|{oid}"))
+            if not st or st["balls"] < 6:
+                continue
+            e = insights.edge(st, fam) if st["balls"] >= 12 else "even"  # too few balls to call it
+            line = f"{st['runs']} off {st['balls']}, {outs(st['outs'])}"
+            text = (f"Has {oname}'s number: {line}" if s == "bat" else f"Has the edge on {oname}: {line}") if e == mine else \
+                f"{oname} is on top: {line}" if e == theirs else f"v {oname}: {line}"
+            found.append(((mine, theirs, "even").index(e), -st["balls"], text))
+        found.sort()
+        return [{"kind": "h2h", "text": t} for _, _, t in found[:3]], 1.5 * sum(1 for f in found if f[0] == 0)
+
     def side(s: str) -> list[dict[str, Any]]:
+        defending = s == "bat"
         other = "chase" if s == "bat" else "bat"
         rows = []
         for name in xis[s]:
             pid, tags, score = ids[s][name], [], 0.0
-            if not pid:
+            if not pid or name not in plays[s]:
                 continue
-            form = (insights.form(name, teams[s]).get(fam) or {})
+            form = recs[s][name]
             bs, ws = form.get("bat_summary") or {}, form.get("bowl_summary") or {}
+            tags, score = records(s, pid)  # head-to-head with the opponents they'll face
             # recent form
-            if bs.get("innings", 0) >= 4 and (bs.get("strike_rate") or 0) >= base["sr"] * 1.1 and (bs.get("average") or 99) >= base["avg"]:
+            if defending:
+                pass  # their batting is over
+            elif bs.get("innings", 0) >= 4 and (bs.get("strike_rate") or 0) >= base["sr"] * 1.1 and (bs.get("average") or 99) >= base["avg"]:
                 tags.append({"kind": "form", "text": f"{bs['runs']} runs in last {bs['innings']}, SR {bs['strike_rate']:.0f}"}); score += 2
             elif bs.get("fifties", 0) >= 2:
                 tags.append({"kind": "form", "text": f"{bs['fifties']} fifties in last {bs['innings']} innings"}); score += 1.5
-            if ws.get("spells", 0) >= 4 and (ws.get("wickets", 0) >= ws["spells"] * 1.5 or ((ws.get("economy") or 99) <= base["econ"] * 0.85 and ws.get("wickets", 0) >= ws["spells"])):
+            if defending and ws.get("spells", 0) >= 4 and (ws.get("wickets", 0) >= ws["spells"] * 1.5 or ((ws.get("economy") or 99) <= base["econ"] * 0.85 and ws.get("wickets", 0) >= ws["spells"])):
                 tags.append({"kind": "form", "text": f"{ws['wickets']} wickets in last {ws['spells']}, economy {ws['economy']}"}); score += 2
-            # head-to-head with the other XI
-            for oname, oid in ids[other].items():
-                if not oid:
-                    continue
-                for raw, as_bat in ((pairs.get(f"{pid}|{oid}"), True), (pairs.get(f"{oid}|{pid}"), False)):
-                    st = insights._pair_stats(raw)
-                    if not st or st["balls"] < 12:
-                        continue
-                    e = insights.edge(st, fam)
-                    if as_bat and e == "batter":
-                        tags.append({"kind": "h2h", "text": f"Has the edge on {oname}: {st['runs']} off {st['balls']}, {outs(st['outs'])}"}); score += 1.5
-                    elif not as_bat and e == "bowler":
-                        tags.append({"kind": "h2h", "text": f"Has {oname}'s number: {outs(st['outs'])} in {st['balls']} balls"}); score += 1.5
             # at this ground
             raw = vtable.get(f"{pid}|{vkey}") if vkey else None
             if raw:
                 v = dict(zip(vfields, raw))
-                if v["innings"] >= 3 and v["balls"] >= 40 and v["runs"] >= 100 and v["outs"] and v["runs"] / v["outs"] >= base["avg"] * 1.2:
+                if not defending and v["innings"] >= 3 and v["balls"] >= 40 and v["runs"] >= 100 and v["outs"] and v["runs"] / v["outs"] >= base["avg"] * 1.2:
                     tags.append({"kind": "venue", "text": f"Strong here: {v['runs']} runs in {v['innings']} innings, avg {v['runs'] / v['outs']:.0f}"}); score += 1.5
-                if v["spells"] >= 3 and v["balls_bowled"] >= 48 and v["wickets"] >= v["spells"] * 1.3:
+                if defending and v["spells"] >= 3 and v["balls_bowled"] >= 48 and v["wickets"] >= v["spells"] * 1.3:
                     tags.append({"kind": "venue", "text": f"Strong here: {v['wickets']} wickets in {v['spells']} spells"}); score += 1.5
             # phase strength
             ph = phases[s].get(name) or {}
             for p in ("pp", "death"):
                 b, w = (ph.get("bat") or {}).get(p) or {}, (ph.get("bowl") or {}).get(p) or {}
-                if b.get("sr") and not b.get("small") and b["sr"] >= base["sr"] * (1.25 if p == "death" else 1.15):
+                if not defending and b.get("sr") and not b.get("small") and b["sr"] >= base["sr"] * (1.25 if p == "death" else 1.15):
                     tags.append({"kind": "phase", "text": f"Dangerous in the {ph_name[p]}: SR {b['sr']:.0f}"}); score += 1
-                if w.get("econ") and not w.get("small") and w["econ"] <= base["econ"] * (1.05 if p == "death" else 0.9):
+                if defending and w.get("econ") and not w.get("small") and w["econ"] <= base["econ"] * (1.05 if p == "death" else 0.9):
                     tags.append({"kind": "phase", "text": f"Tight in the {ph_name[p]}: economy {w['econ']}"}); score += 1
             # recent games against this opponent
             vs = [b for b in form.get("batting", []) if b.get("opponent") == teams[other]]
-            if len(vs) >= 2 and sum(b["runs"] for b in vs) >= len(vs) * base["avg"] * 1.2:
+            if not defending and len(vs) >= 2 and sum(b["runs"] for b in vs) >= len(vs) * base["avg"] * 1.2:
                 tags.append({"kind": "team", "text": f"{sum(b['runs'] for b in vs)} runs in the last {len(vs)} games vs {teams[other]}"}); score += 1
             vw = [b for b in form.get("bowling", []) if b.get("opponent") == teams[other]]
-            if len(vw) >= 2 and sum(b["wickets"] for b in vw) >= len(vw) * 1.5:
+            if defending and len(vw) >= 2 and sum(b["wickets"] for b in vw) >= len(vw) * 1.5:
                 tags.append({"kind": "team", "text": f"{sum(b['wickets'] for b in vw)} wickets in the last {len(vw)} games vs {teams[other]}"}); score += 1
             if tags:
                 bats, bowls = bs.get("innings", 0) >= 3, ws.get("spells", 0) >= 3
@@ -1324,7 +1348,7 @@ def players_to_watch(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]
 
     return {"available": True, "format": fam, "venue": venue.get("name"), "teams": teams,
             "sides": {s: side(s) for s in teams},
-            "note": "From recent form (last 10), head-to-head, this ground and phase records. Chasing / defending splits aren't in the data yet."}
+            "note": "From recent form (last 10), head-to-head, this ground and phase records. Bowlers for the defending side, batters for the chasing side, with their records against each other. Chasing / defending splits aren't in the data yet."}
 
 
 def compare_players(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:

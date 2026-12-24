@@ -338,7 +338,7 @@ select option { background: var(--card); color: var(--text); }
 .country-field select { min-height: 46px; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--accent-text, var(--accent)); cursor: pointer; font-size: 0.8rem; font-weight: 600; }
 .link-btn:hover { text-decoration: underline; }
-.xi-list .role { margin-left: auto; color: var(--faint); font-size: 0.75rem; white-space: nowrap; }
+.xi-list .role { margin-left: auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c7ccd6; vertical-align: middle; flex: none; }
 .dot.found { background: var(--pitch); }
 
@@ -392,7 +392,8 @@ select option { background: var(--card); color: var(--text); }
 .r-winner { display: flex; align-items: center; gap: 14px; font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 8px 0 4px; line-height: 1.05; font-weight: 800; letter-spacing: -0.5px; }
 .prob { margin: 22px 0 8px; }
 .prob-labels, .prob-caption { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
-.prob-caption { font-weight: 500; font-size: 0.75rem; color: var(--faint); text-transform: uppercase; letter-spacing: 1px; margin-top: 6px; }
+.prob-labels span:last-child { text-align: right; }
+.prob-caption { font-weight: 500; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 6px; }
 .prob-bar { display: flex; height: 56px; border-radius: 999px; overflow: hidden; margin-top: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .prob-fill {
   display: flex; align-items: center; padding: 0 18px; min-width: 0; transition: width .9s cubic-bezier(.2,.8,.2,1);
@@ -771,6 +772,7 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
 .data-grid .auto-card { grid-column: 1 / -1; order: 3; }
 .data-card { padding: 24px; display: flex; flex-direction: column; gap: 14px; animation: rise .45s ease both; }
 /* the Data page redraws every 1.5 s while an update runs: no fade-in on those redraws (the cards blinked) */
+#data-body { margin-top: 16px; }
 #data-body.redraw > *, #data-body.redraw .data-grid > * { animation: none; }
 .data-card h2 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .data-card h2 .step-num { width: 28px; height: 28px; }
@@ -779,7 +781,7 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
 .stat small { display: block; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
 .stat b { font-family: var(--num); font-weight: 500; font-size: 1.25rem; }
 .files { list-style: none; padding: 0; margin: 0; font-size: 0.88rem; color: var(--muted); }
-.files li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .action-btn {
   border: 0; border-radius: 999px; padding: 13px 22px; cursor: pointer; font-weight: 700; font-size: 1rem; color: #fff;
   background: linear-gradient(135deg, var(--accent-2), var(--accent)); align-self: flex-start; box-shadow: 0 12px 24px -14px var(--accent);
@@ -1281,6 +1283,10 @@ html[data-theme="dark"] .brand-mark img { filter: none; }  /* the logo keeps its
   .topbar .wordmark-stack { display: block; }
 }
 @media (max-width: 379px) { .topbar .wordmark-stack { height: 24px; } }
+@media (min-width: 761px) and (max-width: 1010px) {  /* tablets: the stacked name, so it never runs under the menu */
+  .topbar .wordmark { display: none; }
+  .topbar .wordmark-stack { display: block; }
+}
 
 /* team logos inside every round/square badge */
 .team-badge.has-logo, .tc-badge.has-logo, .proof-faces i.has-logo {
@@ -1367,8 +1373,8 @@ html[data-theme="dark"] .brand-mark img { filter: none; }  /* the logo keeps its
 .tk-chart { width: 100%; height: auto; margin: 6px 0 14px; }
 .tk-chart .grid { stroke: var(--line); stroke-width: 1; }
 .tk-chart .ref { stroke: var(--clay); stroke-width: 1.5; stroke-dasharray: 5 5; }
-.tk-chart .ref-t { fill: #9a5a22; font-size: 13px; font-weight: 600; }
-.tk-chart text { fill: var(--muted); font-size: 13px; font-family: var(--font); }
+.tk-chart .ref-t { fill: #9a5a22; font-size: 13px; font-weight: 600; } html[data-theme="dark"] .tk-chart .ref-t { fill: #e09a5c; }
+.tk-chart text { stroke: none; fill: var(--muted); font-size: 13px; font-family: var(--font); }
 .tk-chart .run { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
 .tk-chart circle.ok { fill: var(--good); stroke: #fff; stroke-width: 1.5; }
 .tk-chart circle.no { fill: var(--bad); stroke: #fff; stroke-width: 1.5; }
@@ -1718,6 +1724,7 @@ html.no-glass .hero-shine { display: none; }
 html.no-glass .hero-wash { animation: none; }
 html.no-glass .hero2-copy, html.no-glass .float-card, html.no-glass .proof { animation: none; }
 html.no-glass .hero2-copy { background: linear-gradient(135deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .72)); }
+html[data-theme="dark"].no-glass .hero2-copy { background: linear-gradient(135deg, rgba(24, 24, 15, .92), rgba(24, 24, 15, .82)); }  /* white text needs a dark card */
 @media (prefers-reduced-motion: reduce) { html:not(.full-motion) .hero-wash, html:not(.full-motion) .hero-light, html:not(.full-motion) .hero-shine,
   html:not(.full-motion) .hero2-copy, html:not(.full-motion) .proof { animation: none !important; } }
 
@@ -2595,7 +2602,7 @@ html[data-theme="dark"] .rp-tag.new { color: #e6cf86; }
 }
 /* seven menu items now: keep each on one line, and tighten them on mid-width screens */
 .tabs a { white-space: nowrap; }
-@media (min-width: 761px) and (max-width: 1240px) { .tabs { gap: 2px; } .tabs a { padding-left: 10px; padding-right: 10px; font-size: 0.86rem; } }
+@media (min-width: 761px) and (max-width: 1320px) { .tabs { gap: 2px; } .tabs a { padding-left: 10px; padding-right: 10px; font-size: 0.86rem; } }
 
 /* replay verdict: what the model said, the real result, right or wrong (16 Nov 2026) */
 .rp-verdict { margin-top: 14px; border: 1px solid var(--g2-edge, var(--line)); border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--card) 70%, transparent); }
@@ -2698,7 +2705,7 @@ html[data-theme="dark"] .rp-tag.new { color: #e6cf86; }
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .trust[hidden] { display: none; }
 .trust b { padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .06em; color: #fff; }
-.trust.strong b { background: #2f8a3b; } .trust.lean b { background: #c98a08; } .trust.tossup b { background: #6b6b60; }
+.trust.strong b { background: #2f8a3b; } .trust.lean b { background: #946200; } .trust.tossup b { background: #6b6b60; }
 .trust span { opacity: .92; }
 .trust i { font-style: normal; font-size: 0.7rem; opacity: .75; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
 #server-watch { display: block; margin-top: 4px; font-style: normal; font-size: 0.85em; opacity: .8; }
@@ -3452,6 +3459,7 @@ html.motion-off .hist-item.cheer-strong .hist-pct::after { display: none; }
 
 /* ---- History: right by stage, three pies (27 Nov 2026; app.js stagePiesHTML) */
 .stage-pies h2 { margin: 0 0 4px; }
+.stage-pies + .score-card, #innings-trial + #ax { margin-top: 18px; }
 .stage-pie-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 10px 0; }
 .stage-pie { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 14px 10px; border-radius: 16px; background: var(--ink-1); }
 .stage-pie svg { width: 128px; height: 128px; flex: none; stroke: none; }
@@ -3487,7 +3495,8 @@ html:not(.full-motion) .float-card { animation: rise .6s ease both; }
 html:not(.full-motion) .rhero.revealing .rh-glass { animation: rh-in .75s var(--spring) both; }
 html:not(.full-motion) .rhero.revealing.lvl-strong .rh-glass { animation: rh-in-strong .85s var(--spring) both; }
 html:not(.full-motion) .rhero.revealing.lvl-tossup .rh-glass { animation: rh-in-soft .7s var(--ease-out) both; }
-.animation-settings { margin-bottom: 16px; }
+.animation-settings { margin-bottom: 16px; padding: 20px 24px; }
+@media (max-width: 760px) { .animation-settings { padding: 16px; } .files { font-size: 0.8rem; } }
 .motion-panel, .opening-controls { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .motion-panel > div:first-child { flex: 1 1 320px; }
 .motion-panel .seg-tabs { margin-bottom: 0; }
@@ -3558,7 +3567,7 @@ html.m-phone .ag-nums b { font-size: 2.3rem; }
 .pc-sum-check .pc-dot, .pc-check > .pc-dot { background: #c98a12; }
 .pc-sum-missing .pc-dot, .pc-missing > .pc-dot { background: var(--bad); }
 .pc-new > .pc-dot { background: var(--line-strong); }
-.pc-amber { color: #a06d0c; font-weight: 600; }
+.pc-amber { color: #a06d0c; font-weight: 600; } html[data-theme="dark"] .pc-amber { color: #e0ab45; }
 .pc-red { color: var(--bad); font-weight: 600; }
 .pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 0 14px; }
 .pc-grid h4 { margin: 6px 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
@@ -3746,6 +3755,7 @@ ul.rw-recent { padding-left: 18px; margin: 4px 0 0; }
   .ax-col { fill: var(--c1); opacity: .45; } .ax-said { stroke: var(--text); stroke-width: 1.5; opacity: .8; }
   .ax-note { font-size: .76rem; color: var(--muted); margin: 8px 0 0; }
   .ax-k { display: inline-block; width: 12px; height: 8px; vertical-align: 0; margin: 0 3px 0 0; } .ax-k-col { background: var(--c1); opacity: .45; } .ax-k-said { border-top: 1.5px solid var(--text); height: 0; }
+  .ax-leg-i { white-space: nowrap; margin-right: 6px; }
   .ax-legend { font-size: .76rem; color: var(--muted); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .ax-sq-k { display: inline-block; width: 8px; height: 8px; } .ax-ci-k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 8px; }
   .ax-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }

@@ -75,7 +75,7 @@
     rows.forEach((r, i) => {
       const bh = 22 * r.brk.n / maxN;
       s += `<rect x="${x(i) - 5}" y="${H - pad.b + 26 - bh}" width="10" height="${bh}" class="ax-nbar"/>`;
-      if (i % Math.ceil(n / Math.max(4, Math.floor(W / 62))) === 0) s += `<text x="${x(i)}" y="${H - pad.b + 14}" class="ax-lab" text-anchor="middle">${MON[+r.month.slice(5) - 1]}${r.month.slice(5) === "01" || i === 0 ? ` ${r.month.slice(2, 4)}` : ""}</text>`;
+      if (i % Math.ceil(n / Math.max(4, Math.floor(W / 62))) === 0) s += `<text x="${x(i)}" y="${H - pad.b + 14}" class="ax-lab" text-anchor="${x(i) > W - 24 ? "end" : "middle"}">${MON[+r.month.slice(5) - 1]}${r.month.slice(5) === "01" || i === 0 ? ` ${r.month.slice(2, 4)}` : ""}</text>`;
       const line2 = (c, lab) => `${lab}: ${c.right} of ${c.n} right (${c.pct.toFixed(1)}%)${c.n < MIN ? "" : `, likely ${c.lo.toFixed(0)}–${c.hi.toFixed(0)}%`}`;
       const tipTxt = `<b>${fd(r.month)}</b><br>${line2(r.pre, "Before the match")}<br>${line2(r.brk, "Innings break")}${r.brk.n < MIN ? `<br>only ${r.brk.n} matches: too few to judge` : ""}`;
       [["pre", C2], ["brk", C1]].forEach(([k, col]) => { const c = r[k], few = c.n < MIN;
@@ -134,7 +134,7 @@
       s += `<g tabindex="0" data-tip="${esc(`<b>${esc(r.label)}</b><br>trained ${fd(r.trained_at)} · data to ${fd(r.data_through)}<br>${acc.toFixed(1)}% at the innings break, ${r.test_matches} test matches<br>likely ${lo.toFixed(0)}–${hi.toFixed(0)}%`)}"
         aria-label="${esc(`${r.label}: ${acc.toFixed(1)}%`)}"><circle cx="${x(i)}" cy="${y(acc)}" r="3" fill="${C1}"/></g>`;
       const lab = fd(r.trained_at).replace(/ 20(\d\d)$/, " ’$1");
-      if ((i === 0 || i % Math.ceil(n / Math.max(3, Math.floor(W / 110))) === 0) && lab !== lastLab) lastLab = lab, s += `<text x="${x(i)}" y="${Hh - 10}" class="ax-lab" text-anchor="middle">${fd(r.trained_at).replace(/ 20(\d\d)$/, " ’$1")}</text>`; });
+      if ((i === 0 || i % Math.ceil(n / Math.max(3, Math.floor(W / 110))) === 0) && lab !== lastLab) lastLab = lab, s += `<text x="${x(i)}" y="${Hh - 10}" class="ax-lab" text-anchor="${x(i) > W - 34 ? "end" : "middle"}">${fd(r.trained_at).replace(/ 20(\d\d)$/, " ’$1")}</text>`; });
     return `<svg viewBox="0 0 ${W} ${Hh}" class="ax-svg" role="img" aria-label="Innings-break accuracy of each model version">${s}</svg>`;
   }
   function t20iCompare() {
@@ -175,7 +175,7 @@
     return `<p class="ax-dataset"><b>Backtest</b> · past matches the model never trained on · tested ${esc(fd(r.test_period.split(" to ")[0]))} to ${esc(fd(r.data_through))}
         · trained on matches before ${esc(fd(r.split.train.label.replace("before ", "")))}, tuned on ${esc(r.split.validation.label)} · model of ${esc(fd(r.trained_at))}</p>
       <div class="ax-kpis">${kpi("Before the match", pre.accuracy, pre.matches)}${kpi("During the 1st innings", mid.accuracy, mid.matches, "every over")}${kpi("Innings break", brk.accuracy, brk.matches)}${kpi("Live chase", chs.accuracy, chs.matches, "every ball")}</div>
-      <section class="ax-card"><header><h3>By competition</h3><span class="ax-legend"><i class="ax-sq-k" style="background:${C2}"></i>Before the match <i class="ax-ci-k" style="background:${C1}"></i>Innings break · lines show the likely range</span></header>
+      <section class="ax-card"><header><h3>By competition</h3><span class="ax-legend"><span class="ax-leg-i"><i class="ax-sq-k" style="background:${C2}"></i> Before the match</span> <span class="ax-leg-i"><i class="ax-ci-k" style="background:${C1}"></i> Innings break</span> <span>Lines show the likely range</span></span></header>
         <div class="ax-chart" data-chart="comp"></div><p class="ax-note">Where the two ranges overlap, the difference may be luck. IPL before the match is close to a coin toss (the dashed line).</p></section>
         <section class="ax-card"><header><h3>Month by month</h3><div class="ax-chips" role="group" aria-label="Competition">${comps.map((c) => `<button type="button" class="ax-chip${S.comp === c ? " on" : ""}" data-xcomp="${c}">${c}</button>`).join("")}</div></header>
           <div class="ax-chart" data-chart="month"></div><p class="ax-note"><span class="ax-sq-k" style="background:${C2}"></span> before the match · <span class="ax-ci-k" style="background:${C1};margin-left:2px"></span> innings break · ${esc(fd(D.from))} to ${esc(fd(D.to))}.

@@ -157,7 +157,7 @@
   .mw-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .mw-role { color: var(--muted); font-size: .74rem; }
   .mw-flag { margin-left: auto; font-size: .7rem; padding: 1px 8px; border-radius: 999px; color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent); }
   .mw-tags { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: .8rem; }
-  .mw-tags i { font-style: normal; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-right: 6px; }
+  .mw-tags i { font-style: normal; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-right: 6px; } html[data-theme="dark"] .mw-tags i { color: #d9b765; }
   .mw-none { color: var(--muted); font-size: .82rem; }
   body.mm-on { overflow: hidden; }
   .mm { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; overflow: auto; background: #0e100b; color: #f1eee2;

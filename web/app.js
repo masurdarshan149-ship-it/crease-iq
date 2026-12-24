@@ -1970,8 +1970,8 @@
     const inp = $("#par-input");
     if (document.activeElement !== inp) inp.value = state.par || "";
     $("#par-note").textContent = state.par ? `Your own par (model says ${modelPar()}): used by the win %, the chase and the projected score`
-      : state.pitch !== "balanced" ? `${PITCH[state.pitch][0]} pitch: ${autoPar()} × ${PITCH[state.pitch][1]} (${v[`par_${state.format}_note`]})`
-      : v[`par_${state.format}_note`];
+      : state.pitch !== "balanced" ? `${PITCH[state.pitch][0]} pitch: ${autoPar()} × ${PITCH[state.pitch][1]} (${String(v[`par_${state.format}_note`] ?? "").replace(/\d{4}-\d{2}-\d{2}/, (d) => fd(d))})`
+      : String(v[`par_${state.format}_note`] ?? "").replace(/\d{4}-\d{2}-\d{2}/, (d) => fd(d));
     inp.placeholder = String(modelPar());
   }
   // Strong / Lean / Toss-up, with how often that level was right in unseen matches at this stage (scripts/trust_levels.py)
@@ -4230,7 +4230,7 @@
         <b>Status: ${esc(c.verdict_text || "Insufficient verified matches")}</b>${stats}${prov}</li>`;
     }).join("");
     const leg = rw.legacy?.n ? `<p class="muted small">Earlier trial (no XIs stored, kept apart): ${rw.legacy.right}/${rw.legacy.n} right, log loss ${rw.legacy.log_loss}.</p>` : "";
-    const recent = (rw.records || []).slice(0, 8).map((r) => `<li><span class="n">${esc(r.day)}</span> ${esc(r.batting)} v ${esc(r.chasing)} · ${esc(rw.stages[r.stage] || r.stage)} · ${esc(r.batting)} ${Math.round(r.p_app * 100)}% · ${esc(r.origin)} · ${esc(RW_STATUS[r.status] || r.status)}${r.won != null && ["ok", "provisional"].includes(r.status) ? ((r.p_app >= 0.5) === r.won ? " ✓" : " ✗") : ""}</li>`).join("");
+    const recent = (rw.records || []).slice(0, 8).map((r) => `<li><span class="n">${esc(fd(r.day))}</span> ${esc(r.batting)} v ${esc(r.chasing)} · ${esc(rw.stages[r.stage] || r.stage)} · ${esc(r.batting)} ${Math.round(r.p_app * 100)}% · ${esc(r.origin)} · ${esc(RW_STATUS[r.status] || r.status)}${r.won != null && ["ok", "provisional"].includes(r.status) ? ((r.p_app >= 0.5) === r.won ? " ✓" : " ✗") : ""}</li>`).join("");
     body.innerHTML = `${counts}
       ${rows.length ? `<div class="table-wrap"><table class="acc"><thead><tr><th>Genuine matches</th><th>${VN.app}</th><th>${VN.first_innings}</th><th>${VN.chase_start}</th><th>${VN.challenger}</th><th>${VN.previous_model}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
         <p class="muted small">Right / matches with the 95% range; lower log loss and Brier are better; the calibration gap is how far "said" was from "happened" on average. Few matches means wide ranges.</p>` : `<p class="muted small">No genuine match has a result yet.</p>`}
@@ -4915,14 +4915,14 @@
     const tl = t.timeline || [];
     let chart = `<p class="muted small">The chart appears once two predictions have been checked.</p>`;
     if (tl.length >= 2) {
-      const W = 1180, H = 230, padL = 40, padR = 12, padT = 14, padB = 26;
+      const W = 1180, H = 230, padL = 48, padR = 12, padT = 14, padB = 26;
       const x = (i) => padL + (i / (tl.length - 1)) * (W - padL - padR);
       const y = (v) => padT + (1 - v / 100) * (H - padT - padB);
       const line = tl.map((p, i) => `${x(i).toFixed(1)},${y(p.pct).toFixed(1)}`).join(" ");
       const ref = t.model_pct?.innings_break;
       chart = `<svg class="tk-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your running hit rate">
         ${[0, 50, 100].map((v) => `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`).join("")}
-        ${ref ? `<line x1="${padL}" x2="${W - padR}" y1="${y(ref)}" y2="${y(ref)}" class="ref"/><text x="${W - padR}" y="${y(ref) - 5}" text-anchor="end" class="ref-t">model at the innings break ${ref}%</text>` : ""}
+        ${ref ? `<line x1="${padL}" x2="${W - padR}" y1="${y(ref)}" y2="${y(ref)}" class="ref"/><text x="${W - padR}" y="${y(ref) + 18}" text-anchor="end" class="ref-t">dashed line: model at the innings break, ${ref}%</text>` : ""}
         <polyline points="${line}" class="run"/>
         ${tl.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.pct).toFixed(1)}" r="4" class="${p.right ? "ok" : "no"}"><title>${esc(fd(p.date))}: ${p.right ? "right" : "wrong"} · running ${p.pct}%</title></circle>`).join("")}
         <text x="${padL}" y="${H - 6}">1st</text><text x="${W - padR}" y="${H - 6}" text-anchor="end">${tl.length}th checked</text>
