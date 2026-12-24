@@ -1,4 +1,4 @@
-/* Crease IQ · V2. The desktop file shows the first pose while Python starts.
+/* InningsMind · V2. The desktop file shows the first pose while Python starts.
    In the app, a transparent canvas reveals the actual page under the bat.
    Nothing runs between openings. All artwork is local and procedural. */
 (() => {
@@ -20,15 +20,34 @@
   // "Created by": a still page element beside the canvas. It fades in as the run-up starts and stays for the whole scene;
   // the round window that opens at the bat wipes it away together with the stadium.
   const credit = dialog.querySelector(".dm-credit--intro"), CREDIT_ON = .1;
-  let creditBox = null;
-  const creditOn = (on) => { credit?.classList.toggle("is-on", on); if (credit && !on) { credit.style.maskImage = ""; creditBox = null; } };
+  // The logo and name are a page element too, so they are as sharp as the screen (the scene itself is a 720p or 1080p
+  // picture stretched to fit). Same place and size in the scene as before: they follow the window's shape.
+  const brand = dialog.querySelector(".intro-brand");
+  function placeBrand() {
+    if (!brand) return;
+    const w = innerWidth, h = innerHeight, q = Math.max(0, Math.min((w / h - .83) / .57, 1)), slim = 1 - q * q * (3 - 2 * q);
+    const scale = Math.min(h / 880, w / 500) * (1.03 - .12 * slim);
+    brand.style.width = `${(600 * scale).toFixed(1)}px`;
+    brand.style.top = `${(h * (.854 - .05 * slim) - 45 * scale).toFixed(1)}px`;
+    wipeBoxes.clear();
+  }
+  const wipeBoxes = new Map();
+  const creditOn = (on) => {
+    credit?.classList.toggle("is-on", on);
+    if (!on) { for (const el of [credit, brand]) if (el) el.style.maskImage = ""; wipeBoxes.clear(); }
+  };
   // hole: the window's centre and radius as shares of the screen's width, height and height
   function creditWipe([x, y, r]) {
-    if (!credit) return;
-    const box = creditBox ||= credit.getBoundingClientRect(), R = r * innerHeight, X = x * innerWidth - box.left, Y = y * innerHeight - box.top;
-    if (Math.hypot(Math.max(-X, X - box.width, 0), Math.max(-Y, Y - box.height, 0)) > R) return;   // not there yet
-    credit.style.maskImage = `radial-gradient(circle at ${X.toFixed(1)}px ${Y.toFixed(1)}px, transparent ${R.toFixed(1)}px, #000 ${(R + 1).toFixed(1)}px)`;
+    for (const el of [credit, brand]) {
+      if (!el) continue;
+      if (!wipeBoxes.has(el)) wipeBoxes.set(el, el.getBoundingClientRect());
+      const box = wipeBoxes.get(el), R = r * innerHeight, X = x * innerWidth - box.left, Y = y * innerHeight - box.top;
+      if (Math.hypot(Math.max(-X, X - box.width, 0), Math.max(-Y, Y - box.height, 0)) > R) continue;   // not there yet
+      el.style.maskImage = `radial-gradient(circle at ${X.toFixed(1)}px ${Y.toFixed(1)}px, transparent ${R.toFixed(1)}px, #000 ${(R + 1).toFixed(1)}px)`;
+    }
   }
+  placeBrand();
+  addEventListener("resize", placeBrand);
   const systemStill = matchMedia("(prefers-reduced-motion: reduce)");
   let ready = false;
   let resume = null;
@@ -954,23 +973,6 @@ onmessage = ({ data }) => {
     }
 
 
-    function identity(x,y,scale,t){
-     go(x,y,0,scale,scale);
-     // inlaid gold IQ tag and engraved end rules
-     lettering("Crease",-26,15,56,"#faf2d9",-1.9,750,"Bahnschrift",.91);
-     rect(60,-24,60,47,lg(60,-15,120,15,'#f8df9c','#d8b56b'),11);
-     const shine=lerp(18,156,step(1.08,2.7,t));
-     c.save();c.beginPath();c.roundRect(60,-24,60,47,11);c.clip();
-     rect(60,-24,60,47,lg(shine-13,-7,shine+13,6,'#fffde500','#fff8ce80','#fff8ce00'));back();
-     lettering("IQ",90,11,33,'#112b25',-1,800,'Bahnschrift',.96);
-     for(let sign of [1,-1]){
-      go(0,0,0,sign,1);c.globalAlpha=.62+.38*step(0,.92,t);
-      line([[136,1],[237,1]],lg(136,0,237,0,'#d7bc74c9','#d7bc7400'),1.5);
-      poly([[135,-2.5],[138,1],[135,4.5],[132,1]],'#d7bc74');back()
-     }
-     lettering("MATCH INTELLIGENCE",3,54,13,'#d3d7b5',4.6,600,'Segoe UI');back()
-    }
-
     // Project the moving limbs on the turf beneath the two banks of lamps.
     function castShadow(p,isBat){
      const h=p.h,foot=p.foot||p.front,fore=p.fore||p.rear;
@@ -1094,7 +1096,6 @@ onmessage = ({ data }) => {
      rect(0,0,W,H,fixed.foot);
      rect(0,0,W,H,fixed.vignette);
      c.save();c.globalAlpha=.43;c.fillStyle=fixed.grain;c.fillRect(0,0,W,H);back();
-     identity(W*.5,H*(.854-.05*slim),Math.min(H/880,W/500)*lerp(1.03,.91,slim),t);
     }
 
     function drawFrame(t){

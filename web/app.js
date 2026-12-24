@@ -1,4 +1,4 @@
-/* Crease IQ: single-page UI (no build step, no dependencies). */
+/* InningsMind: single-page UI (no build step, no dependencies). */
 (() => {
   "use strict";
 
@@ -103,7 +103,7 @@
     } catch (err) {  // no answer at all: the server isn't running (or is still starting)
       const bar = document.getElementById("server-down"); if (bar) bar.hidden = false;
       watchServer();
-      throw new Error("the Crease IQ server isn't running");
+      throw new Error("the InningsMind server isn't running");
     }
     const bar = document.getElementById("server-down"); if (bar && !bar.hidden) bar.hidden = true;
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
@@ -271,7 +271,6 @@
     document.documentElement.dataset.mode = mode;
     $$(".mode-switch button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     $("#predict-eyebrow").textContent = mode === "ipl" ? "IPL 2026 · T20 & ODI" : "International cricket · T20 & ODI";
-    $("#brand-sub").textContent = mode === "ipl" ? "Match intelligence · IPL" : "Match intelligence · International";
     applyPhotos();
     loadTopTeams(mode); renderScorecard();
     try {
@@ -761,6 +760,16 @@
       file: `prediction-${r.batting_code || "team"}-v-${r.chasing_code || "team"}`,
     };
   }
+  // the InningsMind name (drawn lettering) and logo for the share pictures
+  const BRAND_NAME = { first: "M0 120L0 0L42 0L42 120ZM51 120L51 0L93.8 0L124.4 67.2L124.4 0L163 0L163 120L120.2 120L89.6 52.8L89.6 120ZM172 120L172 0L214.8 0L245.4 67.2L245.4 0L284 0L284 120L241.2 120L210.6 52.8L210.6 120ZM293 120L293 0L335 0L335 120ZM344 120L344 0L386.8 0L417.4 67.2L417.4 0L456 0L456 120L413.2 120L382.6 52.8L382.6 120ZM586.8 55.2A61 61 0 1 1 584.8 43.8L544.1 43.8A22.6 27 0 1 0 527.2 87L527.2 55.2ZM685 0L634.5 0A38.5 38.5 0 0 0 634.5 77.1L651.5 77.1A4.4 4.4 0 0 1 651.5 85.8L599 85.8L599 120L651.5 120A38.5 38.5 0 0 0 651.5 42.9L634.5 42.9A4.4 4.4 0 0 1 634.5 34.2L685 34.2Z", second: "M704 120L704 0L754.4 0L779 64.8L803.6 0L854 0L854 120L812 120L812 57.6L790.8 120L767.2 120L746 57.6L746 120ZM863 120L863 0L905 0L905 120ZM914 120L914 0L956.8 0L987.4 67.2L987.4 0L1026 0L1026 120L983.2 120L952.6 52.8L952.6 120ZM1035 120L1035 0L1087 0A60 60 0 0 1 1087 120ZM1074.9 87.6L1081.1 87.6A24.8 27.6 0 0 0 1081.1 32.4L1074.9 32.4Z", ratio: 1172 / 122 };
+  const loadPicture = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  function drawBrandName(ctx, x, y, height) {  // x, y: top left corner
+    const k = height / 122;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.transform(1, 0, -0.1944, 1, 23.3, 1);
+    ctx.fillStyle = "#fbf4e4"; ctx.fill(new Path2D(BRAND_NAME.first));
+    ctx.fillStyle = "#ff6a4d"; ctx.fill(new Path2D(BRAND_NAME.second), "evenodd");
+    ctx.restore();
+  }
   async function drawCard(kind) {
     const c = cardData(kind); if (!c) return null;
     try { await document.fonts.ready; } catch { /* fonts API unavailable */ }
@@ -786,16 +795,10 @@
     const wash = ctx.createLinearGradient(0, 0, CARD_W, 0);
     wash.addColorStop(0, "rgba(46,46,34,0.94)"); wash.addColorStop(0.55, "rgba(46,46,34,0.72)"); wash.addColorStop(1, "rgba(46,46,34,0.35)");
     ctx.fillStyle = img ? wash : "#2e2e22"; ctx.fillRect(0, 0, CARD_W, HEAD);
-    // brand mark: stumps in an olive tile
-    rr(ctx, 60, 58, 76, 76, 20); ctx.fillStyle = "#c9cab3"; ctx.fill();
-    ctx.fillStyle = "#2e2e22";
-    for (const x of [82, 98, 114]) { rr(ctx, x - 3, 80, 6, 38, 3); ctx.fill(); }
-    rr(ctx, 76, 72, 44, 6, 3); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.textBaseline = "alphabetic";
-    ctx.font = `800 54px ${CONDENSED}`; ctx.fillText("Crease", 160, 112);
-    const cw = ctx.measureText("Crease").width;
-    rr(ctx, 160 + cw + 10, 74, 62, 42, 10); ctx.fillStyle = "#c9cab3"; ctx.fill();
-    ctx.fillStyle = "#2e2e22"; ctx.font = `800 30px ${CONDENSED}`; ctx.fillText("IQ", 160 + cw + 22, 106);
+    const logo = await loadPicture("/static/icons/inningsmind-logo.png");
+    if (logo) ctx.drawImage(logo, 54, 58, 84, 84);
+    ctx.textBaseline = "alphabetic";
+    drawBrandName(ctx, 160, 74, 42);
     ctx.fillStyle = "rgba(255,255,255,.82)"; fitFont(ctx, c.meta, 500, 26, SANS, CARD_W - 160 - 60); ctx.fillText(c.meta, 160, 158);
     ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = `700 20px ${SANS}`;
     ctx.fillText(c.kind === "chase" ? "LIVE CHASE PREDICTION" : "MATCH PREDICTION", 160, 200);
@@ -943,11 +946,10 @@
     }
     // wordmark
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    ctx.font = `800 64px ${CONDENSED}`; const cw = ctx.measureText("Crease").width;
-    const wx = W / 2 - (cw + 90) / 2;
-    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.fillText("Crease", wx, 262);
-    rr(ctx, wx + cw + 14, 220, 74, 50, 12); ctx.fillStyle = "#c9cab3"; ctx.fill();
-    ctx.fillStyle = "#2e2e22"; ctx.font = `800 36px ${CONDENSED}`; ctx.fillText("IQ", wx + cw + 29, 258);
+    const logo = await loadPicture("/static/icons/inningsmind-logo.png");
+    const nameH = 50, nameW = nameH * BRAND_NAME.ratio, logoW = logo ? 92 : 0, brandX = (W - nameW - (logo ? logoW + 22 : 0)) / 2;
+    if (logo) ctx.drawImage(logo, brandX, 194, logoW, logoW);
+    drawBrandName(ctx, brandX + (logo ? logoW + 22 : 0), 215, nameH);
     ctx.textAlign = "center"; ctx.fillStyle = faint; ctx.font = `700 24px ${SANS}`;
     ctx.fillText(c.kind === "chase" ? "LIVE CHASE PREDICTION" : "MATCH PREDICTION", W / 2, 318);
     // the winner's crest in a ring filled to the chance
@@ -1025,14 +1027,14 @@
       if (action === "story") {  // share straight to a status / story where the phone can; otherwise save it
         const file = new File([blob], name, { type: "image/png" });
         let shared = false;
-        try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Crease IQ" }); shared = true; } }
+        try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "InningsMind" }); shared = true; } }
         catch (err) { if (err && err.name === "AbortError") return; }
         if (!shared) { downloadBlob(blob, name); toast("Story image saved to your downloads"); }
         return;
       }
       if (action === "share") {
         const file = new File([blob], name, { type: "image/png" });
-        try { await navigator.share({ files: [file], title: "Crease IQ", text: `${card.data.headline}: ${card.data.sub || card.data.eyebrow}` }); }
+        try { await navigator.share({ files: [file], title: "InningsMind", text: `${card.data.headline}: ${card.data.sub || card.data.eyebrow}` }); }
         catch (err) { if (err && err.name !== "AbortError") { downloadBlob(blob, name); toast("Sharing isn't available here, so the image was downloaded instead."); } }
         return;
       }
@@ -5936,14 +5938,14 @@
       if (!items.length) { toast("Nothing saved yet"); return; }
       const day = new Date().toISOString().slice(0, 10);
       const blob = new Blob([JSON.stringify({ app: "crease-iq", saved: new Date().toISOString(), items }, null, 1)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `crease-iq-history-${day}.json`;
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `inningsmind-history-${day}.json`;
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast(`Saved ${items.length} prediction${items.length === 1 ? "" : "s"} to a file`);
     });
     $("#hist-load").addEventListener("change", async (e) => {
       const file = e.target.files[0]; e.target.value = ""; if (!file) return;
       let data;
-      try { data = JSON.parse(await file.text()); } catch { toast("That file isn't a Crease IQ history file"); return; }
+      try { data = JSON.parse(await file.text()); } catch { toast("That file isn't an InningsMind history file"); return; }
       const incoming = (Array.isArray(data) ? data : data?.items || [])
         .filter((x) => x && typeof x === "object" && typeof x.timestamp === "string" && x.batting_first_team && x.chasing_team);
       if (!incoming.length) { toast("No saved predictions in that file"); return; }
@@ -6000,7 +6002,7 @@
   $("#server-retry").addEventListener("click", () => location.reload());
   if (PUBLIC) {
     const bar = $("#server-down");
-    bar.querySelector("b").textContent = "Crease IQ is waking up or busy.";
+    bar.querySelector("b").textContent = "InningsMind is waking up or busy.";
     bar.querySelector("span").textContent = "The free server sleeps when nobody has used it for a while. Give it a minute, then try again.";
   }
   applyLook(); loadSettings();
@@ -6719,7 +6721,7 @@
       run(b.dataset.lc === "fetch" ? { fetch: true } : { look: true });
     });
   })();
-  // installable app (Edge/Chrome: "Install Crease IQ"); the service worker only exists on localhost/https
+  // installable app (Edge/Chrome: "Install InningsMind"); the service worker only exists on localhost/https
   if ("serviceWorker" in navigator && (location.protocol === "https:" || ["127.0.0.1", "localhost"].includes(location.hostname))) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
@@ -6811,7 +6813,7 @@
     const home = $("#view-home");
     if (home) {
       const firstExtra = $("#home-search"); const lastExtra = home.querySelector(".benefits");
-      if (firstExtra && lastExtra) fold(run(firstExtra, lastExtra), "More from Crease IQ", "Accuracy, top teams, how it works");
+      if (firstExtra && lastExtra) fold(run(firstExtra, lastExtra), "More from InningsMind", "Accuracy, top teams, how it works");
     }
     // ---- Predict: compact header with the step title and a progress bar; steps open one at a time
     const form = $("#predict-form");

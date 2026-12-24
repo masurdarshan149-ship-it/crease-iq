@@ -63,8 +63,8 @@ html[data-theme="dark"] .tip { background: #ecebe1; color: #18180f; }
 .tip[hidden] { display: none; }
 
 /* the opening's 0.8 s fade-in is part of the opening itself, which plays every time by choice */
-html #opening canvas { transition-duration: .8s !important; }
-html #opening.fade-in canvas { transition-duration: 0s !important; }
+html #opening :is(canvas, .intro-brand) { transition-duration: .8s !important; }
+html #opening.fade-in :is(canvas, .intro-brand) { transition-duration: 0s !important; }
 
 /* ---- reduced motion: when the device asks for less motion (or Animations is Off), stop everything that moves ---- */
 @media (prefers-reduced-motion: reduce) {

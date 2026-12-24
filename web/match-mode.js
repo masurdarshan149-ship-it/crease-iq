@@ -92,7 +92,7 @@
   function draw() {
     const b = M.body, r = M.res;
     if (!b || !r) {
-      ov.innerHTML = `<div class="mm-bar"><span class="mm-brand">Crease IQ · Match mode</span><span></span><button type="button" class="mm-exit" data-mm-exit>${ui("close")}Exit <kbd>Esc</kbd></button></div>
+      ov.innerHTML = `<div class="mm-bar"><span class="mm-brand">InningsMind · Match mode</span><span></span><button type="button" class="mm-exit" data-mm-exit>${ui("close")}Exit <kbd>Esc</kbd></button></div>
         <div class="mm-empty"><p>Start the chase on the Predict page (pick the teams and press a ball), then open Match mode again.</p></div>`;
       return;
     }
@@ -106,7 +106,7 @@
     const recent = M.balls.slice(-12);
     const side = (code, name, pct, role) => `<div class="mm-team">${badge(code)}<div><span class="mm-tname">${esc(name)}</span><span class="mm-role">${role}</span></div><b class="mm-pct">${pct}%</b></div>`;
     const w = M.watch?.available ? M.watch : null;
-    ov.innerHTML = `<div class="mm-bar"><span class="mm-brand">Crease IQ · ${b.format === "odi" ? "ODI" : b.mode === "ipl" ? "IPL" : "T20I"} chase</span>
+    ov.innerHTML = `<div class="mm-bar"><span class="mm-brand">InningsMind · ${b.format === "odi" ? "ODI" : b.mode === "ipl" ? "IPL" : "T20I"} chase</span>
         <span class="mm-trust t-${esc(t.level || "")}" title="${esc(t.right_pct ? `Right ${t.right_pct}% of ${t.matches} test matches ${t.stage_text || ""}` : "")}">${esc(t.label || "")}</span>
         <span class="mm-acts"><button type="button" class="mm-ghost" data-mm-fs>${document.fullscreenElement ? `${ui("minimize")}Exit fullscreen` : `${ui("maximize")}Fullscreen`}</button><button type="button" class="mm-exit" data-mm-exit>${ui("close")}Exit <kbd>Esc</kbd></button></span></div>
       <div class="mm-main">

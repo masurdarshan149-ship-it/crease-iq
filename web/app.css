@@ -1255,26 +1255,32 @@ html.no-motion .hero2-bg.has-photo { animation: none; }
 }
 
 /* =========================================================================
-   Crease IQ: wordmark, team logos, swipe fix, lighter effects for smooth scrolling
+   InningsMind: wordmark, team logos, swipe fix, lighter effects for smooth scrolling
    ========================================================================= */
 /* A sideways two-finger swipe on a touchpad is "Back / Forward" in the browser: on this one-page app it
    threw people off the home page. Switch that gesture off; scrolling never changes the page now. */
 html, body { overscroll-behavior-x: none; }
 .team-row, .cat-pills, .sg-list, .xi-list, .table-wrap { overscroll-behavior-x: contain; }
 
-.wordmark {
-  font-family: var(--display); font-weight: 800; font-size: 1.55rem; letter-spacing: 0.2px; line-height: 1;
-  display: inline-flex; align-items: center; gap: 3px; text-transform: none;
-}
-.wordmark em {
-  font-style: normal; font-size: 0.7em; letter-spacing: 0.6px; padding: 3px 7px 3px; margin-left: 4px; border-radius: 8px;
-  background: var(--accent); color: #f3efd9; transform: translateY(-1px);
-}
+/* the InningsMind name is drawn lettering (symbol #im-name in index.html); its second word has its own colour */
+:root { --name-2: #cf1b35; --name-i: #cf1b35; }
+html[data-theme="dark"] { --name-2: #ff6a4d; --name-i: #f5324a; }
+.wordmark { display: block; height: 19px; width: auto; aspect-ratio: 1172 / 122; flex: none; }
+.wordmark, .wordmark-stack { align-self: flex-start; stroke: none; }  /* solid letters: icons get an outline, the name must not */
 .brand-text small { letter-spacing: 1.4px; }
 .brand-mark svg { animation: none; stroke-width: 2; }
 .brand:hover .brand-mark { transform: rotate(-8deg); }
 .brand-mark { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
-.foot-brand .wordmark { font-size: 1.3rem; }
+.brand-text small { margin-top: 5px; white-space: nowrap; letter-spacing: 3.95px; }  /* one line, as wide as the name */
+.foot-brand .wordmark { height: 20px; }
+.foot-brand .brand-text small { letter-spacing: 4.5px; }
+html[data-theme="dark"] .brand-mark img { filter: none; }  /* the logo keeps its own colours */
+.wordmark-stack { display: none; height: 26px; width: auto; aspect-ratio: 740 / 294; flex: none; }
+@media (max-width: 480px) {  /* phones: the two words one above the other, so the header stays on one row */
+  .topbar .wordmark { display: none; }
+  .topbar .wordmark-stack { display: block; }
+}
+@media (max-width: 379px) { .topbar .wordmark-stack { height: 24px; } }
 
 /* team logos inside every round/square badge */
 .team-badge.has-logo, .tc-badge.has-logo, .proof-faces i.has-logo {
@@ -1432,7 +1438,6 @@ html[data-theme="dark"] .sg-slot.s-bowling { background: #1d3323; color: #a8dcb4
 html[data-theme="dark"] .edge.batter { background: #1d3323; }
 html[data-theme="dark"] .edge.bowler { background: #45281f; }
 html[data-theme="dark"] .mode-switch button.active { background: var(--text); color: #18180f; }
-html[data-theme="dark"] .wordmark em { background: #b9b78c; color: #18180f; }
 html[data-theme="dark"] .brand-mark { background: transparent; color: inherit; }
 html[data-theme="dark"] .chip-btn.suggest:hover, html[data-theme="dark"] .search-go { color: #fff; }
 html[data-theme="dark"] .toast { background: #ecebe1; color: #18180f; }
@@ -3503,6 +3508,11 @@ html.launching, html.launching body { background: #14211a !important; }  /* comi
   max-width: none; max-height: none; background: transparent; overflow: hidden; }
 #opening::backdrop { background: transparent; }
 #opening canvas { display: block; width: 100%; height: 100%; }
+/* logo and name over the scene, placed by opening.js; page graphics, so they stay sharp on every screen */
+#opening .intro-brand { --name-2: #ff6a4d; position: absolute; left: 50%; transform: translateX(-50%); height: auto; aspect-ratio: 600 / 110;
+  color: #faf2d9; stroke: none; pointer-events: none; transition: opacity .8s ease-out; }
+#opening .intro-brand text { fill: #dfe2c6; font: 600 13.5px "Segoe UI", system-ui, sans-serif; letter-spacing: 4.6px; }
+#opening.fade-in .intro-brand { opacity: 0; transition: none; }
 #opening button { position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); right: clamp(16px, 3vw, 60px);
   display: flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid #ffeabb66; border-radius: 32px;
   background: #102421db; color: #fffbea; font: 600 14px "Segoe UI", sans-serif; cursor: pointer; }
