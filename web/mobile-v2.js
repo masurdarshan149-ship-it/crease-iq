@@ -5,6 +5,8 @@
 // switched on (Data page, "New phone layout"; off by default, remembered on this device). It opens the app's own pages
 // and buttons and changes no prediction, setting or saved record. All styles are in mobile-v2.css under html.m2.
 // To remove it: delete the two mobile-v2 files and their lines in index.html and sw.js.
+// iPhones ignore the page's own "no zoom" line, so the two-finger gesture is refused here (touch screens only)
+if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
 (() => {
   const html = document.documentElement, $ = (s, r = document) => r.querySelector(s);
   const KEY = "cwp.mobileV2", nav = $(".topbar .tabs"); if (!nav) return;
