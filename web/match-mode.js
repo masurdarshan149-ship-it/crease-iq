@@ -11,6 +11,7 @@
   document.addEventListener("crease:first-result", (e) => { if (e.detail?.request) loadWatch(e.detail.request); });
   // the teams, XIs, ground or format changed (app.js): never leave the previous match's players or chase on the page
   const teamsOf = (b) => [b.mode, b.format, b.batting, b.chasing].join("|");
+  const noXi = (d) => !d.batting_xi?.length || !d.chasing_xi?.length;
   let watchTimer = null;
   document.addEventListener("crease:match-changed", (e) => {
     const d = e.detail;
@@ -18,7 +19,7 @@
     if (!M.watchUsed) return;  // nothing asked for yet: the first prediction brings the panel
     if (M.watchFor && teamsOf(M.watchFor) !== teamsOf(d)) { M.watch = null; M.watchKey = ""; M.watchFor = d; M.watchFail = false; M.watchSeq++; paintWatchPanel(); }
     clearTimeout(watchTimer);
-    if (d.batting !== d.chasing && d.batting_xi.length && d.chasing_xi.length) watchTimer = setTimeout(() => loadWatch(d), 500);  // wait for a pause in ticking
+    if (d.batting !== d.chasing) watchTimer = setTimeout(() => loadWatch(d), 500);  // wait for a pause in ticking
   });
 
   // ---------- recent deliveries: every ball the app accepted (from its pad or ours)
@@ -38,6 +39,7 @@
     const key = JSON.stringify(p); if (key === M.watchKey) return;
     clearTimeout(watchTimer); M.watchKey = key; M.watchFor = p; M.watchUsed = true; M.watchFail = false;
     const seq = ++M.watchSeq; let w = null;
+    if (noXi(p)) { M.watch = null; paintWatchPanel(); if (M.open) draw(); return; }  // an empty XI has nobody to watch
     try {
       const r = await fetch("/api/players-to-watch", { method: "POST", headers: { "Content-Type": "application/json" }, body: key });
       if (r.ok) w = await r.json();
@@ -67,7 +69,7 @@
     const w = M.watch;
     if (!w && M.watchFor) {  // being fetched for the new match, or the check failed
       box.hidden = false;
-      box.innerHTML = `<div class="mw-head"><h3>Players to watch</h3><small>${M.watchFail ? `Couldn't load them. <button type="button" class="link-btn" data-mw-retry>Try again</button>` : "Updating for this match…"}</small></div>`;
+      box.innerHTML = `<div class="mw-head"><h3>Players to watch</h3><small>${noXi(M.watchFor) ? "Tick players in both XIs to see them." : M.watchFail ? `Couldn't load them. <button type="button" class="link-btn" data-mw-retry>Try again</button>` : "Updating for this match…"}</small></div>`;
       return;
     }
     if (!w?.available) { box.hidden = true; return; }
@@ -163,6 +165,7 @@
   .mm { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; overflow: auto; background: #0e100b; color: #f1eee2;
     font-variant-numeric: tabular-nums; --gold: #d6b25e; --olive: #6f7a3a; }
   .mm[hidden] { display: none; }
+  .mm-bar > .mm-exit { margin-left: auto; } .mm-exit svg { margin-right: 6px; vertical-align: -4px; }
   .mm-bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #16190f; border-bottom: 2px solid var(--gold); }
   .mm-brand { font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: .82rem; color: var(--gold); }
   .mm-trust { font-size: .78rem; padding: 3px 10px; border-radius: 999px; border: 1px solid #5a5f45; color: #d7d3c2; }
@@ -205,6 +208,7 @@
   .mm-empty { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; color: #d7d3c2; }
   .mm :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   @media (max-width: 700px) {
+    .mm-bar kbd { display: none; }
     .mm-bar { flex-wrap: wrap; padding: 10px 12px; } .mm-acts { width: 100%; } .mm-acts button { flex: 1; }
     .mm-main { padding: 14px 12px; gap: 12px; }
     .mm-teams { gap: 8px; } .mm-team { padding: 8px 10px; gap: 8px; flex-wrap: wrap; } .mm-team:last-child { flex-direction: row; text-align: left; }

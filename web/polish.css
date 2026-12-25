@@ -29,8 +29,8 @@ p, li, small { text-wrap: pretty; }
 }
 
 /* ---- empty states and error messages ---- */
-.empty { display: grid; justify-items: center; gap: 10px; padding: 36px 20px; line-height: 1.5; }
-.empty::before {
+.empty:not(button) { display: grid; justify-items: center; gap: 10px; padding: 36px 20px; line-height: 1.5; }
+.empty:not(button)::before {
   content: ""; width: 30px; height: 30px; background: currentColor; opacity: .5;
   -webkit-mask: var(--empty-ico) center / contain no-repeat; mask: var(--empty-ico) center / contain no-repeat;
   --empty-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5M8.5 11h5'/%3E%3C/svg%3E");

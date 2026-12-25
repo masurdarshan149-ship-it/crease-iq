@@ -57,6 +57,8 @@ body {
 a { color: var(--accent-text, var(--accent)); }
 button, input, select { font: inherit; color: inherit; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg text { stroke: none; }  /* words in charts: no outline, it smudges them */
+#c-equation b { font-family: inherit; }  /* same lettering all through the sentence */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
@@ -1467,6 +1469,11 @@ html[data-theme="dark"] .theme-btn .moon { display: none; }
 .cmp-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
 .cmp-head > div { display: flex; flex-direction: column; min-width: 0; }
 .cmp-head small { color: var(--muted); font-size: 0.74rem; }
+@media (max-width: 760px) {  /* phones: badge above the name, no empty middle column */
+  .cmp-heads { grid-template-columns: minmax(0, 1fr) 0 minmax(0, 1fr); gap: 5px; }
+  .cmp-head { flex-direction: column; align-items: flex-start; }
+  .cmp-head > div { width: 100%; overflow-wrap: anywhere; }
+}
 .cmp-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .cmp-table td, .cmp-table th { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .cmp-table td { width: 40%; text-align: center; font-family: var(--display); font-weight: 700; }
@@ -2376,8 +2383,10 @@ html:not(.no-glass) .mp-order, html:not(.no-glass) .mp-turn { -webkit-backdrop-f
 .mp-order-head b { flex: 1; }
 .mp-inn { display: grid; gap: 2px; padding: 10px 0; border-top: 1px dashed var(--line); }
 .mp-k { font-size: .74rem; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-.mp-big { font-family: var(--num); font-size: 2.2rem; font-weight: 800; line-height: 1.05; }
+.mp-big { color: var(--c1); font-family: var(--num); font-size: 2.2rem; font-weight: 800; line-height: 1.05; }
 .mp-inn small { color: var(--muted); line-height: 1.45; }
+html[data-theme="dark"] :is(.mp-pct, .mp-win, .mp-big) { color: color-mix(in srgb, var(--c1) 50%, #fff); }  /* a navy or dark red team colour vanishes on the dark card */
+
 .mp-sens { display: grid; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: .86rem; }
 .mp-turn { margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--accent-soft); border: 1px solid var(--line); }
 .mp-turn h3 { margin: 0 0 8px; font-family: var(--display); text-transform: uppercase; }
@@ -2895,7 +2904,7 @@ html[data-theme="dark"] svg.cq { --ball: #e2604e; --pitch: #9fb56f; --gold: #e6b
   border: 1px solid color-mix(in srgb, #c8901f 55%, transparent); background: color-mix(in srgb, #f2b631 12%, var(--card)); }
 .missing-box p { margin: 4px 0; }
 .missing-box .miss-warn::before { content: "\26A0\FE0E  "; color: #b07a12; }
-.missing-box.info-only { border-color: var(--line); background: transparent; padding: 0 2px; }
+.missing-box.info-only { border-color: var(--line); background: transparent; padding: 2px 12px; }
 .rec-list { display: grid; gap: 6px; margin: 6px 0; }
 .rec-cands { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
 .rec-cands li { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;

@@ -2,6 +2,7 @@
 and the match in the address). The website itself is never read: only the words in the link.
 
     espncricinfo.com/series/england-in-australia-2026-1499000/australia-vs-england-2nd-t20i-1499012/full-scorecard
+    crex.com/cricket-live-score/rcb-vs-srh-1st-t20-indian-premier-league-2026-match-updates-10XZ
     cricbuzz.com/live-cricket-scores/112233/aus-vs-eng-2nd-t20i-england-tour-of-australia-2026
 """
 
@@ -25,7 +26,7 @@ SHORT = {
     "hur": "Hobart Hurricanes", "hbh": "Hobart Hurricanes", "ren": "Melbourne Renegades", "mlr": "Melbourne Renegades",
     "sta": "Melbourne Stars", "mls": "Melbourne Stars",
 }
-MATCH = re.compile(r"(\d+(?:st|nd|rd|th))-(t20i|odi|test|t20|match)|(final|semi-final|qualifier-\d|qualifier|eliminator)")
+MATCH = re.compile(r"(\d+(?:st|nd|rd|th))-(t20i|odi|test|t20|match)|(final|semi-final|qualifier-\d|qualifier|eliminator|knockout|challenger(?!s))")
 FORMAT = re.compile(r"\b(t20i|odi|test|t20)\b")
 
 
@@ -100,8 +101,12 @@ def find(info: dict[str, Any], matches: list[dict[str, Any]], key=lambda s: s, c
         if {key(m.get("team1", "")), key(m.get("team2", ""))} != want or (check_women and bool(m.get("women")) != info["women"]):
             continue
         name = str(m.get("name", "")).lower()
-        if info.get("match") and info["match"].lower() not in name:
-            continue
+        if info.get("match"):  # whole words ("9th" isn't "29th"); CREX writes "9th-t20" for a league's 9th match
+            want_no = re.escape(info["match"].lower())
+            if want_no.endswith("t20"):
+                want_no = want_no[:-3] + "(?:t20i?|match)"
+            if not re.search(rf"\b{want_no}\b", name):
+                continue
         if info.get("format") in ("t20", "odi") and m.get("format") and m["format"] != info["format"]:
             continue
         fits.append(m)

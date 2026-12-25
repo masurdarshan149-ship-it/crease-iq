@@ -33,6 +33,16 @@ def _results() -> tuple[list[dict[str, Any]], str | None]:
     return rows, store.get("latest_match_date")
 
 
+def _named_winner(actual: dict[str, Any]) -> str | None:
+    """The winner kept with an entry. Model checks saved before 25 Dec 2026 can say 'No Winner' (CricketData's label)
+    although their note has the result ('Melbourne Renegades won by 4 wkts · model check ...'): read it from there."""
+    winner = actual.get("winner")
+    if str(winner or "").strip().lower() != "no winner":
+        return winner
+    from . import live_results
+    return live_results.card_winner({"status": str(actual.get("note") or "").split(" · ")[0]}) or None
+
+
 def find_result(entry: dict[str, Any], results: list[dict[str, Any]]) -> dict[str, Any] | None:
     made = _d(entry.get("timestamp"))
     if not made:
@@ -198,8 +208,8 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
         own = e.get("actual")
         manual = own or (shared.get(key_of(entry)) or (None, None))[1]
         if manual:  # set by the user (on this save, or on another save of the same match)
-            winner = manual.get("winner")
-            status = "no_result" if winner in (None, "", "No result", "Tie") else ("right" if winner == e.get("predicted_winner") else "wrong")
+            winner = _named_winner(manual)
+            status = "no_result" if winner in (None, "", "No result", "Tie") or e.get("predicted_winner") == "Tie" else ("right" if winner == e.get("predicted_winner") else "wrong")
             from_check = not own and "model check" in str(manual.get("note") or "")
             e["outcome"] = {"status": status, "winner": winner, "source": "data" if from_check else "you",
                             "detail": (manual.get("note") or "Result entered by you") if own
@@ -211,8 +221,8 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
                 if not winner:
                     status, detail = "no_result", f"{found.get('result') or 'No result'} · {found['date']} · {found['venue']}"
                 else:
-                    status = "right" if ml_model._team_key(e.get("predicted_winner", "")) == winner else "wrong"
-                    detail = f"{winner} won {found.get('margin') or ''} · {found['date']} · {found['venue']}".replace("  ", " ")
+                    status = "no_result" if e.get("predicted_winner") == "Tie" else "right" if ml_model._team_key(e.get("predicted_winner", "")) == winner else "wrong"
+                    detail = f"{winner} won {'the Super Over after a tie' if found.get('result') == 'tie' else found.get('margin') or ''} · {found['date']} · {found['venue']}".replace("  ", " ")
                 e["outcome"] = {"status": status, "winner": winner, "source": "data", "detail": detail}
             elif id(entry) in late:  # a past match predicted again: its result from the downloaded files
                 hit = late[id(entry)]
@@ -220,7 +230,7 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
                 if not winner:
                     status, detail = "no_result", f"No result · {hit['date']}"
                 else:
-                    status = "right" if ml_model._team_key(e.get("predicted_winner", "")) == ml_model._team_key(winner) else "wrong"
+                    status = "no_result" if e.get("predicted_winner") == "Tie" else "right" if ml_model._team_key(e.get("predicted_winner", "")) == ml_model._team_key(winner) else "wrong"
                     detail = f"{winner} won · played {hit['date']}"
                 e["outcome"] = {"status": status, "winner": winner, "source": "data", "detail": detail}
             elif (live_hit := find_live(e, live)) is not None:  # not in Cricsheet yet: CricketData's recent results
@@ -229,8 +239,8 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
                     status = "no_result"
                     detail = f"{'Tied' if live_hit['result'] == 'tie' else 'No result'} · {live_hit['date']} · from CricketData"
                 else:
-                    status = "right" if ml_model._team_key(e.get("predicted_winner", "")) == ml_model._team_key(winner) else "wrong"
-                    detail = f"{winner} won by {live_hit.get('margin') or ''} · {live_hit['date']} · from CricketData".replace("  ", " ")
+                    status = "no_result" if e.get("predicted_winner") == "Tie" else "right" if ml_model._team_key(e.get("predicted_winner", "")) == ml_model._team_key(winner) else "wrong"
+                    detail = f"{winner} won {'the Super Over after a tie' if live_hit['result'] == 'tie' else 'by ' + str(live_hit.get('margin') or '')} · {live_hit['date']} · from CricketData".replace("  ", " ")
                 e["outcome"] = {"status": status, "winner": winner, "source": "cricketdata", "detail": detail}
             else:
                 made = _d(e.get("timestamp"))

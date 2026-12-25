@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512" role="img" aria-label="Crease IQ">
+  <!-- The header animates these same parts. In an image the emblem rests in its final pose. -->
+  <defs>
+    <linearGradient id="turf" x1=".16" y1="0" x2=".8" y2="1">
+      <stop stop-color="#30483b"/>
+      <stop offset=".56" stop-color="#152d26"/>
+      <stop offset="1" stop-color="#0b1d1b"/>
+    </linearGradient>
+    <linearGradient id="brass" x1=".13" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ffedbd"/>
+      <stop offset=".46" stop-color="#d6ac66"/>
+      <stop offset="1" stop-color="#f3d28a"/>
+    </linearGradient>
+    <linearGradient id="willow" x1="0" y1="0" x2=".32" y2="1">
+      <stop stop-color="#fff9df"/>
+      <stop offset=".62" stop-color="#f5e0ac"/>
+      <stop offset="1" stop-color="#dfb66e"/>
+    </linearGradient>
+    <radialGradient id="leather" cx=".32" cy=".2" r=".83">
+      <stop stop-color="#ff8062"/>
+      <stop offset=".45" stop-color="#fa4736"/>
+      <stop offset=".79" stop-color="#d72025"/>
+      <stop offset="1" stop-color="#991520"/>
+    </radialGradient>
+    <g id="bat" stroke="none">
+      <path d="M87 26Q87 20 93 20H107Q113 20 113 26L112.5 112Q112 117 107 121V171Q107 175 103 175H97Q93 175 93 171V121Q88 117 87.5 112Z"
+        fill="#11251f" stroke="#11251f" stroke-width="6" stroke-linejoin="round"/>
+      <rect x="93" y="111" width="14" height="64" rx="4" fill="url(#brass)"/>
+      <path d="M93 135L107 129M93 145L107 139M93 155L107 149M93 165L107 159" stroke="#172e26" stroke-width="3.1" stroke-linecap="butt"/>
+      <path d="M87 26Q87 20 93 20H107Q113 20 113 26L112.5 111Q112.5 117 107 120L100 124L93 120Q87.5 117 87.5 111Z" fill="url(#willow)"/>
+      <path d="M88 25L92 43L93 114L100 124L93 120Q87.5 117 87.5 111Z" fill="#bc8b45"/>
+      <path d="M100 124L107 120Q112.5 117 112.5 111L113 27L109 55L107 112Z" fill="#fffbea"/>
+      <path d="M95 88L100 109L105 88L100 116Z" fill="#a17538"/>
+    </g>
+    <g id="equipment" stroke="none">
+      <g id="bat-left" transform="rotate(-48 100 116)"><use href="#bat"/></g>
+      <g id="bat-right" transform="rotate(48 100 116)"><use href="#bat"/></g>
+      <g id="ball">
+        <circle cx="100" cy="60" r="25" fill="url(#leather)"/>
+        <path d="M77 55A24 24 0 0 1 116 42Q91 29 77 55Z" fill="#ffb89b"/>
+        <g transform="rotate(36 100 60)" fill="none">
+          <path d="M100 35Q91 60 100 85" stroke="#831323" stroke-width="4.6"/>
+          <path d="M100 35Q91 60 100 85" stroke="#ffeed1" stroke-width="2.5"/>
+          <path d="M95 36Q86 60 95 84M105 36Q96 60 105 84" stroke="#ffead2" stroke-width="1.75" stroke-dasharray="2.2 3.1" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+  </defs>
+  <g id="field" stroke="none">
+    <rect width="200" height="200" rx="52" fill="url(#turf)"/>
+    <rect x="5" y="5" width="190" height="190" rx="47" fill="none" stroke="url(#brass)" stroke-opacity=".52" stroke-width="2"/>
+  </g>
+  <use href="#equipment"/>
+</svg>

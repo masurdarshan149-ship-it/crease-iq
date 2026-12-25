@@ -47,6 +47,7 @@ def _tables() -> dict[str, Any] | None:
         return None
     fast = _load_fast()
     if fast is not None:
+        _label_ties(fast["index"])
         return fast
     import pandas as pd
 
@@ -95,6 +96,7 @@ def _tables() -> dict[str, Any] | None:
         # the row files hold the score at the end of each over, not the final ball, so the result is given in words
         m["result"] = (f"{m['bat']} defended {m['total']}" if m["bat_won"] else f"{m['chase']} chased {m['target']}")
     _add_metrics(first, chase, first_span, chase_span, ratings, index)
+    _label_ties(index)
     index.sort(key=lambda m: (m["date"], m["id"]), reverse=True)
     _save_index(index)
     out = {"first": first, "chase": chase, "first_span": first_span, "chase_span": chase_span, "ratings": ratings,
@@ -259,6 +261,24 @@ def _load_fast() -> dict[str, Any] | None:
     return saved["tables"] if saved.get("key") == key else None
 
 
+def _label_ties(index: list[dict[str, Any]]) -> None:
+    """Tied matches say so: the row files only know who was given the match (the Super Over winner), so without this a
+    tie read as 'Brisbane Heat chased 134'. Which matches were tied comes from the results in the downloaded data (old_ties.py before 2024)."""
+    from .old_ties import IDS
+    store = (ml_model.load_store() or {}).get("store", {})
+    fields = store.get("results_fields") or []
+    ties = set()
+    for r in store.get("results", []):
+        row = dict(zip(fields, r))
+        if str(row.get("result") or "").lower() == "tie" and row.get("winner"):
+            ties.add((str(row["date"])[:10], frozenset((row["team1"], row["team2"]))))
+    for m in index:
+        teams = frozenset((ml_model._team_key(m["bat"]), ml_model._team_key(m["chase"])))
+        if str(m["id"]) in IDS or (m["date"], teams) in ties:
+            m["tied"] = True
+            m["result"] = f"Tied on {m['target'] - 1} · {m['bat'] if m['bat_won'] else m['chase']} won the Super Over"
+
+
 def _save_index(index: list[dict[str, Any]]) -> None:
     """The match list on its own (about 1 MB), so the Replay page can list and search matches at once instead of
     waiting for the whole archive to be read."""
@@ -292,6 +312,7 @@ def _quick_index() -> list[dict[str, Any]] | None:
         return None
     if not online and (not key or saved.get("key") != key):
         return None
+    _label_ties(saved["index"])
     _INDEX_CACHE.update(key=mem_key, index=saved["index"])
     return saved["index"]
 
@@ -422,7 +443,7 @@ def replay(match_id: Any) -> dict[str, Any]:
         gained = meta["bat"] if pt["swing"] > 0 else meta["chase"]
         what = f"{pt['d_runs']} runs" + (f", {pt['d_wkts']} wicket{'s' if pt['d_wkts'] != 1 else ''}" if pt["d_wkts"] else "")
         turning.append({"index": i, "inn": pt["inn"], "over": pt["over"], "swing": pt["swing"], "to": gained,
-                        "text": f"{side} {pt['runs']}/{pt['wickets']} after {pt['over']} overs ({what} in the over)"})
+                        "text": f"{side} {pt['runs']}/{pt['wickets']} after {pt['over']} over{'' if str(pt['over']) == '1' else 's'} ({what} in the over)"})
     turning.sort(key=lambda x: x["index"])
 
     start_p = points[0]["p"]
@@ -446,7 +467,7 @@ def replay(match_id: Any) -> dict[str, Any]:
         "calls": calls, "calls_right": n_right,
         "id": mid, "date": meta["date"], "competition": COMPETITIONS[meta["competition"]], "format": meta["format"].upper(),
         "bat": meta["bat"], "chase": meta["chase"], "venue": _venue_name(meta["venue"]),
-        "total": meta["total"], "target": target, "result": meta["result"], "winner": winner,
+        "total": meta["total"], "target": target, "result": meta["result"], "winner": winner, "tied": bool(meta.get("tied")),
         "unseen": meta["date"] >= TEST_START, "max_balls": max_balls, "points": points, "turning": turning,
         "story": {
             "favourite": fav, "favourite_pct": round(max(start_p, 100 - start_p), 1),

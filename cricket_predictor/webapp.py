@@ -2546,7 +2546,7 @@ def innings_break_check(app: ModuleType, match_id: str) -> dict[str, Any]:
         "score": f"{first.get('runs')}/{first.get('wickets')}", "overs": first.get("overs"),
         "venue": card.get("venue") or "", "venue_found": bool(venue),
         "pick": pick, "pick_pct": round(max(bat_pct, 100 - bat_pct), 1), "bat_pct": round(bat_pct, 1),
-        "winner": winner, "result": card.get("status") or "",
+        "winner": winner, "result": card.get("status") or "", "super_over": bool(live_results.super_over_winner(card.get("status") or "")),
         "right": (pick.lower() == winner.lower()) if winner else None,
         "xi": {"bat": bat_xi, "chase": chs_xi},
         "filled": {"bat": bat_fill, "chase": chs_fill}, "unmatched": {"bat": bat_miss, "chase": chs_miss},
@@ -3886,7 +3886,7 @@ def link_check(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         return {**base, "state": "shortened", "match": summary,
                 "note": "Shortened by rain: the models are for full-length matches, so this one isn't checked."}
     if not m.get("winner") and "won" not in str(m.get("status") or "").lower():
-        return {**base, "state": "not_finished", "match": summary, "note": "No result yet (still on, abandoned or a tie)."}
+        return {**base, "state": "not_finished", "match": summary, "note": "This match had no result, so there is nothing to check." if m.get("result") == "no_result" else "Tied, with no Super Over winner given, so there is no winner to check against." if m.get("result") == "tie" else "No result yet."}
     if not live_results.scorecard(m["id"]):
         if not payload.get("fetch"):
             return {**base, "state": "needs_fetch", "match": summary}

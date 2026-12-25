@@ -5869,19 +5869,114 @@
       }
     },
     "Aman Khan": {
-      "recent_scores": [],
-      "venues": {},
+      "recent_scores": [
+        {
+          "date": "2022-05-07",
+          "score": 1,
+          "balls": 2,
+          "venue": "Svanholm Park, Brondby",
+          "opposition": "Finland",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2022-05-07",
+          "score": 13,
+          "balls": 9,
+          "venue": "Svanholm Park, Brondby",
+          "opposition": "Finland",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2022-05-07",
+          "score": 1,
+          "balls": 2,
+          "venue": "Svanholm Park, Brondby",
+          "opposition": "Finland",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2022-05-07",
+          "score": 13,
+          "balls": 9,
+          "venue": "Svanholm Park, Brondby",
+          "opposition": "Finland",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2021-10-20",
+          "score": 8,
+          "balls": 11,
+          "venue": "Desert Springs Cricket Ground, Almeria",
+          "opposition": "Germany",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2021-10-20",
+          "score": 8,
+          "balls": 11,
+          "venue": "Desert Springs Cricket Ground, Almeria",
+          "opposition": "Germany",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2021-10-19",
+          "score": 16,
+          "balls": 14,
+          "venue": "Desert Springs Cricket Ground, Almeria",
+          "opposition": "Italy",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2021-10-19",
+          "score": 16,
+          "balls": 14,
+          "venue": "Desert Springs Cricket Ground, Almeria",
+          "opposition": "Italy",
+          "format": "T20",
+          "team_type": "international"
+        }
+      ],
+      "venues": {
+        "Desert Springs Cricket Ground, Almeria": {
+          "runs": 66,
+          "innings": 8,
+          "outs": 8,
+          "best": 16,
+          "average": 8.25
+        },
+        "Svanholm Park, Brondby": {
+          "runs": 28,
+          "innings": 4,
+          "outs": 4,
+          "best": 13,
+          "average": 7.0
+        },
+        "Queen's Park Oval, Port of Spain, Trinidad": {
+          "runs": 4,
+          "innings": 2,
+          "outs": 2,
+          "best": 2,
+          "average": 2.0
+        }
+      },
       "matchups": {},
       "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
-        "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
+        "runs": 98,
+        "innings": 14,
+        "outs": 14,
+        "balls": 106,
+        "best": 16,
+        "wickets": 14,
+        "matches": 18,
+        "average": 7.0,
+        "strike_rate": 92.45
       }
     },
     "Aman Rao Perala": {
@@ -10649,40 +10744,76 @@
     "Ashok Sharma": {
       "recent_scores": [
         {
-          "date": "2026-04-20",
-          "score": 1,
-          "balls": 3,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Mumbai Indians",
-          "format": "T20",
-          "team_type": "club"
+          "date": "2026-11-22",
+          "score": 8,
+          "balls": 7,
+          "venue": "University of Doha for Science and Technology",
+          "opposition": "Nepal",
+          "format": "ODI",
+          "team_type": "international"
         },
         {
-          "date": "2026-04-20",
-          "score": 1,
-          "balls": 3,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Mumbai Indians",
-          "format": "T20",
-          "team_type": "club"
+          "date": "2026-11-22",
+          "score": 8,
+          "balls": 7,
+          "venue": "University of Doha for Science and Technology",
+          "opposition": "Nepal",
+          "format": "ODI",
+          "team_type": "international"
         },
         {
-          "date": "2026-04-04",
-          "score": 0,
-          "balls": 1,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Rajasthan Royals",
-          "format": "T20",
-          "team_type": "club"
+          "date": "2026-10-29",
+          "score": 49,
+          "balls": 61,
+          "venue": "ICC Academy, Dubai",
+          "opposition": "Oman",
+          "format": "ODI",
+          "team_type": "international"
         },
         {
-          "date": "2026-04-04",
-          "score": 0,
-          "balls": 1,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Rajasthan Royals",
-          "format": "T20",
-          "team_type": "club"
+          "date": "2026-10-29",
+          "score": 49,
+          "balls": 61,
+          "venue": "ICC Academy, Dubai",
+          "opposition": "Oman",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-10-25",
+          "score": 15,
+          "balls": 21,
+          "venue": "ICC Academy, Dubai",
+          "opposition": "Netherlands",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-10-25",
+          "score": 15,
+          "balls": 21,
+          "venue": "ICC Academy, Dubai",
+          "opposition": "Netherlands",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-08-11",
+          "score": 2,
+          "balls": 14,
+          "venue": "Forthill, Dundee",
+          "opposition": "Canada",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-08-11",
+          "score": 2,
+          "balls": 14,
+          "venue": "Forthill, Dundee",
+          "opposition": "Canada",
+          "format": "ODI",
+          "team_type": "international"
         }
       ],
       "venues": {
@@ -10692,196 +10823,6 @@
           "outs": 0,
           "best": 1,
           "average": 2.0
-        }
-      },
-      "matchups": {
-        "Jasprit Bumrah": {
-          "runs": 2,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 33.33
-        }
-      },
-      "career": {
-        "runs": 2,
-        "innings": 4,
-        "outs": 0,
-        "balls": 8,
-        "best": 1,
-        "wickets": 14,
-        "matches": 16,
-        "average": 2.0,
-        "strike_rate": 25.0
-      }
-    },
-    "Ashton Agar": {
-      "recent_scores": [],
-      "venues": {},
-      "matchups": {},
-      "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
-        "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
-      }
-    },
-    "Ashutosh Sharma": {
-      "recent_scores": [
-        {
-          "date": "2026-11-24",
-          "score": 40,
-          "balls": 23,
-          "venue": "Eden Gardens, Kolkata",
-          "opposition": "Hyderabad (India)",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-22",
-          "score": 8,
-          "balls": 7,
-          "venue": "University of Doha for Science and Technology",
-          "opposition": "Nepal",
-          "format": "ODI",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-11-22",
-          "score": 8,
-          "balls": 7,
-          "venue": "University of Doha for Science and Technology",
-          "opposition": "Nepal",
-          "format": "ODI",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-11-18",
-          "score": 3,
-          "balls": 5,
-          "venue": "Eden Gardens, Kolkata",
-          "opposition": "Uttarakhand",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-16",
-          "score": 42,
-          "balls": 22,
-          "venue": "Jadavpur University Campus 2nd Ground, Kolkata",
-          "opposition": "Mumbai",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-14",
-          "score": 20,
-          "balls": 9,
-          "venue": "Eden Gardens, Kolkata",
-          "opposition": "Odisha",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-10-29",
-          "score": 49,
-          "balls": 61,
-          "venue": "ICC Academy, Dubai",
-          "opposition": "Oman",
-          "format": "ODI",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-10-29",
-          "score": 49,
-          "balls": 61,
-          "venue": "ICC Academy, Dubai",
-          "opposition": "Oman",
-          "format": "ODI",
-          "team_type": "international"
-        }
-      ],
-      "venues": {
-        "Narendra Modi Stadium, Ahmedabad": {
-          "runs": 136,
-          "innings": 4,
-          "outs": 4,
-          "best": 37,
-          "average": 34.0
-        },
-        "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh": {
-          "runs": 256,
-          "innings": 8,
-          "outs": 6,
-          "best": 61,
-          "average": 42.67
-        },
-        "Himachal Pradesh Cricket Association Stadium, Dharamsala": {
-          "runs": 70,
-          "innings": 6,
-          "outs": 6,
-          "best": 24,
-          "average": 11.67
-        },
-        "Barsapara Cricket Stadium, Guwahati": {
-          "runs": 34,
-          "innings": 2,
-          "outs": 0,
-          "best": 17,
-          "average": 34.0
-        },
-        "Rajiv Gandhi International Stadium, Uppal": {
-          "runs": 114,
-          "innings": 6,
-          "outs": 6,
-          "best": 41,
-          "average": 19.0
-        },
-        "Andhra Cricket Association-Visakhapatnam District Cricket Association Stadium, Visakhapatnam": {
-          "runs": 132,
-          "innings": 2,
-          "outs": 0,
-          "best": 66,
-          "average": 132.0
-        },
-        "MA Chidambaram Stadium": {
-          "runs": 56,
-          "innings": 6,
-          "outs": 6,
-          "best": 19,
-          "average": 9.33
-        },
-        "Arun Jaitley Stadium": {
-          "runs": 398,
-          "innings": 18,
-          "outs": 12,
-          "best": 74,
-          "average": 33.17
-        },
-        "Wankhede Stadium, Mumbai": {
-          "runs": 180,
-          "innings": 5,
-          "outs": 5,
-          "best": 84,
-          "average": 36.0
-        },
-        "Sawai Mansingh Stadium, Jaipur": {
-          "runs": 50,
-          "innings": 2,
-          "outs": 0,
-          "best": 25,
-          "average": 50.0
-        },
-        "Eden Gardens, Kolkata": {
-          "runs": 99,
-          "innings": 5,
-          "outs": 2,
-          "best": 40,
-          "average": 49.5
         },
         "Dubai International Cricket Stadium": {
           "runs": 312,
@@ -10938,6 +10879,20 @@
           "outs": 6,
           "best": 13,
           "average": 6.67
+        },
+        "MA Chidambaram Stadium": {
+          "runs": 16,
+          "innings": 2,
+          "outs": 2,
+          "best": 8,
+          "average": 8.0
+        },
+        "Arun Jaitley Stadium": {
+          "runs": 174,
+          "innings": 4,
+          "outs": 2,
+          "best": 74,
+          "average": 87.0
         },
         "Trent Bridge": {
           "runs": 48,
@@ -11071,6 +11026,256 @@
           "outs": 2,
           "best": 8,
           "average": 8.0
+        }
+      },
+      "matchups": {
+        "Jasprit Bumrah": {
+          "runs": 2,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 33.33
+        },
+        "Rachin Ravindra": {
+          "runs": 12,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 200.0
+        },
+        "Rishad Hossain": {
+          "runs": 2,
+          "balls": 2,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Shubman Gill": {
+          "runs": 16,
+          "balls": 16,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Kagiso Rabada": {
+          "runs": 14,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Anrich Nortje": {
+          "runs": 10,
+          "balls": 10,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Corbin Bosch": {
+          "runs": 0,
+          "balls": 4,
+          "outs": 2,
+          "strike_rate": 0.0
+        },
+        "Curtis Campher": {
+          "runs": 18,
+          "balls": 12,
+          "outs": 0,
+          "strike_rate": 150.0
+        },
+        "Josh Little": {
+          "runs": 6,
+          "balls": 12,
+          "outs": 0,
+          "strike_rate": 50.0
+        },
+        "Jack Jarvis": {
+          "runs": 12,
+          "balls": 16,
+          "outs": 2,
+          "strike_rate": 75.0
+        },
+        "Rashid Khan": {
+          "runs": 0,
+          "balls": 2,
+          "outs": 2,
+          "strike_rate": 0.0
+        }
+      },
+      "career": {
+        "runs": 2762,
+        "innings": 134,
+        "outs": 122,
+        "balls": 3192,
+        "best": 105,
+        "wickets": 30,
+        "matches": 150,
+        "average": 22.64,
+        "strike_rate": 86.53
+      }
+    },
+    "Ashton Agar": {
+      "recent_scores": [],
+      "venues": {},
+      "matchups": {},
+      "career": {
+        "runs": 0,
+        "innings": 0,
+        "outs": 0,
+        "balls": 0,
+        "best": 0,
+        "wickets": 0,
+        "matches": 0,
+        "average": 0.0,
+        "strike_rate": 0.0
+      }
+    },
+    "Ashutosh Sharma": {
+      "recent_scores": [
+        {
+          "date": "2026-11-24",
+          "score": 40,
+          "balls": 23,
+          "venue": "Eden Gardens, Kolkata",
+          "opposition": "Hyderabad (India)",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-18",
+          "score": 3,
+          "balls": 5,
+          "venue": "Eden Gardens, Kolkata",
+          "opposition": "Uttarakhand",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-16",
+          "score": 42,
+          "balls": 22,
+          "venue": "Jadavpur University Campus 2nd Ground, Kolkata",
+          "opposition": "Mumbai",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-14",
+          "score": 20,
+          "balls": 9,
+          "venue": "Eden Gardens, Kolkata",
+          "opposition": "Odisha",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-24",
+          "score": 18,
+          "balls": 10,
+          "venue": "Eden Gardens, Kolkata",
+          "opposition": "Kolkata Knight Riders",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-24",
+          "score": 18,
+          "balls": 10,
+          "venue": "Eden Gardens, Kolkata",
+          "opposition": "Kolkata Knight Riders",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-17",
+          "score": 18,
+          "balls": 5,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Rajasthan Royals",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-17",
+          "score": 18,
+          "balls": 5,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Rajasthan Royals",
+          "format": "T20",
+          "team_type": "club"
+        }
+      ],
+      "venues": {
+        "Narendra Modi Stadium, Ahmedabad": {
+          "runs": 136,
+          "innings": 4,
+          "outs": 4,
+          "best": 37,
+          "average": 34.0
+        },
+        "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh": {
+          "runs": 256,
+          "innings": 8,
+          "outs": 6,
+          "best": 61,
+          "average": 42.67
+        },
+        "Himachal Pradesh Cricket Association Stadium, Dharamsala": {
+          "runs": 70,
+          "innings": 6,
+          "outs": 6,
+          "best": 24,
+          "average": 11.67
+        },
+        "Barsapara Cricket Stadium, Guwahati": {
+          "runs": 34,
+          "innings": 2,
+          "outs": 0,
+          "best": 17,
+          "average": 34.0
+        },
+        "Rajiv Gandhi International Stadium, Uppal": {
+          "runs": 114,
+          "innings": 6,
+          "outs": 6,
+          "best": 41,
+          "average": 19.0
+        },
+        "Andhra Cricket Association-Visakhapatnam District Cricket Association Stadium, Visakhapatnam": {
+          "runs": 132,
+          "innings": 2,
+          "outs": 0,
+          "best": 66,
+          "average": 132.0
+        },
+        "MA Chidambaram Stadium": {
+          "runs": 40,
+          "innings": 4,
+          "outs": 4,
+          "best": 19,
+          "average": 10.0
+        },
+        "Arun Jaitley Stadium": {
+          "runs": 224,
+          "innings": 14,
+          "outs": 10,
+          "best": 39,
+          "average": 22.4
+        },
+        "Wankhede Stadium, Mumbai": {
+          "runs": 180,
+          "innings": 5,
+          "outs": 5,
+          "best": 84,
+          "average": 36.0
+        },
+        "Sawai Mansingh Stadium, Jaipur": {
+          "runs": 50,
+          "innings": 2,
+          "outs": 0,
+          "best": 25,
+          "average": 50.0
+        },
+        "Eden Gardens, Kolkata": {
+          "runs": 99,
+          "innings": 5,
+          "outs": 2,
+          "best": 40,
+          "average": 49.5
         },
         "Bandra Kurla Complex, Mumbai": {
           "runs": 70,
@@ -11097,9 +11302,9 @@
       "matchups": {
         "Rashid Khan": {
           "runs": 4,
-          "balls": 6,
-          "outs": 2,
-          "strike_rate": 66.67
+          "balls": 4,
+          "outs": 0,
+          "strike_rate": 100.0
         },
         "Azmatullah Omarzai": {
           "runs": 30,
@@ -11275,60 +11480,6 @@
           "outs": 2,
           "strike_rate": 300.0
         },
-        "Rachin Ravindra": {
-          "runs": 12,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 200.0
-        },
-        "Rishad Hossain": {
-          "runs": 2,
-          "balls": 2,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Shubman Gill": {
-          "runs": 16,
-          "balls": 16,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Kagiso Rabada": {
-          "runs": 14,
-          "balls": 14,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Anrich Nortje": {
-          "runs": 10,
-          "balls": 10,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Corbin Bosch": {
-          "runs": 0,
-          "balls": 4,
-          "outs": 2,
-          "strike_rate": 0.0
-        },
-        "Curtis Campher": {
-          "runs": 18,
-          "balls": 12,
-          "outs": 0,
-          "strike_rate": 150.0
-        },
-        "Josh Little": {
-          "runs": 6,
-          "balls": 12,
-          "outs": 0,
-          "strike_rate": 50.0
-        },
-        "Jack Jarvis": {
-          "runs": 12,
-          "balls": 16,
-          "outs": 2,
-          "strike_rate": 75.0
-        },
         "Akash Deep": {
           "runs": 1,
           "balls": 3,
@@ -11349,15 +11500,15 @@
         }
       },
       "career": {
-        "runs": 4221,
-        "innings": 194,
-        "outs": 171,
-        "balls": 4034,
-        "best": 105,
-        "wickets": 16,
-        "matches": 198,
-        "average": 24.68,
-        "strike_rate": 104.64
+        "runs": 1461,
+        "innings": 64,
+        "outs": 49,
+        "balls": 850,
+        "best": 84,
+        "wickets": 0,
+        "matches": 64,
+        "average": 29.82,
+        "strike_rate": 171.88
       }
     },
     "Ashwani Kumar": {
@@ -11417,69 +11568,19 @@
       }
     },
     "Asitha Fernando": {
-      "recent_scores": [
-        {
-          "date": "2024-05-17",
-          "score": 17,
-          "balls": 14,
-          "venue": "P Saravanamuttu Stadium, Colombo",
-          "opposition": "Badureliya Sports Club",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-15",
-          "score": 19,
-          "balls": 20,
-          "venue": "Sinhalese Sports Club Ground",
-          "opposition": "Moors Sports Club",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-13",
-          "score": 53,
-          "balls": 42,
-          "venue": "Army Ground, Panagoda",
-          "opposition": "Burgher Recreation Club",
-          "format": "T20",
-          "team_type": "club"
-        }
-      ],
-      "venues": {
-        "Army Ground, Panagoda": {
-          "runs": 53,
-          "innings": 1,
-          "outs": 0,
-          "best": 53,
-          "average": 53.0
-        },
-        "Sinhalese Sports Club Ground": {
-          "runs": 19,
-          "innings": 1,
-          "outs": 1,
-          "best": 19,
-          "average": 19.0
-        },
-        "P Saravanamuttu Stadium, Colombo": {
-          "runs": 17,
-          "innings": 1,
-          "outs": 1,
-          "best": 17,
-          "average": 17.0
-        }
-      },
+      "recent_scores": [],
+      "venues": {},
       "matchups": {},
       "career": {
-        "runs": 89,
-        "innings": 3,
-        "outs": 2,
-        "balls": 76,
-        "best": 53,
+        "runs": 0,
+        "innings": 0,
+        "outs": 0,
+        "balls": 0,
+        "best": 0,
         "wickets": 0,
-        "matches": 3,
-        "average": 44.5,
-        "strike_rate": 117.11
+        "matches": 0,
+        "average": 0.0,
+        "strike_rate": 0.0
       }
     },
     "Atharva Ankolekar": {
@@ -11815,20 +11916,6 @@
           "best": 1,
           "average": 2.0
         },
-        "Desert Springs Cricket Ground, Almeria": {
-          "runs": 66,
-          "innings": 8,
-          "outs": 8,
-          "best": 16,
-          "average": 8.25
-        },
-        "Svanholm Park, Brondby": {
-          "runs": 28,
-          "innings": 4,
-          "outs": 4,
-          "best": 13,
-          "average": 7.0
-        },
         "Warner Park, St Kitts": {
           "runs": 16,
           "innings": 2,
@@ -11858,11 +11945,11 @@
           "average": 16.0
         },
         "Queen's Park Oval, Port of Spain, Trinidad": {
-          "runs": 24,
-          "innings": 4,
-          "outs": 4,
+          "runs": 20,
+          "innings": 2,
+          "outs": 2,
           "best": 10,
-          "average": 6.0
+          "average": 10.0
         },
         "St George's Park, Gqeberha": {
           "runs": 18,
@@ -12025,31 +12112,81 @@
         }
       },
       "career": {
-        "runs": 357,
-        "innings": 74,
-        "outs": 39,
-        "balls": 320,
+        "runs": 259,
+        "innings": 60,
+        "outs": 25,
+        "balls": 214,
         "best": 19,
-        "wickets": 319,
-        "matches": 278,
-        "average": 9.15,
-        "strike_rate": 111.56
+        "wickets": 305,
+        "matches": 260,
+        "average": 10.36,
+        "strike_rate": 121.03
       }
     },
     "Avishka Fernando": {
-      "recent_scores": [],
-      "venues": {},
+      "recent_scores": [
+        {
+          "date": "2024-05-17",
+          "score": 17,
+          "balls": 14,
+          "venue": "P Saravanamuttu Stadium, Colombo",
+          "opposition": "Badureliya Sports Club",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2024-05-15",
+          "score": 19,
+          "balls": 20,
+          "venue": "Sinhalese Sports Club Ground",
+          "opposition": "Moors Sports Club",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2024-05-13",
+          "score": 53,
+          "balls": 42,
+          "venue": "Army Ground, Panagoda",
+          "opposition": "Burgher Recreation Club",
+          "format": "T20",
+          "team_type": "club"
+        }
+      ],
+      "venues": {
+        "Army Ground, Panagoda": {
+          "runs": 53,
+          "innings": 1,
+          "outs": 0,
+          "best": 53,
+          "average": 53.0
+        },
+        "Sinhalese Sports Club Ground": {
+          "runs": 19,
+          "innings": 1,
+          "outs": 1,
+          "best": 19,
+          "average": 19.0
+        },
+        "P Saravanamuttu Stadium, Colombo": {
+          "runs": 17,
+          "innings": 1,
+          "outs": 1,
+          "best": 17,
+          "average": 17.0
+        }
+      },
       "matchups": {},
       "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
+        "runs": 89,
+        "innings": 3,
+        "outs": 2,
+        "balls": 76,
+        "best": 53,
         "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
+        "matches": 3,
+        "average": 44.5,
+        "strike_rate": 117.11
       }
     },
     "Axar Patel": {
@@ -28548,7 +28685,7 @@
           "outs": 2,
           "strike_rate": 40.0
         },
-        "Sandeep Sharma": {
+        "Suyash Sharma": {
           "runs": 6,
           "balls": 8,
           "outs": 0,
@@ -56123,96 +56260,19 @@
       }
     },
     "Matt Short": {
-      "recent_scores": [
-        {
-          "date": "2019-05-12",
-          "score": 1,
-          "balls": 6,
-          "venue": "Harare Sports Club",
-          "opposition": "Zimbabwe",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2019-05-12",
-          "score": 1,
-          "balls": 6,
-          "venue": "Harare Sports Club",
-          "opposition": "Zimbabwe",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2019-05-06",
-          "score": 2,
-          "balls": 3,
-          "venue": "Old Hararians, Harare",
-          "opposition": "Uganda",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2019-05-06",
-          "score": 2,
-          "balls": 3,
-          "venue": "Old Hararians, Harare",
-          "opposition": "Uganda",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2019-04-03",
-          "score": 36,
-          "balls": 26,
-          "venue": "United Cricket Club Ground, Windhoek",
-          "opposition": "Botswana",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2019-04-03",
-          "score": 36,
-          "balls": 26,
-          "venue": "United Cricket Club Ground, Windhoek",
-          "opposition": "Botswana",
-          "format": "T20",
-          "team_type": "international"
-        }
-      ],
-      "venues": {
-        "United Cricket Club Ground, Windhoek": {
-          "runs": 72,
-          "innings": 2,
-          "outs": 2,
-          "best": 36,
-          "average": 36.0
-        },
-        "Old Hararians, Harare": {
-          "runs": 4,
-          "innings": 2,
-          "outs": 2,
-          "best": 2,
-          "average": 2.0
-        },
-        "Harare Sports Club": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 2,
-          "best": 1,
-          "average": 1.0
-        }
-      },
+      "recent_scores": [],
+      "venues": {},
       "matchups": {},
       "career": {
-        "runs": 78,
-        "innings": 6,
-        "outs": 6,
-        "balls": 70,
-        "best": 36,
-        "wickets": 26,
-        "matches": 16,
-        "average": 13.0,
-        "strike_rate": 111.43
+        "runs": 0,
+        "innings": 0,
+        "outs": 0,
+        "balls": 0,
+        "best": 0,
+        "wickets": 0,
+        "matches": 0,
+        "average": 0.0,
+        "strike_rate": 0.0
       }
     },
     "Matthew Breetzke": {
@@ -56428,6 +56488,27 @@
           "outs": 2,
           "best": 24,
           "average": 24.0
+        },
+        "United Cricket Club Ground, Windhoek": {
+          "runs": 72,
+          "innings": 2,
+          "outs": 2,
+          "best": 36,
+          "average": 36.0
+        },
+        "Old Hararians, Harare": {
+          "runs": 4,
+          "innings": 2,
+          "outs": 2,
+          "best": 2,
+          "average": 2.0
+        },
+        "Harare Sports Club": {
+          "runs": 2,
+          "innings": 2,
+          "outs": 2,
+          "best": 1,
+          "average": 1.0
         },
         "Kingsmead, Durban": {
           "runs": 172,
@@ -57108,15 +57189,15 @@
         }
       },
       "career": {
-        "runs": 6185,
-        "innings": 246,
-        "outs": 229,
-        "balls": 4691,
+        "runs": 6263,
+        "innings": 252,
+        "outs": 235,
+        "balls": 4761,
         "best": 121,
-        "wickets": 102,
-        "matches": 252,
-        "average": 27.01,
-        "strike_rate": 131.85
+        "wickets": 128,
+        "matches": 268,
+        "average": 26.65,
+        "strike_rate": 131.55
       }
     },
     "Max O'Dowd": {
@@ -94023,58 +94104,58 @@
           "team_type": "club"
         },
         {
-          "date": "2026-11-15",
-          "score": 0,
-          "balls": 3,
-          "venue": "Tribhuvan University International Cricket Ground, Kirtipur",
-          "opposition": "Chitwan Rhinos",
+          "date": "2025-04-09",
+          "score": 6,
+          "balls": 5,
+          "venue": "Narendra Modi Stadium, Ahmedabad",
+          "opposition": "Gujarat Titans",
           "format": "T20",
           "team_type": "club"
         },
         {
-          "date": "2026-04-05",
-          "score": 3,
-          "balls": 7,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
+          "date": "2025-04-09",
+          "score": 6,
+          "balls": 5,
+          "venue": "Narendra Modi Stadium, Ahmedabad",
+          "opposition": "Gujarat Titans",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         },
         {
-          "date": "2026-04-05",
-          "score": 3,
-          "balls": 7,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
+          "date": "2023-05-14",
+          "score": 0,
+          "balls": 1,
+          "venue": "Sawai Mansingh Stadium, Jaipur",
+          "opposition": "Royal Challengers Bengaluru",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         },
         {
-          "date": "2026-04-03",
-          "score": 21,
-          "balls": 16,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
+          "date": "2023-05-14",
+          "score": 0,
+          "balls": 1,
+          "venue": "Sawai Mansingh Stadium, Jaipur",
+          "opposition": "Royal Challengers Bengaluru",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         },
         {
-          "date": "2026-04-03",
-          "score": 21,
-          "balls": 16,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
+          "date": "2023-05-05",
+          "score": 2,
+          "balls": 5,
+          "venue": "Sawai Mansingh Stadium, Jaipur",
+          "opposition": "Gujarat Titans",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         },
         {
-          "date": "2026-03-15",
-          "score": 3,
-          "balls": 3,
-          "venue": "Jimmy Powell Oval, Cayman Islands",
-          "opposition": "Suriname",
+          "date": "2023-05-05",
+          "score": 2,
+          "balls": 5,
+          "venue": "Sawai Mansingh Stadium, Jaipur",
+          "opposition": "Gujarat Titans",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         }
       ],
       "venues": {
@@ -94183,54 +94264,12 @@
           "best": 1,
           "average": 2.0
         },
-        "Jimmy Powell Oval, Cayman Islands": {
-          "runs": 6,
-          "innings": 6,
-          "outs": 4,
-          "best": 3,
-          "average": 1.5
-        },
-        "Reforma Athletic Club, Naucalpan": {
-          "runs": 48,
-          "innings": 4,
-          "outs": 4,
-          "best": 21,
-          "average": 12.0
-        },
-        "Galle International Stadium": {
-          "runs": 8,
-          "innings": 2,
-          "outs": 2,
-          "best": 4,
-          "average": 4.0
-        },
-        "Guanggong International Cricket Stadium": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 2,
-          "best": 1,
-          "average": 1.0
-        },
-        "Sylhet International Cricket Stadium": {
-          "runs": 6,
-          "innings": 4,
-          "outs": 4,
-          "best": 2,
-          "average": 1.5
-        },
         "Harare Sports Club": {
           "runs": 2,
           "innings": 2,
           "outs": 0,
           "best": 1,
           "average": 2.0
-        },
-        "Brabourne Stadium, Mumbai": {
-          "runs": 8,
-          "innings": 2,
-          "outs": 2,
-          "best": 4,
-          "average": 4.0
         },
         "Jadavpur University Campus 2nd Ground, Kolkata": {
           "runs": 6,
@@ -94266,13 +94305,6 @@
           "outs": 0,
           "best": 17,
           "average": 17.0
-        },
-        "Tribhuvan University International Cricket Ground, Kirtipur": {
-          "runs": 0,
-          "innings": 1,
-          "outs": 1,
-          "best": 0,
-          "average": 0.0
         }
       },
       "matchups": {
@@ -94368,15 +94400,15 @@
         }
       },
       "career": {
-        "runs": 240,
-        "innings": 83,
-        "outs": 32,
-        "balls": 283,
-        "best": 21,
-        "wickets": 358,
-        "matches": 347,
-        "average": 7.5,
-        "strike_rate": 84.81
+        "runs": 162,
+        "innings": 62,
+        "outs": 13,
+        "balls": 182,
+        "best": 17,
+        "wickets": 332,
+        "matches": 318,
+        "average": 12.46,
+        "strike_rate": 89.01
       }
     },
     "Sanju Samson": {
@@ -98871,22 +98903,22 @@
           "team_type": "club"
         },
         {
-          "date": "2026-09-19",
-          "score": 8,
-          "balls": 8,
-          "venue": "Gahanga International Cricket Stadium",
-          "opposition": "Uganda",
+          "date": "2026-05-17",
+          "score": 56,
+          "balls": 27,
+          "venue": "Himachal Pradesh Cricket Association Stadium, Dharamsala",
+          "opposition": "Royal Challengers Bengaluru",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         },
         {
-          "date": "2026-09-19",
-          "score": 8,
-          "balls": 8,
-          "venue": "Gahanga International Cricket Stadium",
-          "opposition": "Uganda",
+          "date": "2026-05-17",
+          "score": 56,
+          "balls": 27,
+          "venue": "Himachal Pradesh Cricket Association Stadium, Dharamsala",
+          "opposition": "Royal Challengers Bengaluru",
           "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         }
       ],
       "venues": {
@@ -98987,111 +99019,6 @@
           "outs": 0,
           "best": 19,
           "average": 38.0
-        },
-        "Gahanga International Cricket Stadium": {
-          "runs": 206,
-          "innings": 10,
-          "outs": 8,
-          "best": 57,
-          "average": 25.75
-        },
-        "La Manga Club Bottom Ground": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Integrated Polytechnic Regional Centre, Kigali": {
-          "runs": 96,
-          "innings": 4,
-          "outs": 4,
-          "best": 31,
-          "average": 24.0
-        },
-        "Gymkhana Club Ground, Nairobi": {
-          "runs": 248,
-          "innings": 24,
-          "outs": 18,
-          "best": 37,
-          "average": 13.78
-        },
-        "Willowmoore Park, Benoni": {
-          "runs": 146,
-          "innings": 6,
-          "outs": 4,
-          "best": 42,
-          "average": 36.5
-        },
-        "United Cricket Club Ground, Windhoek": {
-          "runs": 46,
-          "innings": 4,
-          "outs": 4,
-          "best": 15,
-          "average": 11.5
-        },
-        "Achimota Senior Secondary School B Field, Accra": {
-          "runs": 40,
-          "innings": 4,
-          "outs": 2,
-          "best": 19,
-          "average": 20.0
-        },
-        "Achimota Senior Secondary School A Field, Accra": {
-          "runs": 52,
-          "innings": 4,
-          "outs": 4,
-          "best": 14,
-          "average": 13.0
-        },
-        "Sikh Union Club Ground, Nairobi": {
-          "runs": 374,
-          "innings": 18,
-          "outs": 16,
-          "best": 54,
-          "average": 23.38
-        },
-        "Entebbe Cricket Oval": {
-          "runs": 102,
-          "innings": 10,
-          "outs": 10,
-          "best": 31,
-          "average": 10.2
-        },
-        "Harare Sports Club": {
-          "runs": 84,
-          "innings": 6,
-          "outs": 6,
-          "best": 34,
-          "average": 14.0
-        },
-        "Takashinga Sports Club, Highfield, Harare": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Botswana Cricket Association Oval 1, Gaborone": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Botswana Cricket Association Oval 2, Gaborone": {
-          "runs": 44,
-          "innings": 4,
-          "outs": 2,
-          "best": 12,
-          "average": 22.0
-        },
-        "Gahanga B Ground": {
-          "runs": 94,
-          "innings": 6,
-          "outs": 4,
-          "best": 45,
-          "average": 23.5
         },
         "Saurashtra Cricket Association Stadium, Rajkot": {
           "runs": 15,
@@ -99445,30 +99372,6 @@
           "outs": 2,
           "strike_rate": 0.0
         },
-        "Blessing Muzarabani": {
-          "runs": 18,
-          "balls": 12,
-          "outs": 0,
-          "strike_rate": 150.0
-        },
-        "Trevor Gwandu": {
-          "runs": 2,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 25.0
-        },
-        "Sikandar Raza": {
-          "runs": 6,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 75.0
-        },
-        "Sean Williams": {
-          "runs": 10,
-          "balls": 12,
-          "outs": 0,
-          "strike_rate": 83.33
-        },
         "Mayank Markande": {
           "runs": 2,
           "balls": 4,
@@ -99495,15 +99398,15 @@
         }
       },
       "career": {
-        "runs": 3759,
-        "innings": 220,
-        "outs": 165,
-        "balls": 2923,
+        "runs": 2227,
+        "innings": 114,
+        "outs": 77,
+        "balls": 1457,
         "best": 68,
         "wickets": 23,
-        "matches": 229,
-        "average": 22.78,
-        "strike_rate": 128.6
+        "matches": 121,
+        "average": 28.92,
+        "strike_rate": 152.85
       }
     },
     "Sherfane Rutherford": {
@@ -108505,103 +108408,215 @@
           "opposition": "Saurashtra",
           "format": "T20",
           "team_type": "club"
+        },
+        {
+          "date": "2026-11-15",
+          "score": 0,
+          "balls": 3,
+          "venue": "Tribhuvan University International Cricket Ground, Kirtipur",
+          "opposition": "Chitwan Rhinos",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-04-05",
+          "score": 3,
+          "balls": 7,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-05",
+          "score": 3,
+          "balls": 7,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-03",
+          "score": 21,
+          "balls": 16,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-03",
+          "score": 21,
+          "balls": 16,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-03-15",
+          "score": 3,
+          "balls": 3,
+          "venue": "Jimmy Powell Oval, Cayman Islands",
+          "opposition": "Suriname",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-03-15",
+          "score": 3,
+          "balls": 3,
+          "venue": "Jimmy Powell Oval, Cayman Islands",
+          "opposition": "Suriname",
+          "format": "T20",
+          "team_type": "international"
         }
       ],
       "venues": {
+        "Jimmy Powell Oval, Cayman Islands": {
+          "runs": 6,
+          "innings": 6,
+          "outs": 4,
+          "best": 3,
+          "average": 1.5
+        },
+        "Reforma Athletic Club, Naucalpan": {
+          "runs": 48,
+          "innings": 4,
+          "outs": 4,
+          "best": 21,
+          "average": 12.0
+        },
+        "Galle International Stadium": {
+          "runs": 8,
+          "innings": 2,
+          "outs": 2,
+          "best": 4,
+          "average": 4.0
+        },
+        "Guanggong International Cricket Stadium": {
+          "runs": 2,
+          "innings": 2,
+          "outs": 2,
+          "best": 1,
+          "average": 1.0
+        },
+        "Sylhet International Cricket Stadium": {
+          "runs": 6,
+          "innings": 4,
+          "outs": 4,
+          "best": 2,
+          "average": 1.5
+        },
+        "Brabourne Stadium, Mumbai": {
+          "runs": 8,
+          "innings": 2,
+          "outs": 2,
+          "best": 4,
+          "average": 4.0
+        },
         "Daly College Ground, Indore": {
           "runs": 5,
           "innings": 1,
           "outs": 1,
           "best": 5,
           "average": 5.0
+        },
+        "Tribhuvan University International Cricket Ground, Kirtipur": {
+          "runs": 0,
+          "innings": 1,
+          "outs": 1,
+          "best": 0,
+          "average": 0.0
         }
       },
       "matchups": {},
       "career": {
-        "runs": 5,
-        "innings": 1,
-        "outs": 1,
-        "balls": 6,
-        "best": 5,
-        "wickets": 78,
-        "matches": 90,
-        "average": 5.0,
-        "strike_rate": 83.33
+        "runs": 83,
+        "innings": 22,
+        "outs": 20,
+        "balls": 107,
+        "best": 21,
+        "wickets": 104,
+        "matches": 119,
+        "average": 4.15,
+        "strike_rate": 77.57
       }
     },
     "Swapnil Singh": {
       "recent_scores": [
         {
-          "date": "2024-05-22",
-          "score": 9,
-          "balls": 4,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Rajasthan Royals",
+          "date": "2026-09-19",
+          "score": 8,
+          "balls": 8,
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Uganda",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
         },
         {
-          "date": "2024-05-22",
-          "score": 9,
-          "balls": 4,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Rajasthan Royals",
+          "date": "2026-09-19",
+          "score": 8,
+          "balls": 8,
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Uganda",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
         },
         {
-          "date": "2024-05-12",
-          "score": 0,
-          "balls": 1,
-          "venue": "M Chinnaswamy Stadium, Bengaluru",
-          "opposition": "Delhi Capitals",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-12",
-          "score": 0,
-          "balls": 1,
-          "venue": "M Chinnaswamy Stadium, Bengaluru",
-          "opposition": "Delhi Capitals",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-09",
-          "score": 1,
-          "balls": 1,
-          "venue": "Himachal Pradesh Cricket Association Stadium, Dharamsala",
-          "opposition": "Punjab Kings",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-09",
-          "score": 1,
-          "balls": 1,
-          "venue": "Himachal Pradesh Cricket Association Stadium, Dharamsala",
-          "opposition": "Punjab Kings",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-04",
-          "score": 15,
+          "date": "2026-09-18",
+          "score": 4,
           "balls": 9,
-          "venue": "M Chinnaswamy Stadium, Bengaluru",
-          "opposition": "Gujarat Titans",
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Uganda",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
         },
         {
-          "date": "2024-05-04",
-          "score": 15,
+          "date": "2026-09-18",
+          "score": 4,
           "balls": 9,
-          "venue": "M Chinnaswamy Stadium, Bengaluru",
-          "opposition": "Gujarat Titans",
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Uganda",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
+        },
+        {
+          "date": "2026-09-17",
+          "score": 16,
+          "balls": 9,
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Botswana",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-09-17",
+          "score": 16,
+          "balls": 9,
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Botswana",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-09-15",
+          "score": 57,
+          "balls": 26,
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Rwanda",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-09-15",
+          "score": 57,
+          "balls": 26,
+          "venue": "Gahanga International Cricket Stadium",
+          "opposition": "Rwanda",
+          "format": "T20",
+          "team_type": "international"
         }
       ],
       "venues": {
@@ -108653,6 +108668,111 @@
           "outs": 2,
           "best": 0,
           "average": 0.0
+        },
+        "Gahanga International Cricket Stadium": {
+          "runs": 206,
+          "innings": 10,
+          "outs": 8,
+          "best": 57,
+          "average": 25.75
+        },
+        "La Manga Club Bottom Ground": {
+          "runs": 0,
+          "innings": 2,
+          "outs": 2,
+          "best": 0,
+          "average": 0.0
+        },
+        "Integrated Polytechnic Regional Centre, Kigali": {
+          "runs": 96,
+          "innings": 4,
+          "outs": 4,
+          "best": 31,
+          "average": 24.0
+        },
+        "Gymkhana Club Ground, Nairobi": {
+          "runs": 248,
+          "innings": 24,
+          "outs": 18,
+          "best": 37,
+          "average": 13.78
+        },
+        "Willowmoore Park, Benoni": {
+          "runs": 146,
+          "innings": 6,
+          "outs": 4,
+          "best": 42,
+          "average": 36.5
+        },
+        "United Cricket Club Ground, Windhoek": {
+          "runs": 46,
+          "innings": 4,
+          "outs": 4,
+          "best": 15,
+          "average": 11.5
+        },
+        "Achimota Senior Secondary School B Field, Accra": {
+          "runs": 40,
+          "innings": 4,
+          "outs": 2,
+          "best": 19,
+          "average": 20.0
+        },
+        "Achimota Senior Secondary School A Field, Accra": {
+          "runs": 52,
+          "innings": 4,
+          "outs": 4,
+          "best": 14,
+          "average": 13.0
+        },
+        "Sikh Union Club Ground, Nairobi": {
+          "runs": 374,
+          "innings": 18,
+          "outs": 16,
+          "best": 54,
+          "average": 23.38
+        },
+        "Entebbe Cricket Oval": {
+          "runs": 102,
+          "innings": 10,
+          "outs": 10,
+          "best": 31,
+          "average": 10.2
+        },
+        "Harare Sports Club": {
+          "runs": 84,
+          "innings": 6,
+          "outs": 6,
+          "best": 34,
+          "average": 14.0
+        },
+        "Takashinga Sports Club, Highfield, Harare": {
+          "runs": 0,
+          "innings": 2,
+          "outs": 2,
+          "best": 0,
+          "average": 0.0
+        },
+        "Botswana Cricket Association Oval 1, Gaborone": {
+          "runs": 0,
+          "innings": 2,
+          "outs": 2,
+          "best": 0,
+          "average": 0.0
+        },
+        "Botswana Cricket Association Oval 2, Gaborone": {
+          "runs": 44,
+          "innings": 4,
+          "outs": 2,
+          "best": 12,
+          "average": 22.0
+        },
+        "Gahanga B Ground": {
+          "runs": 94,
+          "innings": 6,
+          "outs": 4,
+          "best": 45,
+          "average": 23.5
         },
         "Saurashtra Cricket Association Stadium, Rajkot": {
           "runs": 119,
@@ -108795,6 +108915,30 @@
           "outs": 0,
           "strike_rate": 266.67
         },
+        "Blessing Muzarabani": {
+          "runs": 18,
+          "balls": 12,
+          "outs": 0,
+          "strike_rate": 150.0
+        },
+        "Trevor Gwandu": {
+          "runs": 2,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 25.0
+        },
+        "Sikandar Raza": {
+          "runs": 6,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 75.0
+        },
+        "Sean Williams": {
+          "runs": 10,
+          "balls": 12,
+          "outs": 0,
+          "strike_rate": 83.33
+        },
         "Shivam Dube": {
           "runs": 3,
           "balls": 3,
@@ -108851,15 +108995,15 @@
         }
       },
       "career": {
-        "runs": 636,
-        "innings": 48,
-        "outs": 32,
-        "balls": 521,
-        "best": 50,
+        "runs": 2168,
+        "innings": 154,
+        "outs": 120,
+        "balls": 1987,
+        "best": 57,
         "wickets": 46,
-        "matches": 63,
-        "average": 19.88,
-        "strike_rate": 122.07
+        "matches": 171,
+        "average": 18.07,
+        "strike_rate": 109.11
       }
     },
     "T Natarajan": {

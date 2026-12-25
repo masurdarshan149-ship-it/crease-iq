@@ -500,7 +500,7 @@
                   <button type="button" class="chip-btn suggest" data-suggest-xi="bat" title="Strongest balanced XI from form, record and matchups"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#suggest"/></svg>Suggest XI</button>
                   <button type="button" class="chip-btn" data-reset-xi="bat">Latest XI</button>
                   <button type="button" class="chip-btn danger" data-clear-xi="bat">Remove all</button>
-                  <button type="button" class="chip-btn" data-sq-open="bat" title="Compare this team's squad with CREX"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#squad"/></svg>Update Squad</button>
+                  <button type="button" class="chip-btn" data-sq-open="bat" title="Compare this team's squad with CREX"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#squad"/></svg>Update squad</button>
                   <button type="button" class="chip-btn" data-xi-read="bat" title="Fill the XI from a picture or a pasted list of the playing XI"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#sheet"/></svg>Team sheet…</button>
                   <input class="xi-find" data-xi-find="bat" type="search" placeholder="Find a player…" aria-label="Find a player in the batting-first squad">
                 </div>
@@ -512,7 +512,7 @@
                 </div>
                 <div class="xi-suggest" id="xi-bat-suggest" hidden></div>
                 <div class="xi-sq" id="xi-sq-bat" hidden>
-                  <div class="xr-head"><strong>Update Squad</strong><button type="button" class="xr-close" data-sq-close="bat" aria-label="Close">&times;</button></div>
+                  <div class="xr-head"><strong>Update squad</strong><button type="button" class="xr-close" data-sq-close="bat" aria-label="Close">&times;</button></div>
                   <div class="pr-row"><button type="button" class="chip-btn" data-sq-latest="bat">Players from the latest match</button>
                     <span class="muted small" data-sq-status="bat" aria-live="polite"></span></div>
                   <div class="sq-out" data-sq-out="bat"></div>
@@ -547,7 +547,7 @@
                   <button type="button" class="chip-btn suggest" data-suggest-xi="chase" title="Strongest balanced XI from form, record and matchups"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#suggest"/></svg>Suggest XI</button>
                   <button type="button" class="chip-btn" data-reset-xi="chase">Latest XI</button>
                   <button type="button" class="chip-btn danger" data-clear-xi="chase">Remove all</button>
-                  <button type="button" class="chip-btn" data-sq-open="chase" title="Compare this team's squad with CREX"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#squad"/></svg>Update Squad</button>
+                  <button type="button" class="chip-btn" data-sq-open="chase" title="Compare this team's squad with CREX"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#squad"/></svg>Update squad</button>
                   <button type="button" class="chip-btn" data-xi-read="chase" title="Fill the XI from a picture or a pasted list of the playing XI"><svg class="ui-ic" aria-hidden="true"><use href="/static/icons/ui.svg#sheet"/></svg>Team sheet…</button>
                   <input class="xi-find" data-xi-find="chase" type="search" placeholder="Find a player…" aria-label="Find a player in the chasing squad">
                 </div>
@@ -559,7 +559,7 @@
                 </div>
                 <div class="xi-suggest" id="xi-chase-suggest" hidden></div>
                 <div class="xi-sq" id="xi-sq-chase" hidden>
-                  <div class="xr-head"><strong>Update Squad</strong><button type="button" class="xr-close" data-sq-close="chase" aria-label="Close">&times;</button></div>
+                  <div class="xr-head"><strong>Update squad</strong><button type="button" class="xr-close" data-sq-close="chase" aria-label="Close">&times;</button></div>
                   <div class="pr-row"><button type="button" class="chip-btn" data-sq-latest="chase">Players from the latest match</button>
                     <span class="muted small" data-sq-status="chase" aria-live="polite"></span></div>
                   <div class="sq-out" data-sq-out="chase"></div>
@@ -608,7 +608,7 @@
           <div class="result-empty" id="result-empty">
             <div class="pitch-art" aria-hidden="true"><span></span><span></span><span></span></div>
             <h2>Your prediction appears here</h2>
-            <p class="muted">Fill in the three steps and press <b>Predict winner</b>.</p>
+            <p class="muted">Fill in the steps and press <b>Predict winner</b>.</p>
           </div>
           <div class="result" id="chase-result" hidden>
             <p class="trust" id="c-trust" hidden></p>
@@ -891,8 +891,8 @@
         </div>
       </div>
       <div class="panel last5-bar link-check" id="link-check">
-        <div><b>Check a match from a link</b><small class="muted">Paste a match link from ESPNcricinfo, Cricbuzz or a similar site. The app reads the teams and the match from the link itself (it doesn't open the website), gets the scorecard from CricketData and shows the toss, both XIs, the model's call at the innings break and the result.</small></div>
-        <div class="pr-row lc-row"><input type="url" id="lc-url" placeholder="https://www.espncricinfo.com/series/…/australia-vs-england-2nd-t20i-…/full-scorecard" aria-label="Match link">
+        <div><b>Check a match from a link</b><small class="muted">Paste a match link from CREX, ESPNcricinfo, Cricbuzz or a similar site. The app reads the teams and the match from the link itself (it doesn't open the website), gets the scorecard from CricketData and shows the toss, both XIs, the model's call at the innings break and the result.</small></div>
+        <div class="pr-row lc-row"><input type="url" id="lc-url" placeholder="Match link from CREX, ESPNcricinfo or Cricbuzz" aria-label="Match link">
           <button type="button" class="chip-btn" id="lc-go">Check</button></div>
       </div>
       <div class="rp-grid">

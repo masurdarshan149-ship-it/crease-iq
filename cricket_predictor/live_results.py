@@ -53,6 +53,8 @@ def load() -> dict[str, Any]:
         if not m.get("format"):
             m["format"] = _format_of({"name": m.get("name")})
         m["shortened"] = shortened(m.get("status"))
+        if m.get("result") == "tie" and not m.get("winner") and (win := super_over_winner(m.get("status"))):
+            m["winner"], m["margin"] = win, "Super Over"
     return c
 
 
@@ -208,10 +210,31 @@ def shortened(status: str) -> bool:
     return bool(SHORT.search(str(status or "")))
 
 
-def winner_of(status: str) -> str | None:
-    """'India won by 5 wkts' -> 'India'; ties, no results and anything else -> None."""
-    m = WON.match(str(status or "").strip())
+SUPER_OVER = re.compile(r"\btied\W*(?:and\s+)?(?P<team>[^()]+?) won (?:(?:in|on|the|a) )*(?:super|one)[ -](?:over|five)", re.I)
+
+
+def super_over_winner(status: str) -> str | None:
+    """'Match tied (Perth Scorchers won the super over)' -> 'Perth Scorchers'; None for anything else."""
+    m = SUPER_OVER.search(str(status or ""))
     return m.group("team").strip() if m else None
+
+
+def winner_of(status: str) -> str | None:
+    """'India won by 5 wkts' -> 'India'. After a tie the Super Over winner is the match winner, as in the downloaded
+    data the models are measured on. A tie without a Super Over, no result and anything else -> None."""
+    m = WON.match(str(status or "").strip())
+    return m.group("team").strip() if m else super_over_winner(status)
+
+
+def card_winner(card: dict[str, Any]) -> str:
+    """Who won a saved scorecard's match, from its result line. CricketData's own winner field can say 'No Winner'
+    for a match that was won (WBBL, 4 Nov 2026), so it is only used when the result line names nobody."""
+    win = winner_of(card.get("status") or "")
+    if not win:
+        given = str(card.get("winner") or "").strip()
+        low = str(card.get("status") or "").lower()
+        win = "" if given.lower() in ("no winner", "none", "tie") or "tied" in low or "no result" in low or "abandon" in low else given
+    return win
 
 
 def _format_of(m: dict[str, Any]) -> str:
@@ -232,9 +255,10 @@ def _normal(m: dict[str, Any]) -> dict[str, Any] | None:
         return None
     status = str(m.get("status") or "")
     win = winner_of(status)
-    margin = WON.match(status.strip()).group("margin").strip() if win else ""
+    won = WON.match(status.strip())
+    margin = won.group("margin").strip() if won else ("Super Over" if win else "")
     low = status.lower()
-    result = "won" if win else ("tie" if "tied" in low else "no_result" if ("no result" in low or "abandon" in low) else "")
+    result = "won" if won else ("tie" if "tied" in low else "no_result" if ("no result" in low or "abandon" in low) else "")
     if not result:
         return None
     return {
@@ -387,7 +411,10 @@ def _scorecards() -> dict[str, Any]:
 
 def scorecard(match_id: str) -> dict[str, Any] | None:
     card = _scorecards().get(str(match_id))
-    return _tidy_titles(card) if card else None
+    if not card:
+        return None
+    card["winner"] = card_winner(card)
+    return _tidy_titles(card)
 
 
 def _tidy_titles(card: dict[str, Any]) -> dict[str, Any]:
@@ -475,7 +502,12 @@ def saved_check(match_id: str, stamp: str | None) -> dict[str, Any] | None:
     None = whichever model worked it out)."""
     card = _scorecards().get(str(match_id)) or {}
     chk = card.get("check")
-    return chk if chk and (stamp is None or chk.get("stamp") == stamp) else None
+    if not chk or (stamp is not None and chk.get("stamp") != stamp):
+        return None
+    # the winner is read again each time: checks saved before 25 Dec 2026 may hold CricketData's "No Winner"
+    win = card_winner({**card, "status": chk.get("result") or card.get("status")})
+    return {**chk, "winner": win, "right": (str(chk.get("pick") or "").lower() == win.lower()) if win else None,
+            "super_over": bool(super_over_winner(chk.get("result") or ""))}
 
 
 def save_check(match_id: str, check: dict[str, Any], stamp: str) -> None:

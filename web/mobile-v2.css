@@ -258,3 +258,5 @@ html.public #view-accuracy .m2-parts [data-m2-part=real] { display: none; }
 }
 /* an open bottom sheet covers the action bar, not the other way round */
 html.m2.sheet-open .m2-bar { display: none !important; }
+/* no double-tap zoom on a phone or tablet: a quick second tap is just a tap (scrolling and two-finger zoom still work) */
+@media (hover: none), (pointer: coarse) { html, body, body * { touch-action: manipulation; } }
