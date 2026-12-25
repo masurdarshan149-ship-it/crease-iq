@@ -10,7 +10,7 @@
   "icons": [
     { "src": "/static/icons/inningsmind-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/static/icons/inningsmind-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/static/icons/inningsmind-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/static/icons/inningsmind-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/static/icons/inningsmind-maskable-512.png", "sizes": "any", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/icons/start-screen.png", "sizes": "240x240 248x248 256x256 264x264 272x272 288x288 296x296 299x299 304x304 312x312 314x314 316x316 320x320 322x322 323x323 326x326 327x327 328x328 329x329 336x336 337x337 338x338 341x341 342x342 344x344 346x346 348x348 352x352 354x354 356x356 357x357 360x360 364x364 365x365 368x368 376x376 381x381 384x384 391x391 392x392 400x400 408x408 416x416 424x424 432x432 440x440 448x448 464x464 472x472 480x480 490x490 512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
