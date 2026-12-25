@@ -10,7 +10,9 @@
   if (!window.creaseFilm || !dialog) return;  // decided at the top of index.html: touch phones only, never a laptop
   const FILM = "/static/icons/inningsmind-film.mp4", END = "/static/icons/inningsmind-film-end.jpg", credit = dialog.querySelector(".dm-credit--intro");
   const BACK = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAB+ADoDASIAAhEBAxEB/8QAHAAAAQUBAQEAAAAAAAAAAAAAAQACAwQGBQcI/8QAKxAAAgEDAwMCBQUAAAAAAAAAAAECAwQRBRIhBjFBIjITFlKRoRQVUVNh/8QAGwEAAAcBAAAAAAAAAAAAAAAAAAECAwQFBgf/xAAhEQACAwACAgMBAQAAAAAAAAAAAQIDEQQFEhMhMUEiMv/aAAwDAQACEQMRAD8A+Yh6GD4iyQh0SVEUSWKAPQHIehRiyenQcvATZJrrcvojih+1/wAFylZN+Cx+3v6RDkiwr4VkluGWHRGhiOGfRJHuTwWSuu5ZoLLQCRV8vC5bUHNo7Npp7njgh0233Y4NZpmn7scES63xNl1fXKaTZUs9H3Y9J0VonHtNLp2lppek6q0uOOxTW8/GaeNFVazD5oEhBXc0hx8ci5aLMkVIl+whuqIJkrjR2aRqdHpZ2m40m3WI8GW0O2ctvBvtIs21Hgo+fbh1DgQ8KU2djTrf28HVVDjsO0+yeFwdRWjwZa23ZDV168j41wFIOAqJ0bDlmBijs6PQc6i4OXRp7pI1vT9i24vA3bLxiXXT8Z23I13T9llR4PQ9GsVtXBmdBtFFR4N5pcYQSzgx3ZXtvEdB5EvXX4o69laJRRe+AiO3qwiu6LP6mn9SKVZ+mbtnNyPh1RHxgOjAno0stHUDHQg5PCzp1rvmmza6PCNJRMvaONJI6dLVFSXDIt8XP4RseodfHWyPRNP1CFJLlHct+oIUkvV+TyR9R/DXEvyQVOrJrtNlTZ1fsfyXdnacXP6Z7Z83Qpr3r7kXzpT/ALPyeF1urKz4UmVH1Nc597+4hdFD9K6fc8CL+tKaoqD5HKaj2IXVb8jXL/TSGL9iX+Sw7hryRTuJPyRtjGwsEyuk/wBDKtJ+SOU2+7E2MbAMSk2ByBuAxBDbZaTEMTDkUO6Fsa2Jsa2EE2BjWFsa2ASwACAIQS5DkZkWQxejtwGwZBkAWibAIAQWiAIQBJ//2Q==";
-  dialog.style.setProperty("--film-back", `url(${BACK})`);  // the film's first picture, there at once while the film loads
+  // The film's first picture, there at once while the film loads. It must be an <img>: Android keeps its own start screen
+  // (the icon on a plain colour) on top until the page has a real picture or enough text, and counts neither a video nor a background.
+  const first = new Image(); first.alt = ""; first.src = BACK;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let ready = false, film = null;
   const appReady = new Promise((r) => document.addEventListener("crease:ready", () => { ready = true; r(); }, { once: true }));
@@ -36,7 +38,7 @@
       if (finished) return;
       finished = true; listeners.abort(); clearTimeout(limit);
       if (dialog.open) dialog.close();
-      shown?.remove(); dialog.classList.remove("film", "film-out"); credit?.classList.remove("is-on");
+      shown?.remove(); first.remove(); dialog.classList.remove("film", "film-out"); credit?.classList.remove("is-on");
       html.classList.remove("intro-playing", "intro-covered", "launching");
       requestAnimationFrame(() => setTimeout(() => document.dispatchEvent(new Event("crease:intro-done"))));  // app.js starts its heavy panels now
     };
@@ -49,7 +51,7 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#1a0812");  // app.js sets the theme's own at the end
     dialog.addEventListener("cancel", finish, on);
     for (const [who, what] of [[window, "hashchange"], [window, "pagehide"], [document, "visibilitychange"]]) who.addEventListener(what, finish, on);
-    dialog.classList.add("film"); html.classList.add("intro-playing", "intro-covered");
+    dialog.prepend(first); dialog.classList.add("film"); html.classList.add("intro-playing", "intro-covered");
     dialog.showModal(); html.classList.remove("launching");
     requestAnimationFrame(() => credit?.classList.add("is-on"));
     try {
@@ -62,11 +64,11 @@
       for (const a of ["muted", "playsinline"]) v.setAttribute(a, "");
       v.setAttribute("aria-hidden", "true");
       const ended = new Promise((r) => v.addEventListener("ended", r, { once: true }));
-      v.src = src; dialog.prepend(v);
+      v.src = src; first.after(v);
       try { await v.play(); await ended; } catch (e) {
         if (finished) return;
         v.remove(); shown = new Image(); shown.src = END; shown.alt = ""; await shown.decode(); if (finished) return;  // iPhone low power mode: the last picture instead
-        dialog.prepend(shown); await wait(1300);
+        first.after(shown); await wait(1300);
       }
       while (!ready && document.readyState === "loading" && !finished) await Promise.race([appReady, wait(200)]);
       if (!ready) await Promise.race([appReady, wait(1500)]);

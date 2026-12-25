@@ -14,7 +14,7 @@
     if (!window.creaseFilm) document.write(window.creaseStyles);
   </script>
   <style>/* the phone film needs only these lines, so it can start at once */
-    #opening.film { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #1a0812 var(--film-back) center / cover; transition: opacity .45s ease-in !important; }
+    #opening.film { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #1a0812; transition: opacity .45s ease-in !important; }
     #opening.film.film-out { opacity: 0; } #opening.film:focus { outline: none; }
     #opening.film > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     #opening.film :is(canvas, .intro-brand, button) { display: none; }  /* no Skip on the phone film (Darshan's choice): it is over in 3 seconds */
