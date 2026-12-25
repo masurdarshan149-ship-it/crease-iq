@@ -7,13 +7,20 @@
   <meta name="description" content="Predict who wins a cricket match from the first-innings situation, and see how accurate each model is.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    // Phones open with a film (opening-film.js), drawn before the style files arrive: there they are added after it, further down.
+    window.creaseFilm = !!window.HTMLDialogElement && Math.min(screen.width, screen.height) <= 760 && matchMedia("(pointer: coarse) and (max-aspect-ratio: 3/4)").matches;  // touch phones only, never a laptop
+    window.creaseStyles = '<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/icons.css"><link rel="stylesheet" href="/static/polish.css"><link rel="stylesheet" href="/static/mobile-v2.css"><link rel="stylesheet" href="/static/icons/creator/credit.css">';
+    if (!window.creaseFilm) document.write(window.creaseStyles);
+  </script>
+  <style>/* the phone film needs only these lines, so it can start at once */
+    #opening.film { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #1a0812 var(--film-back) center / cover; transition: opacity .45s ease-in !important; }
+    #opening.film.film-out { opacity: 0; } #opening.film:focus { outline: none; }
+    #opening.film > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #opening.film :is(canvas, .intro-brand, button) { display: none; }  /* no Skip on the phone film (Darshan's choice): it is over in 3 seconds */
+    .dm-credit--intro { opacity: .004; }  /* until its own style file is here */
+  </style>
   <style>html.launching, html.launching body { background: #14211a !important; } html.launching body > :not(#opening) { visibility: hidden !important; }</style><script>if (/[?&]launch=1/.test(location.search)) { document.documentElement.classList.add("launching"); setTimeout(function () { document.documentElement.classList.remove("launching"); }, 12000); }</script>
-  <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/icons.css">
-  <link rel="stylesheet" href="/static/polish.css">
-  <link rel="stylesheet" href="/static/mobile-v2.css">
-  <link rel="stylesheet" href="/static/icons/creator/credit.css">
   <script>try { var t = localStorage.getItem("cwp.theme"); if (t === '"dark"' || (t === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark"; if (localStorage.getItem("cwp.motion") === '"full"') document.documentElement.classList.add("full-motion"); } catch (e) {}</script>
   <meta name="theme-color" content="#4a4a36">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -39,6 +46,8 @@
     <button type="button" autofocus>Skip <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 7 7-7 7M18 5v14"/></svg></button>
   </dialog>
   <script src="/static/opening-film.js"></script>
+  <!-- opening ends here (sw.js: a phone draws everything above from its own saved copy, at once) -->
+  <script>if (window.creaseFilm) document.write(window.creaseStyles);</script>
   <script src="/static/opening.js"></script>
   <svg class="im-defs" width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="im-name" viewBox="0 0 1172 122"><g transform="matrix(1 0 -.1944 1 23.3 1)"><path fill="currentColor" d="M0 120L0 0L42 0L42 120ZM51 120L51 0L93.8 0L124.4 67.2L124.4 0L163 0L163 120L120.2 120L89.6 52.8L89.6 120ZM172 120L172 0L214.8 0L245.4 67.2L245.4 0L284 0L284 120L241.2 120L210.6 52.8L210.6 120ZM293 120L293 0L335 0L335 120ZM344 120L344 0L386.8 0L417.4 67.2L417.4 0L456 0L456 120L413.2 120L382.6 52.8L382.6 120ZM586.8 55.2A61 61 0 1 1 584.8 43.8L544.1 43.8A22.6 27 0 1 0 527.2 87L527.2 55.2ZM685 0L634.5 0A38.5 38.5 0 0 0 634.5 77.1L651.5 77.1A4.4 4.4 0 0 1 651.5 85.8L599 85.8L599 120L651.5 120A38.5 38.5 0 0 0 651.5 42.9L634.5 42.9A4.4 4.4 0 0 1 634.5 34.2L685 34.2Z"/><path fill="var(--name-2)" fill-rule="evenodd" d="M704 120L704 0L754.4 0L779 64.8L803.6 0L854 0L854 120L812 120L812 57.6L790.8 120L767.2 120L746 57.6L746 120ZM863 120L863 0L905 0L905 120ZM914 120L914 0L956.8 0L987.4 67.2L987.4 0L1026 0L1026 120L983.2 120L952.6 52.8L952.6 120ZM1035 120L1035 0L1087 0A60 60 0 0 1 1087 120ZM1074.9 87.6L1081.1 87.6A24.8 27.6 0 0 0 1081.1 32.4L1074.9 32.4Z"/></g></symbol><symbol id="im-stack" viewBox="0 0 740 294"><g transform="matrix(1 0 -.1944 1 56.8 1)"><path fill="currentColor" fill-rule="evenodd" d="M0 120L0 0L42 0L42 120ZM47.5 120L47.5 0L90.3 0L120.9 67.2L120.9 0L159.5 0L159.5 120L116.7 120L86.1 52.8L86.1 120ZM165 120L165 0L207.8 0L238.4 67.2L238.4 0L277 0L277 120L234.2 120L203.6 52.8L203.6 120ZM342.6 120L342.6 0L385.4 0L416 67.2L416 0L454.6 0L454.6 120L411.8 120L381.2 52.8L381.2 120ZM581.9 55.2A61 61 0 1 1 579.9 43.8L539.2 43.8A22.6 27 0 1 0 522.3 87L522.3 55.2ZM674.6 0L626.1 0A38.5 38.5 0 0 0 626.1 77.1L641.1 77.1A4.4 4.4 0 0 1 641.1 85.8L590.6 85.8L590.6 120L641.1 120A38.5 38.5 0 0 0 641.1 42.9L626.1 42.9A4.4 4.4 0 0 1 626.1 34.2L674.6 34.2ZM0 291.5L0 125.5L65.5 125.5L138.5 215.1L211.5 125.5L277 125.5L277 291.5L222.4 291.5L222.4 205.2L153.8 291.5L123.2 291.5L54.6 205.2L54.6 291.5ZM342.6 291.5L342.6 125.5L398.3 125.5L454.8 218.5L454.8 125.5L505 125.5L505 291.5L449.3 291.5L392.8 198.5L392.8 291.5ZM510.5 291.5L510.5 125.5L596.6 125.5A83 83 0 0 1 596.6 291.5ZM562.4 246.7L587.9 246.7A38.2 38.2 0 0 0 587.9 170.3L562.4 170.3Z"/><path fill="var(--name-i)" d="M282.5 291.5L282.5 0L337.1 0L337.1 291.5Z"/></g></symbol></svg>
   <div class="shell">

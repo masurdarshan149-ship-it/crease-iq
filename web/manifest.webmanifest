@@ -5,8 +5,8 @@
   "start_url": "/#home",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#efeee9",
-  "theme_color": "#4a4a36",
+  "background_color": "#1a0812",
+  "theme_color": "#1a0812",
   "icons": [
     { "src": "/static/icons/inningsmind-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/static/icons/inningsmind-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

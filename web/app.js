@@ -6751,8 +6751,10 @@
   // dark / light mode, remembered on this device
   const applyTheme = (t) => {
     document.documentElement.dataset.theme = t;
+    if (window.creaseFilm && document.documentElement.classList.contains("intro-playing")) return;  // the film's own colour until it ends
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#18180f" : "#4a4a36");
   };
+  document.addEventListener("crease:intro-done", () => applyTheme(document.documentElement.dataset.theme), { once: true });
   // until you press the moon / sun button, the app follows your computer's light / dark setting (live)
   const systemDark = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   applyTheme(store.get("theme", systemDark?.matches ? "dark" : "light"));
