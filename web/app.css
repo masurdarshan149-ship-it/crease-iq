@@ -3526,6 +3526,13 @@ html.launching, html.launching body { background: #14211a !important; }  /* comi
   max-width: none; max-height: none; background: transparent; overflow: hidden; }
 #opening::backdrop { background: transparent; }
 #opening canvas { display: block; width: 100%; height: 100%; }
+/* phones: a film over the whole screen instead (opening-film.js) */
+#opening.film { background: #1a0812 var(--film-back) center / cover; transition: opacity .45s ease-in !important; }
+#opening.film.film-out { opacity: 0; }
+#opening.film :is(canvas, .intro-brand) { display: none; }
+#opening.film > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#opening.film button { display: none; }  /* no Skip on the phone film (Darshan's choice): it is over in 3 seconds */
+#opening.film:focus { outline: none; }
 /* logo and name over the scene, placed by opening.js; page graphics, so they stay sharp on every screen */
 #opening .intro-brand { --name-2: #ff6a4d; position: absolute; left: 50%; transform: translateX(-50%); height: auto; aspect-ratio: 600 / 110;
   color: #faf2d9; stroke: none; pointer-events: none; transition: opacity .8s ease-out; }

@@ -7155,6 +7155,10 @@
   (function openingSettings() {
     const group = $("#opening-settings");
     if (!group || PUBLIC) return;
+    if (window.creaseFilm) {  // phones play a short film: nothing to choose
+      $("#opening-title").textContent = "Opening film"; $("#opening-note").textContent = "It plays each time the app opens.";
+      $(".seg-tabs", group)?.remove(); return;
+    }
     const buttons = $$("[data-quality]", group);
     const descriptions = {
       auto: "Auto chooses 720p or 1080p from how smoothly your device plays it.",

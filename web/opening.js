@@ -15,7 +15,7 @@
   }
 
   const dialog = document.getElementById("opening");
-  if (!dialog || document.documentElement.classList.contains("public")) return;
+  if (!dialog || window.creaseFilm || document.documentElement.classList.contains("public")) return;  // phones: opening-film.js
   const canvas = dialog.querySelector("canvas");
   // "Created by": a still page element beside the canvas. It fades in as the run-up starts and stays for the whole scene;
   // the round window that opens at the bat wipes it away together with the stadium.
