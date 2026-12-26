@@ -130,12 +130,13 @@
   .lx-panel { position: fixed; left: 16px; bottom: 64px; z-index: 8800; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow: auto; padding: 14px 16px 16px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface-solid, var(--card)); color: var(--text); box-shadow: var(--shadow-lg); }
   .lx-head { display: flex; justify-content: space-between; align-items: center; } .lx-head h2 { margin: 0; } .lx-panel .lx-head h2 { font-size: 1.05rem; } .lx-head h2 small { margin-left: 6px; }
   .lx-section { margin-top: 16px; padding: 18px 20px 20px; } .lx-section .lx-styles { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .lx-section .lx-go, .lx-section .lx-reset { width: auto; padding: 9px 18px; margin-right: 8px; } .lx-section .lx-res { max-width: 640px; } .lx-head small { color: var(--muted); font-weight: 400; font-size: .75rem; }
+  .lx-section .lx-go, .lx-section .lx-reset { width: auto; padding: 9px 18px; margin-right: 8px; } .lx-section .lx-res { max-width: 640px; } .lx-head h2 small { font-family: var(--font); letter-spacing: 0; color: var(--muted); font-weight: 400; font-size: .8rem; }
   .lx-x { border: 0; background: none; color: var(--muted); font-size: 1.5rem; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 8px; }
   #lx-panel h3 { margin: 14px 0 6px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .lx-styles { display: grid; gap: 6px; }
   .lx-styles button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; cursor: pointer; }
   .lx-styles button small { color: var(--muted); font-size: .76rem; text-align: right; }
+  .lx-section .lx-styles button { flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 3px; } .lx-section .lx-styles button small { text-align: left; }
   .lx-styles button[aria-checked=true], .lx-seg button[aria-checked=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .lx-seg { display: flex; gap: 4px; } .lx-seg button { flex: 1; padding: 7px 0; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: .86rem; cursor: pointer; }
   .lx-note { margin: 8px 0 0; color: var(--muted); font-size: .78rem; }

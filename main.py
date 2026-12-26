@@ -2761,6 +2761,8 @@ class PredictorHandler(BaseHTTPRequestHandler):
                         return
                 if parsed.path == "/api/history":  # public mode: the browser sends its saved predictions to be checked
                     self._send_json(webapp.history(app))
+                elif parsed.path in {"/api/predict", "/api/chase"} and webapp.score_problem(payload):
+                    self._send_json({"error": webapp.score_problem(payload)}, 400)
                 elif parsed.path == "/api/predict":
                     self._send_json(webapp.predict(app, payload))
                 elif parsed.path == "/api/chase":
@@ -3020,6 +3022,8 @@ def _start_auto_exit() -> None:
 class QuietHTTPServer(ThreadingHTTPServer):
     """A browser that leaves while an answer is on its way (a quick page switch, a closed tab) isn't a server error:
     no traceback for it in the window (or the online logs). Any other error is still printed as before."""
+
+    request_queue_size = 128  # the default 5 made Windows refuse some requests when a page asked for many at once
 
     def handle_error(self, request, client_address):  # noqa: ANN001 - same signature as socketserver
         if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):

@@ -277,6 +277,7 @@
     $("#predict-eyebrow").textContent = mode === "ipl" ? "IPL 2027 · T20 & ODI" : "International cricket · T20 & ODI";
     applyPhotos();
     loadTopTeams(mode); renderScorecard();
+    if (rp.started) { rp.picked = false; if (location.hash === "#replay") openReplay(); }
     try {
       const config = await api(`/api/config?mode=${mode}`);
       if (seq !== modeSeq) return;  // switched again meanwhile
@@ -408,6 +409,7 @@
   }
   function paintTeams() {
     paintBadge($("#batting-badge"), state.batting); paintBadge($("#chasing-badge"), state.chasing);
+    $("#batting-name").textContent = team(state.batting).name; $("#chasing-name").textContent = team(state.chasing).name;
     $("#xi-bat-title").textContent = `${team(state.batting).name} XI`;
     $("#xi-chase-title").textContent = `${team(state.chasing).name} XI`;
     if (state.config && state.country !== undefined) renderCountries();  // quick country buttons follow the teams
@@ -1353,7 +1355,7 @@
       parts.push(`<div class="pv-card"><div class="pv-kicker">Head-to-head · ${fmt}</div>
         ${h.played ? `<div class="pv-h2h"><span>${pill(state.batting)} <b>${wa}</b></span><div class="pv-split"><i style="width:${(wa / Math.max(1, wa + wb)) * 100}%;background:linear-gradient(90deg,${sa.c1},${sa.c2})"></i><i style="width:${(wb / Math.max(1, wa + wb)) * 100}%;background:linear-gradient(90deg,${sb.c1},${sb.c2})"></i></div><span><b>${wb}</b> ${pill(state.chasing)}</span></div>
           <p class="pv-small">${h.played} meetings since ${esc((h.first_met || "").slice(0, 4))} · last ${last.n || 0}: ${esc(state.batting)} ${last[na] ?? 0}, ${esc(state.chasing)} ${last[nb] ?? 0} · batting first won ${h.bat_first_won} of ${h.decided}</p>
-          <ul class="pv-list">${meets.map((m) => `<li>${esc(fd(m.date))} · <b>${esc(m.winner ? (m.winner === na ? state.batting : m.winner === nb ? state.chasing : m.winner) : "No result")}</b> ${esc(m.margin || "")} <span class="muted">${esc(m.venue || "")}</span></li>`).join("")}</ul>`
+          <ul class="pv-list">${meets.map((m) => `<li>${esc(fd(m.date))} · <b>${esc(m.winner ? (m.winner === na ? state.batting : m.winner === nb ? state.chasing : m.winner) : /tie/i.test(m.margin || "") ? "Tied" : "No result")}</b> ${esc(m.winner ? m.margin || "" : "")} <span class="muted">${esc(m.venue || "")}</span></li>`).join("")}</ul>`
           : `<p class="muted">They haven't met in ${fmt} in the data.</p>`}
       </div>`);
       const form = (side, code, s) => { const f = d.form?.[side]; if (!f) return "";
@@ -1384,7 +1386,7 @@
     if (ph) {
       const sp = (side, code) => { const c = ph[side]?.callouts || {}; const row = (k, label, val) => (c[k] ? `<li><span>${label}</span><b>${esc(c[k].name)}</b> <em>${val(c[k])}</em></li>` : "");
         return `<div class="pv-spec">${pill(code)}<ul>${row("pp_hitter", "Powerplay hitter", (x) => `SR ${x.sr}`)}${row("death_hitter", "Death hitter", (x) => `SR ${x.sr}`)}${row("pp_bowler", "New-ball bowler", (x) => `econ ${x.econ}`)}${row("death_bowler", "Death bowler", (x) => `econ ${x.econ}`)}</ul></div>`; };
-      parts.push(`<div class="pv-card"><div class="pv-kicker">Phase specialists</div><div class="pv-specs">${sp("bat", state.batting)}${sp("chase", state.chasing)}</div></div>`);
+      parts.push(`<div class="pv-card pv-phases"><div class="pv-kicker">Phase specialists</div><div class="pv-specs">${sp("bat", state.batting)}${sp("chase", state.chasing)}</div></div>`);
     }
     el.innerHTML = `<div class="pv-head"><span>${pill(state.batting)} v ${pill(state.chasing)}</span><small class="muted">${esc(v.name || "")} · ${fmt} · from the XIs ticked above</small></div>
       <div class="pv-grid">${parts.join("")}</div>`;
@@ -1632,6 +1634,26 @@
     try { SC = await api("/api/scorecard"); } catch { SC = null; }
     renderScorecard();
   }
+  // the headline numbers (Home's cards and photo, the Accuracy scoreboard on phones) are for the IPL / International
+  // switch, the same matches as the scorecard; without a scorecard they stay the all-matches ones, and say so
+  let headAll = null;  // { first, chase, n }: every unseen match, from the accuracy report
+  function paintHeadline() {
+    const G = SC?.groups || {}, ipl = state.mode === "ipl";
+    const parts = (ipl ? ["IPL"] : SC_GROUPS).map((k) => G[k]).filter((g) => g?.innings_break?.n);
+    const g = parts.length ? combine(parts) : null;
+    if (!g && !headAll) return;
+    const p1 = (v) => (v != null ? `${v.toFixed(1)}%` : "–");
+    const own = !!g?.chase_10?.n, what = !g ? "all matches" : ipl ? "IPL" : "internationals";
+    const first = g ? p1(g.innings_break.pct) : headAll.first, ch = own ? p1(g.chase_10.pct) : headAll?.chase || "–";
+    const chaseText = own ? "halfway through the chase" : "during live chases";
+    $("#hero-first").textContent = first; $("#hero-chase").textContent = ch;
+    $("#hero-first-note").textContent = `right at the innings break, ${what}`; $("#hero-chase-note").textContent = `right ${chaseText}, ${own ? what : "all matches"}`;
+    $("#club-first").textContent = first; $("#club-acc").textContent = first; $("#club-chase").textContent = ch;
+    $("#club-first-note").textContent = `at the innings break, ${what}`; $("#club-chase-note").textContent = `${chaseText}, ${own ? what : "all matches"}`;
+    $("#proof-tested").textContent = (g ? g.matches : headAll.n || 0).toLocaleString();
+    $("#proof-kind").textContent = g ? (ipl ? "unseen IPL matches tested" : "unseen internationals tested") : "unseen matches tested";
+    $("#proof-acc").textContent = `${first} right at the innings break`;
+  }
   function combine(parts) {  // add several competitions together (right / matches); in-play is weighted by matches
     const sum = (f) => parts.reduce((s, g) => s + (f(g) || 0), 0);
     const n = sum((g) => g.innings_break.n), np = sum((g) => g.pre_match.n), m = sum((g) => g.matches);
@@ -1653,6 +1675,7 @@
       chase_late: chase.length ? Math.round(chase.reduce((s, g) => s + g.chase_late * g.matches, 0) / chase.reduce((s, g) => s + g.matches, 0) * 10) / 10 : null };
   }
   function renderScorecard() {
+    paintHeadline();
     const body = $("#sc-body"); if (!body) return;
     const tabs = $("#sc-tabs"); tabs.hidden = state.mode === "ipl";
     if (state.mode !== "ipl") tabs.innerHTML = ["All internationals", ...SC_GROUPS].map((k) => `<button type="button" data-sc-tab="${esc(k)}" class="${k === scTab ? "active" : ""}">${esc(k.replace(" · ", " "))}</button>`).join("");
@@ -1670,18 +1693,18 @@
         <div class="sc-ring"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="54" class="sc-ring-bg"/>
           <circle cx="64" cy="64" r="54" class="sc-ring-v" style="--v:${ib.pct / 100};stroke-dasharray:${C.toFixed(1)};--c:${C.toFixed(1)}"/></svg>
           <div class="sc-ring-num"><b data-pct="${ib.pct}">${ib.pct.toFixed(1)}%</b><small>right</small></div></div>
-        <div class="sc-hero-copy"><span class="sc-kicker">At mid-innings · the main target</span>
-          <h3><b>${ib.right}</b> of <b>${ib.n}</b> ${esc(g.label)} matches called right</h3>
+        <div class="sc-hero-copy"><span class="sc-kicker">At the innings break · the main target</span>
+          <h3><b>${ib.right.toLocaleString()}</b> of <b>${ib.n.toLocaleString()}</b> ${esc(g.label)} matches called right</h3>
           <p>First innings done, total known: who wins? Checked against the real result of every match.</p></div>
       </div>
       <div class="sc-card sc-stats"><h4>Every stage of the match</h4>
-        ${bar(ib.pct, "At mid-innings (innings break)", `${ib.right} of ${ib.n} matches`, "main")}
-        ${g.chase_10?.n ? bar(g.chase_10.pct, `Live chase, after ${state.mode === "ipl" || scTab.startsWith("T20I") ? "10 overs" : scTab.startsWith("ODI") ? "25 overs" : "10 overs (ODI 25)"}`, `${g.chase_10.right} of ${g.chase_10.n} chases still going at that point`, "main chase10") : ""}
-        ${bar(g.pre_match.pct, "Before the match", `${g.pre_match.right} of ${g.pre_match.n} matches`)}
+        ${bar(ib.pct, "At the innings break", `${ib.right.toLocaleString()} of ${ib.n.toLocaleString()} matches`, "main")}
+        ${g.chase_10?.n ? bar(g.chase_10.pct, `Live chase, after ${state.mode === "ipl" || scTab.startsWith("T20I") ? "10 overs" : scTab.startsWith("ODI") ? "25 overs" : "10 overs (ODI 25)"}`, `${g.chase_10.right.toLocaleString()} of ${g.chase_10.n.toLocaleString()} chases still going at that point`, "main chase10") : ""}
+        ${bar(g.pre_match.pct, "Before the match", `${g.pre_match.right.toLocaleString()} of ${g.pre_match.n.toLocaleString()} matches`)}
         ${bar(g.mid_innings.pct, "During the 1st innings", "every over of every match, each match counted once")}
         ${g.chase_late != null ? bar(g.chase_late, "Live chase, last quarter", "the second-innings model near the finish") : ""}
       </div>
-      <div class="sc-card sc-seasons"><h4>Season by season (bar = mid-innings)</h4>
+      <div class="sc-card sc-seasons"><h4>Season by season (bar = innings break)</h4>
         ${years.map((y) => { const s = g.seasons[y]; return bar(s.innings_break.pct, `${y} <small>${s.matches} matches</small>`, `${s.innings_break.right} of ${s.innings_break.n} right · chase after 10 overs <b>${s.chase_10?.pct ?? "–"}%</b> · before the match ${s.pre_match.pct ?? "–"}%`); }).join("")}
       </div>
       <div class="sc-card sc-yours"><h4>Your saved predictions</h4>
@@ -2010,6 +2033,7 @@
     state.balls = Math.max(0, Math.min(maxBalls(), state.balls));
     $("#runs-input").value = state.runs; $("#wickets-input").value = state.wickets; $("#overs-input").value = oversText(state.balls);
     if (state.awaitingScore && (state.runs || state.wickets)) state.awaitingScore = false;  // the score is in: back to the usual bar
+    paintScoreProblem("first");
     renderFlow();
   }
   function parseOvers(text) {
@@ -2026,14 +2050,40 @@
   }
   function showError(msg) { const e = $("#form-error"); e.textContent = msg; e.hidden = !msg; }
 
+  // a typing slip like 300 in 5 overs must not get a prediction (same limits as webapp.score_problem)
+  const runLimit = (balls) => Math.floor(Math.min(20 + 40 * balls / 6, 100 + (state.format === "odi" ? 10 : 15) * balls / 6));
+  function scoreProblem(kind) {
+    const kindName = state.format === "odi" ? "ODI" : "T20";
+    const bad = (runs, balls) => (runs > runLimit(balls) ? `${runs} in ${oversText(balls)} overs isn't a realistic ${kindName} score. Check the runs and overs.` : "");
+    if (kind === "first") return bad(state.runs, state.balls);
+    return chase.target - 1 > runLimit(maxBalls()) ? `A target of ${chase.target} isn't realistic in ${state.format === "odi" ? "an ODI" : "T20"}. Check the target.` : bad(chase.runs, chase.balls);
+  }
+  function paintScoreProblem(kind) {
+    const board = $(kind === "first" ? "#runs-input" : "#c-runs-input").closest(".scoreboard"); if (!board) return scoreProblem(kind);
+    let el = board.nextElementSibling;
+    if (!el?.classList.contains("score-bad")) { el = document.createElement("p"); el.className = "form-error score-bad"; el.setAttribute("role", "alert"); board.after(el); }
+    const msg = scoreProblem(kind);
+    if (el.textContent !== msg) el.textContent = msg;
+    el.hidden = !msg;
+    const fe = $("#form-error"); if (fe.textContent !== msg && / isn't (a )?realistic /.test(fe.textContent)) showError(msg);  // goes once the score is right
+    return msg;
+  }
+  // no answer for an unrealistic score: the last one is put away so it can't be read as this score's
+  function refuseScore(kind) {
+    const msg = paintScoreProblem(kind); if (!msg) return false;
+    $("#result").hidden = true; $("#chase-result").hidden = true; $("#result-empty").hidden = false; document.dispatchEvent(new Event("crease:result-cleared"));
+    showError(msg); return true;
+  }
+
   let predictSeq = 0;
   async function predict(save = true, record = true) {
     showError("");
     if (state.batting === state.chasing) { showError("Pick two different teams."); hideOldResult(); return; }
     const problem = xiProblem();
     if (problem) { showError(problem); hideOldResult(); return; }
-    const btn = $("#predict-btn"); btn.disabled = save;
     const seq = ++predictSeq;
+    if (refuseScore("first")) return;
+    const btn = $("#predict-btn"); btn.disabled = save;
     const at = { runs: state.runs, wickets: state.wickets, balls: state.balls };  // the score this prediction is for
     try {
       const r = await api("/api/predict", payload(save));
@@ -2539,13 +2589,16 @@
     const pos = (v) => `${((v - lo) / (hi - lo) * 100).toFixed(2)}%`;
     const ok = runs - now >= -2; const col = ok ? PG_AHEAD : PG_BEHIND;
     const a = Math.min(runs, now), b = Math.max(runs, now);
+    let topRow = -Infinity;
     el.hidden = false;
     el.innerHTML = `<div class="pgl-title">After ${ovs(balls)}: par for each number of wickets down</div>
       <div class="pgl-track">
         <i class="pgl-gap" style="left:${pos(a)};width:calc(${pos(b)} - ${pos(a)});background:${col}"></i>
-        ${vals.map(([w, v], i) => {
-          const near = i > 0 && (v - vals[i - 1][1]) / (hi - lo) < (window.matchMedia("(max-width: 560px)").matches ? 0.14 : 0.08);
-          const alt = near && !(i > 1 && (vals[i - 1][1] - vals[i - 2][1]) / (hi - lo) < 0.14 && i % 2 === 0) ? " alt" : "";
+        ${vals.map(([w, v]) => {
+          // a label too close to the last one on the top row goes to the second row
+          const near = (v - topRow) / (hi - lo) < (window.matchMedia("(max-width: 560px)").matches ? 0.14 : 0.1);
+          if (!near) topRow = v;
+          const alt = near ? " alt" : "";
           return `<span class="pgl-tick${w === wk ? " cur" : ""}${alt}" style="left:${pos(v)}"><b>${v}</b><small>${w} down</small></span>`;
         }).join("")}
         <span class="pgl-you" style="left:${pos(runs)};--c:${col}"><em>${runs}/${wk}</em><i></i></span>
@@ -2861,7 +2914,7 @@
     const parW = (b) => curveAt(g.wkts, b);
     const wTxt = (w) => (Math.round(w * 2) / 2).toString().replace(".5", "½");  // nearest half wicket
     const done = balls >= maxBalls() || wkts >= 10;
-    box.querySelector(".phases-src").textContent = `${g.innings} ${state.format === "odi" ? "ODI" : state.mode === "ipl" ? "IPL" : "T20I"} innings since ${PHASE_PAR.since.slice(0, 4)}`;
+    box.querySelector(".phases-src").textContent = `${g.innings.toLocaleString()} ${state.format === "odi" ? "ODI" : state.mode === "ipl" ? "IPL" : "T20I"} innings since ${PHASE_PAR.since.slice(0, 4)}`;
     // headline: where they stand now against the curve
     const head = box.querySelector(".phases-headline");
     if (balls === 0) {
@@ -3156,6 +3209,7 @@
     $("#target-input").value = chase.target; $("#c-runs-input").value = chase.runs;
     $("#c-wickets-input").value = chase.wickets; $("#c-overs-input").value = oversText(chase.balls);
     $("#chase-team-note").textContent = `${team(state.chasing).name} chasing ${team(state.batting).name}`;
+    paintScoreProblem("chase");
     renderFlow();
   }
   function snapshot() { chase.undo.push({ runs: chase.runs, wickets: chase.wickets, balls: chase.balls }); if (chase.undo.length > 300) chase.undo.shift(); }
@@ -3279,6 +3333,7 @@
     if (state.batting === state.chasing) { showError("Pick two different teams."); hideOldResult(); return; }
     const problem = xiProblem(); if (problem) { showError(problem); hideOldResult(); return; }
     const seq = ++chase.seq;
+    if (refuseScore("chase")) return;
     const at = { runs: chase.runs, wickets: chase.wickets, balls: chase.balls };  // the score this update is for
     try {
       const body = {
@@ -3645,12 +3700,13 @@
     // first innings
     if (state.awaitingScore) ff.innerHTML = `<span><b>Innings break.</b> Enter ${esc(f.A)}${/s$/i.test(f.A) ? "'" : "'s"} first-innings score (runs and wickets; the overs too if they were all out early) and press <b>Predict</b>.</span>`;
     else if (f.notStarted) ff.innerHTML = `<span>Before the first ball. Preview the match, or tap a ball to start the innings.</span><button type="button" class="chip-btn" data-flow="preview">Preview the match</button>`;
+    else if (scoreProblem("first")) ff.innerHTML = `<span>Check the score above first.</span>`;
     else if (f.firstDone) {
       const going = chase.target === f.target && chase.balls > 0;
       ff.innerHTML = `<span><b>${esc(f.A)} finished on ${state.runs}/${state.wickets}.</b> ${esc(f.B)} need ${f.target} to win.</span>
         <button type="button" class="flow-go" data-flow="start-chase">${going ? "Continue the chase" : `Start the chase: target ${f.target}`} →</button>`;
     } else ff.innerHTML = `<span>${esc(f.A)} ${state.runs}/${state.wickets} after ${oversText(state.balls)} overs. When the innings ends, the chase starts from here with the target filled in.</span>`;
-    ff.classList.toggle("ready", f.firstDone && !state.awaitingScore);
+    ff.classList.toggle("ready", f.firstDone && !state.awaitingScore && !scoreProblem("first"));
     // the chase
     const left = maxBalls() - chase.balls; const need = chase.target - chase.runs;
     if (f.chaseOver) {
@@ -3848,9 +3904,9 @@
       const bs = f.bat_summary; const ws = f.bowl_summary;
       return `<article class="form-card">
         <header><strong>${esc(p.name)}</strong><small>${esc(roles[p.name] || "")}</small></header>
-        ${bs ? `<p class="form-line">Last ${bs.innings} inns: <b>${bs.runs}</b> runs · avg <b>${bs.average ?? "–"}</b> · SR <b>${bs.strike_rate ?? "–"}</b>${bs.fifties ? ` · <b>${bs.fifties}</b>×50+` : ""}</p>${spark}
+        ${bs ? `<p class="form-line">Last ${bs.innings} inns: <b>${bs.runs}</b> ${bs.runs === 1 ? "run" : "runs"} · avg <b>${bs.average ?? "–"}</b> · SR <b>${bs.strike_rate ?? "–"}</b>${bs.fifties ? ` · <b>${bs.fifties}</b>×50+` : ""}</p>${spark}
           <p class="form-line">Latest: ${f.batting.slice(0, 4).map((b) => `<b>${b.runs}${b.out ? "" : "*"}</b> (${b.balls}) v ${esc(b.opponent)}`).join(", ")}</p>` : ""}
-        ${ws ? `<p class="form-line">Last ${ws.spells} spells: <b>${ws.wickets}</b> wkts · econ <b>${ws.economy ?? "–"}</b>${ws.average ? ` · avg <b>${ws.average}</b>` : ""}</p>
+        ${ws ? `<p class="form-line">Last ${nOf(ws.spells, "spell")}: <b>${ws.wickets}</b> ${ws.wickets === 1 ? "wkt" : "wkts"} · econ <b>${ws.economy ?? "–"}</b>${ws.average ? ` · avg <b>${ws.average}</b>` : ""}</p>
           <div class="spells">${f.bowling.slice(0, 8).map((w) => `<span class="${w.wickets ? "wk" : ""}" title="v ${esc(w.opponent)} · ${esc(fd(w.date))}">${w.wickets}/${w.runs}</span>`).join("")}</div>` : ""}
       </article>`;
     }).join("");
@@ -3923,15 +3979,15 @@
     const t = d.teams[phaseSide]; const c = t.callouts; const [L0, L1, L2] = d.labels; const phs = ["pp", "mid", "death"];
     const callout = (icon, title, who, stat) => `<div class="pc">${icon}<div><span>${title}</span><b>${who ? esc(who) : "–"}</b><small>${stat || "not enough balls yet"}</small></div></div>`;
     // colour each cell against the format's normal range: green = good for that player's side
-    const srColor = (sr) => sr == null ? "" : `background:hsl(${Math.max(0, Math.min(120, (sr - (d.format === "t20" ? 100 : 60)) * (d.format === "t20" ? 1.4 : 1.6)))},60%,92%)`;
-    const ecColor = (ec) => ec == null ? "" : `background:hsl(${Math.max(0, Math.min(120, ((d.format === "t20" ? 11 : 7) - ec) * (d.format === "t20" ? 30 : 40)))},60%,92%)`;
+    const srColor = (sr) => sr == null ? "" : `--heat:${Math.max(0, Math.min(120, (sr - (d.format === "t20" ? 100 : 60)) * (d.format === "t20" ? 1.4 : 1.6))).toFixed(0)}`;
+    const ecColor = (ec) => ec == null ? "" : `--heat:${Math.max(0, Math.min(120, ((d.format === "t20" ? 11 : 7) - ec) * (d.format === "t20" ? 30 : 40))).toFixed(0)}`;
     const batRows = t.rows.filter((r) => r.bats).map((r) => `<tr><td>${esc(r.name)}</td>${phs.map((p) => {
       const x = r.bat[p];
-      return x.balls ? `<td class="${x.small ? "small-n" : ""}" style="${x.small ? "" : srColor(x.sr)}"><b>${x.sr}</b><small>${x.runs} off ${x.balls}${x.avg != null ? ` · avg ${x.avg}` : ""}</small></td>` : `<td class="none">–</td>`;
+      return x.balls ? `<td class="${x.small ? "small-n" : "heat"}" style="${x.small ? "" : srColor(x.sr)}"><b>${x.sr}</b><small>${x.runs} off ${x.balls}${x.avg != null ? ` · avg ${x.avg}` : ""}</small></td>` : `<td class="none">–</td>`;
     }).join("")}</tr>`).join("");
     const bowlRows = t.rows.filter((r) => r.bowls).map((r) => `<tr><td>${esc(r.name)}</td>${phs.map((p) => {
       const x = r.bowl[p];
-      return x.balls ? `<td class="${x.small ? "small-n" : ""}" style="${x.small ? "" : ecColor(x.econ)}"><b>${x.econ}</b><small>${nOf(x.wickets, "wkt")} · ${Math.floor(x.balls / 6)} ov</small></td>` : `<td class="none">–</td>`;
+      return x.balls ? `<td class="${x.small ? "small-n" : "heat"}" style="${x.small ? "" : ecColor(x.econ)}"><b>${x.econ}</b><small>${nOf(x.wickets, "wkt")} · ${Math.floor(x.balls / 6)} ov</small></td>` : `<td class="none">–</td>`;
     }).join("")}</tr>`).join("");
     const bat = cq("bat");
     const ball = cq("ball");
@@ -3973,7 +4029,7 @@
       return `<li>
         <span class="r-date">${esc(fd(m.date))}</span>
         <span class="m-scores">${m.innings.map((i) => `<span class="m-inn ${i.team === m.winner ? "won" : ""}">${badgeHTML(i.team)} <b>${esc(i.text)}</b></span>`).join("")}</span>
-        <span class="r-win">${m.winner ? `<b style="color:${won.c1}">${esc(m.winner)}</b> won by ${esc(m.margin)}${m.rain_rule ? " (rain rule)" : ""}` : esc(m.margin || "No result")} · ${esc(m.venue)}</span></li>`;
+        <span class="r-win">${m.winner ? `<b style="color:color-mix(in srgb, ${won.c1} 50%, var(--text))">${esc(m.winner)}</b> won by ${esc(m.margin)}${m.rain_rule ? " (rain rule)" : ""}` : esc(m.margin || "No result")} · ${esc(m.venue)}</span></li>`;
     }).join("");
     $("#teams-body").innerHTML = `
       <div class="h2h-score">
@@ -4226,7 +4282,7 @@
     const counts = `<p class="muted small">${rec.genuine || 0} genuine · ${rec.practice || 0} practice · ${rec.reconstructed || 0} reconstructed · ${rec.legacy || 0} from the earlier trial${Object.entries(st).map(([k, n]) => ` · ${n} ${esc(RW_STATUS[k] || k)}`).join("")}
       ${rw.chain_ok ? "" : ` · <b class="pc-red">the record file was changed outside the app</b>`}</p>`;
     const VN = { app: "Shown in the app", first_innings: "Win model as used", chase_start: "Chase model (0 balls)", challenger: "New T20I model (own)", previous_model: "Previous win model (own)" };
-    const cell = (m) => m && m.n ? `<b>${m.right}/${m.n}</b> (${m.lo}–${m.hi}%)<br><small>log loss ${m.log_loss} · Brier ${m.brier} · calibration gap ${m.calibration_gap} pts</small>` : "–";
+    const cell = (m) => m && m.n ? `<b>${m.right}/${m.n}</b> (${m.lo}–${m.hi}%)<small class="rw-line">log loss ${m.log_loss}</small><small class="rw-line">Brier ${m.brier}</small><small class="rw-line">calibration gap ${m.calibration_gap} pts</small>` : "–";
     const rows = [];
     for (const comp of ["All", ...rw.competitions]) {
       const g = rw.groups?.[comp]; if (!g) continue;
@@ -4283,7 +4339,7 @@
       if (!kinds.length) return "";
       const rows = BAND_ORDER.filter((b) => kinds.some((k) => k.rows.some((r) => r.band === b)));
       return `<h3 class="sub">${esc(st.title)}</h3>
-        <div class="table-wrap"><table class="fd-table hn-table"><thead><tr><th>Model said</th>${kinds.map((k) => `<th>${esc(k.name)}<small>${k.matches} matches</small></th>`).join("")}</tr></thead>
+        <div class="table-wrap"><table class="fd-table hn-table"><thead><tr><th>Model said</th>${kinds.map((k) => `<th>${esc(k.name)}<small>${k.matches.toLocaleString()} matches</small></th>`).join("")}</tr></thead>
         <tbody>${rows.map((b) => `<tr><th>${esc(b)}</th>${kinds.map((k) => cell(k.rows.find((r) => r.band === b))).join("")}</tr>`).join("")}</tbody></table></div>`;
     };
     box.innerHTML = `<p class="eyebrow">Honesty check</p><h2>How honest are the percentages?</h2>
@@ -4837,8 +4893,14 @@
     });
     return shown.length ? datedListHTML(shown) : `<div class="panel empty">No saved predictions match. <button type="button" class="link-btn" data-hist-clear>Clear the search and filters</button></div>`;
   }
-  function refreshHistList() { const box = $("#hist-list"); if (box) { box.innerHTML = histListHTML(); cheerRights(); } }
-  function clearHistFilters() { Object.keys(histF).forEach((k) => { histF[k] = ""; }); histFilter = "all"; renderHistory(); }
+  const HIST_STEP = 20; let histMax = HIST_STEP;  // matches shown before "Show more" (search and filters look at all of them)
+  function refreshHistList(more = 0) {
+    histMax = more ? histMax + more : HIST_STEP;
+    const box = $("#hist-list"); if (!box) return;
+    openSaves = new Set($$(".hist-updates[open]", box).map((d) => d.dataset.mk)); openCards = new Set($$(".hist-item.m-open", box).map((c) => c.dataset.mk));
+    box.innerHTML = histListHTML(); cheerRights();
+  }
+  function clearHistFilters() { histMax = HIST_STEP; Object.keys(histF).forEach((k) => { histF[k] = ""; }); histFilter = "all"; renderHistory(); }
   function renderHistory() {
     openSaves = new Set($$("#history-body .hist-updates[open]").map((d) => d.dataset.mk));
     openCards = new Set($$("#history-body .hist-item.m-open").map((c) => c.dataset.mk));
@@ -5152,7 +5214,7 @@
     const labels = seriesLabels(sorted);
     const today = isoDay(new Date()); const yest = isoDay(new Date(Date.now() - 864e5));
     let last = ""; let html = "";
-    for (const g of sorted) {
+    for (const g of sorted.slice(0, histMax)) {
       const day = matchDay(g);
       if (day !== last) {
         last = day;
@@ -5162,12 +5224,16 @@
       const tag = labels.get(g);
       html += `${tag ? `<div class="hist-nth">${esc(tag)}</div>` : ""}${historyCard(g)}`;
     }
-    if (practice.length) {
+    const room = histMax - sorted.length;
+    if (practice.length && room > 0) {
       const ps = [...practice].sort((a, b) => latestSave(b).localeCompare(latestSave(a)));
       html += `<h3 class="hist-day hist-practice-head">Practice runs · not counted in your record</h3>
         <p class="muted small hist-practice-note">Saves that match no real match (${esc(ps[0].find((h) => h.is_practice)?.practice_reason || "no real match found")}). If one was a real match the data doesn't have, press <b>Count as a real match</b>.</p>`
-        + ps.map((g) => historyCard(g)).join("");
+        + ps.slice(0, room).map((g) => historyCard(g)).join("");
     }
+    const left = all.length - histMax;
+    if (left > 0) html += `<div class="hist-more"><button type="button" class="chip-btn" data-hist-more="${HIST_STEP}">Show ${Math.min(HIST_STEP, left)} more</button>
+      ${left > HIST_STEP ? `<button type="button" class="link-btn" data-hist-more="${left}">Show all ${all.length}</button>` : ""}<span class="muted small">${histMax} of ${all.length} matches shown</span></div>`;
     return html;
   }
   // matches whose list of saves (and, on phones, whose card) is open: a redraw (delete, undo, result) keeps them open
@@ -5191,7 +5257,7 @@
     // the card's own Delete removes only the latest save, so it says so (the others have their own × in the list)
     card = card.replace(/title="Delete this prediction" aria-label="Delete this prediction"([\s\S]*?)<\/svg>Delete</, `title="Delete only the latest save of this match" aria-label="Delete only the latest save of this match"$1</svg>Delete latest<`);
     const pct = (h) => Math.round(h.predicted_winner === h.batting_first_team ? h.batting_first_win_probability : h.chasing_win_probability);
-    const rows = g.map((h, i) => `<li class="${i === 0 ? "now" : ""}"><span class="hu-time">${h.locked === "locked" ? ui("lock") : ""}${esc(String(h.timestamp).slice(11, 16))}</span>
+    const rows = g.map((h, i) => `<li class="${i === 0 ? "now" : ""}"><span class="hu-time">${h.locked === "locked" ? ui("lock") : ""}${esc(String(h.timestamp).slice(11, 16))}${String(h.timestamp).slice(0, 10) !== String(g[0].timestamp).slice(0, 10) ? `<small>${esc(fmtDate(String(h.timestamp).slice(0, 10)).replace(/ \d{4}$/, ""))}</small>` : ""}</span>
         <span class="hu-when">${esc(saveWhen(h))}</span><span class="hu-pick">${esc(h.predicted_winner)} <b>${pct(h)}%</b></span>
         <span class="hu-btns">${i === 0 ? `<i>latest</i>` : `<button type="button" class="hu-open" data-open="${esc(h.timestamp)}">Open</button>
         <button type="button" class="hu-del" data-del="${esc(h.timestamp)}" aria-label="Delete this save">&times;</button>`}</span></li>`).join("");
@@ -5237,7 +5303,7 @@
         : `${esc(h.batting_first_team)} ${esc(h.first_innings_score)} v ${esc(h.chasing_team)}`}</strong>
         <span>${esc(fd(String(h.timestamp).slice(0, 16)))} · ${esc(h.format)} · ${h.type === "chase" ? "live chase · " : ""}${h.saved_from === "preview" ? "saved from the match preview · " : ""}${esc((h.model || "formula").replace(/^ML (chase )?\((.*)\)$/, "$2"))}${(() => {
           const v = histVer(h), m = h.models || {}, data = (h.type === "chase" || h.stage === "chase") ? m.chase_data : m.win_data;
-          return v ? ` · <span title="Model trained ${esc(fd(String((h.type === "chase" || h.stage === "chase") ? m.chase : m.win)))}${data ? `, from matches up to ${esc(fd(data))}` : ""}">${`model of ${esc(fd(v))}`}</span>` : "";
+          return v ? ` · <span title="Model trained ${esc(fd(String((h.type === "chase" || h.stage === "chase") ? m.chase : m.win)))}${data ? `, from matches up to ${esc(fd(data))}` : ""}">${`model of ${esc(fd(String(v).replace(/^t20i:/, "")))}`}</span>` : "";
         })()}</span>
         <span class="outcome ${cls}"><b>${icon} ${label}</b> · ${esc(h.outcome.detail || "")}${h.outcome.source === "you" ? "" : ""}</span>
         ${h.pitch_check ? `<span class="pitch-check pc-${esc(h.pitch_check.status)}"><b>Pitch call</b> · ${esc(h.pitch_check.detail)}</span>` : ""}
@@ -5274,13 +5340,15 @@
   $("#history-body").addEventListener("click", async (e) => {
     const src = e.target.closest("[data-hsrc]");
     if (src) {
-      histSource = src.dataset.hsrc;
+      histSource = src.dataset.hsrc; histMax = HIST_STEP;
       try { localStorage.setItem("cwp.histSource", histSource); } catch { /* storage unavailable */ }
       document.querySelectorAll("#hist-source button").forEach((b) => b.classList.toggle("active", b === src));
       loadHistory(); return;
     }
     const f = e.target.closest("[data-hf]");
     if (f) { histFilter = f.dataset.hf; $$("#hist-filter [data-hf]").forEach((b) => b.classList.toggle("active", b === f)); refreshHistList(); return; }
+    const more = e.target.closest("[data-hist-more]");
+    if (more) { const at = scrollY; refreshHistList(Number(more.dataset.histMore)); scrollTo({ top: at, behavior: "instant" }); $("[data-hist-more]")?.focus({ preventScroll: true }); return; }
     if (e.target.closest("#hist-reset, [data-hist-clear]")) { clearHistFilters(); return; }
     const op = e.target.closest("[data-open]");
     if (op) { const h = (histData?.items || []).find((x) => x.timestamp === op.dataset.open); if (h) openFromHistory(h); return; }
@@ -5363,8 +5431,9 @@
     };
   }
   function openReplay() {
-    if (rp.comp === null) {
-      rp.comp = state.mode === "ipl" ? "ipl" : "";
+    const comp = state.mode === "ipl" ? "ipl" : "";
+    if (rp.comp === null || (!rp.picked && rp.comp !== comp)) {  // follows IPL / International until you pick one here
+      rp.comp = comp; rp.started = false;
       $$("#rp-comp [data-rc]").forEach((b) => b.classList.toggle("active", b.dataset.rc === rp.comp));
     }
     if (!rp.started) { rp.started = true; searchReplay(); }
@@ -5560,6 +5629,8 @@
     const A = teamStyle(d.bat), B = teamStyle(d.chase);
     const cb = B.c1.toLowerCase() === A.c1.toLowerCase() ? B.c2 : B.c1;  // two teams, two colours
     rp.colA = A.c1; rp.colB = cb;
+    // the same colours for words and thin lines: mixed with the text colour, so navy reads on dark and yellow on light
+    [rp.inkA, rp.inkB] = [rp.colA, rp.colB].map((c) => `color-mix(in srgb, ${c} 50%, var(--text))`);
     stage.innerHTML = `
       <div class="rp-head">
         <div class="rp-teams">
@@ -5597,11 +5668,11 @@
       <div class="rp-story" id="rp-story" hidden></div>`;
     $("#rp-turns").innerHTML = d.turning.length ? `<h3 class="sub">Turning points <small class="muted">· tap one to jump there</small></h3>
       <div class="rp-turn-list">${d.turning.map((t, k) => `<button type="button" class="rp-turn" data-rp-turn="${t.index}" data-k="${k}">
-        <span class="rp-turn-swing" style="color:${t.swing > 0 ? rp.colA : rp.colB}">${t.swing > 0 ? "+" : "−"}${Math.abs(t.swing).toFixed(0)}%</span>
+        <span class="rp-turn-swing" style="color:${t.swing > 0 ? rp.inkA : rp.inkB}">+${Math.abs(t.swing).toFixed(0)}%</span>
         <span><b>${esc(t.to)}</b> gain · ${t.inn === 1 ? "1st innings" : "chase"}, over ${esc(t.over)}<small>${esc(t.text)}</small></span></button>`).join("")}</div>` : "";
     bindReplaySave("archive", d);
     drawReplay();
-    if (NO_MOTION) { rp.t = d.points.length - 1; drawReplay(); } else playReplay();
+    if (NO_MOTION) { rp.t = d.points.length - 1; drawReplay(); paintReplayControls(); } else playReplay();
     if (window.matchMedia("(max-width: 1020px)").matches) stage.scrollIntoView({ behavior: NO_MOTION ? "auto" : "smooth", block: "start" });
   }
   function playReplay() {
@@ -5642,7 +5713,7 @@
     const brk = P.findIndex((p) => p.inn === 2);
     let s = `<defs><clipPath id="rp-top"><rect x="0" y="0" width="${RP_W}" height="${y(50)}"/></clipPath><clipPath id="rp-bot"><rect x="0" y="${y(50)}" width="${RP_W}" height="${RP_H}"/></clipPath></defs>`;
     for (const v of [0, 25, 50, 75, 100]) s += `<line x1="${RP_L}" x2="${RP_W - RP_R}" y1="${y(v)}" y2="${y(v)}" class="rp-grid-l${v === 50 ? " mid" : ""}"/><text x="${RP_L - 8}" y="${y(v) + 4}" text-anchor="end" class="rp-ax">${v === 50 ? "50%" : v > 50 ? `${v}%` : `${100 - v}%`}</text>`;
-    s += `<text x="${RP_L + 6}" y="${RP_T - 12}" class="rp-side" style="fill:${rp.colA}">▲ ${esc(d.bat)}</text><text x="${RP_L + 6}" y="${RP_H - RP_B + 18}" class="rp-side" style="fill:${rp.colB}">▼ ${esc(d.chase)}</text>`;
+    s += `<text x="${RP_L + 6}" y="${RP_T - 12}" class="rp-side" style="fill:${rp.inkA}">▲ ${esc(d.bat)}</text><text x="${RP_L + 6}" y="${RP_H - RP_B + 18}" class="rp-side" style="fill:${rp.inkB}">▼ ${esc(d.chase)}</text>`;
     if (brk > 0) {
       s += `<line x1="${x(brk)}" x2="${x(brk)}" y1="${RP_T}" y2="${RP_H - RP_B}" class="rp-brk"/>`;
       s += `<text x="${(x(0) + x(brk)) / 2}" y="${RP_H - 8}" text-anchor="middle" class="rp-ax">1st innings${small ? "" : ` · ${esc(d.bat)} bat`}</text><text x="${(x(brk) + x(n)) / 2}" y="${RP_H - 8}" text-anchor="middle" class="rp-ax">the chase${small ? "" : ` · ${esc(d.chase)} bat`}</text>`;
@@ -5650,7 +5721,7 @@
     s += `<polygon points="${area}" clip-path="url(#rp-top)" style="fill:${rp.colA}" class="rp-area"/><polygon points="${area}" clip-path="url(#rp-bot)" style="fill:${rp.colB}" class="rp-area"/>`;
     s += `<polyline points="${line}" class="rp-line"/>`;
     for (let k = 1; k <= i; k++) if (P[k].d_wkts > 0) s += `<circle cx="${x(k)}" cy="${y(P[k].p)}" r="${3 + Math.min(3, P[k].d_wkts)}" class="rp-wkt"><title>${P[k].d_wkts} wicket${P[k].d_wkts > 1 ? "s" : ""}: ${P[k].runs}/${P[k].wickets} after ${P[k].over}</title></circle>`;
-    for (const tp of d.turning) if (tp.index <= i) s += `<circle cx="${x(tp.index)}" cy="${y(P[tp.index].p)}" r="11" class="rp-tp" style="stroke:${tp.swing > 0 ? rp.colA : rp.colB}"/>`;
+    for (const tp of d.turning) if (tp.index <= i) s += `<circle cx="${x(tp.index)}" cy="${y(P[tp.index].p)}" r="11" class="rp-tp" style="stroke:${tp.swing > 0 ? rp.inkA : rp.inkB}"/>`;
     const [cx, cy] = pts[pts.length - 1]; const lead = pNow >= 50 ? rp.colA : rp.colB;
     s += `<line x1="${cx}" x2="${cx}" y1="${RP_T}" y2="${RP_H - RP_B}" class="rp-cursor"/><circle cx="${cx}" cy="${cy}" r="15" style="fill:${lead}" class="rp-halo"/><circle cx="${cx}" cy="${cy}" r="7" style="fill:${lead}" class="rp-dot"/>`;
     $("#rp-chart").innerHTML = `<svg viewBox="0 0 ${RP_W} ${RP_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Win chance through the match">${s}</svg>`;
@@ -5664,7 +5735,7 @@
     const tp = !ended && d.turning.find((q) => q.index === Math.round(t));
     $("#rp-now").innerHTML = `
       <div class="rp-bar" style="--ca:${rp.colA};--cb:${rp.colB}"><span style="width:${pa}%"><b>${pa}%</b></span><span style="width:${pb}%"><b>${pb}%</b></span></div>
-      <div class="rp-where"><span>${where}</span>${tp ? `<i class="rp-flash" style="background:${tp.swing > 0 ? rp.colA : rp.colB}">Turning point: ${tp.swing > 0 ? "+" : "−"}${Math.abs(tp.swing).toFixed(0)}% to ${esc(tp.to)}</i>` : ""}</div>`;
+      <div class="rp-where"><span>${where}</span>${tp ? `<i class="rp-flash" style="background:${tp.swing > 0 ? rp.colA : rp.colB}">Turning point: +${Math.abs(tp.swing).toFixed(0)}% to ${esc(tp.to)}</i>` : ""}</div>`;
     const scrub = $("#rp-scrub"); if (scrub && document.activeElement !== scrub) scrub.value = String(t);
     $$("#rp-turns .rp-turn").forEach((b) => b.classList.toggle("seen", Number(b.dataset.rpTurn) <= i));
     const story = $("#rp-story");
@@ -5690,7 +5761,7 @@
     $("#rp-q").addEventListener("input", (e) => { rp.q = e.target.value.trim(); clearTimeout(typing); typing = setTimeout(searchReplay, 250); });
     view.addEventListener("click", (e) => {
       const c = e.target.closest("[data-rc]");
-      if (c) { rp.comp = c.dataset.rc; $$("#rp-comp [data-rc]").forEach((b) => b.classList.toggle("active", b === c)); searchReplay(); return; }
+      if (c) { rp.comp = c.dataset.rc; rp.picked = true; $$("#rp-comp [data-rc]").forEach((b) => b.classList.toggle("active", b === c)); searchReplay(); return; }
       const so = e.target.closest("[data-rp-sort]");
       if (so) { rp.sort = so.dataset.rpSort; $("#rp-list").innerHTML = ""; searchReplay(); return; }
       const m = e.target.closest("[data-rp-id]"); if (m) { loadReplayMatch(m.dataset.rpId); return; }
@@ -6779,13 +6850,12 @@
     const rep = a.report; const ch = a.chase;
     if (rep) {
       const first = pct(rep.by_competition["All matches"].innings_break[rep.chosen].accuracy);
-      $("#hero-first").textContent = first; $("#club-first").textContent = first; $("#club-acc").textContent = first;
+      headAll = { first, chase: ch ? pct(ch.overall[ch.chosen].accuracy) : "–", n: rep.test_match_counts?.["All matches"] };
       const n = rep.test_match_counts?.["All matches"];
-      if (n) { $("#proof-tested").textContent = n.toLocaleString(); setStat("tested", n); }
-      $("#proof-acc").textContent = `${first} right at the innings break`;
+      if (n) setStat("tested", n);
+      paintHeadline();
       if (rep.trained_at) $("#club-updated").textContent = `Last retrained ${fmtDate(rep.trained_at.slice(0, 10))}`;
     }
-    if (ch) { const c = pct(ch.overall[ch.chosen].accuracy); $("#hero-chase").textContent = c; $("#club-chase").textContent = c; }
     const mae = a.score?.slices?.["All T20 states"]?.model?.mae;
     if (mae) $("#club-mae").textContent = `±${Math.round(mae)}`;
   }).catch(() => {});
@@ -6996,8 +7066,8 @@
       $("#view-accuracy > .hero")?.after(card);
       const num = (sel) => ($(sel)?.textContent || "").trim() || "–";
       const paintCard = () => {
-        card.innerHTML = `<div><b>${esc(num("#hero-first"))}</b><small>right at the innings break</small></div>
-          <div><b>${esc(num("#hero-chase"))}</b><small>right in live chases</small></div>
+        card.innerHTML = `<div><b>${esc(num("#hero-first"))}</b><small>${esc(num("#hero-first-note"))}</small></div>
+          <div><b>${esc(num("#hero-chase"))}</b><small>${esc(num("#hero-chase-note"))}</small></div>
           <div><b>${esc(num("#club-mae"))}</b><small>runs off on projected T20 totals</small></div>`;
       };
       const foldAcc = () => {
@@ -7012,7 +7082,7 @@
         paintCard();
       };
       new MutationObserver(foldAcc).observe(accBody, { childList: true }); foldAcc();
-      for (const sel of ["#hero-first", "#hero-chase", "#club-mae"]) { const el = $(sel); if (el) new MutationObserver(paintCard).observe(el, { childList: true, characterData: true, subtree: true }); }
+      for (const sel of ["#hero-first-note", "#hero-chase-note", "#hero-first", "#hero-chase", "#club-mae"]) { const el = $(sel); if (el) new MutationObserver(paintCard).observe(el, { childList: true, characterData: true, subtree: true }); }
       paintCard();
       fold([$("#acc-honesty")], "How honest are the percentages?", "When it said 70%, did that side win 70% of the time?");
     }

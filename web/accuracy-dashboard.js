@@ -142,7 +142,7 @@
     const row = (lab, k) => { const r = bc[k]; if (!r) return ""; const p = r.production, c = r.combined, ch = r.change;
       return `<tr><th scope="row">${lab}</th><td>${p.acc.toFixed(1)}%</td><td><b>${c.acc.toFixed(1)}%</b></td><td>${p.n.toLocaleString()}</td>
         <td>${p.logloss.toFixed(3)} → <b>${c.logloss.toFixed(3)}</b></td><td>${ch.lo < 0 && ch.hi < 0 ? "better in every resample" : ch.lo > 0 ? "worse" : "not clearly different"} · ${esc(ch.seasons_better)} seasons</td></tr>`; };
-    return `<div class="ax-tablewrap"><table class="ax-table"><thead><tr><th>T20 internationals</th><th>Previous model</th><th>New model</th><th>Matches</th><th>Log loss (lower is better)</th><th>Verdict</th></tr></thead>
+    return `<div class="ax-tablewrap"><table class="ax-table ax-cmp"><thead><tr><th>T20 internationals</th><th>Previous model</th><th>New model</th><th>Matches</th><th>Log loss (lower is better)</th><th>Verdict</th></tr></thead>
       <tbody>${row("Before the match", "pre_match")}${row("Innings break", "innings_break_shown_nothing_typed")}</tbody></table></div>
       <p class="ax-note">Same matches for both models (walk-forward, ${esc(D.model_compare.seasons)}). The new model has been shown for T20Is since 21 Dec 2026.</p>`;
   }

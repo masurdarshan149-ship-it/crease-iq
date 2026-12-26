@@ -205,6 +205,30 @@ def _clean_overs(value: Any, fmt: str) -> float:
     return whole + balls / 10
 
 
+def run_limit(balls: int, fmt: str = "t20") -> int:
+    """The most runs taken as a real score after this many balls: 400 in 20 overs, 600 in 50, looser early on. Above
+    every innings in the data (the closest came to 86% of it), so it only catches slips (300 in 5 overs, 700 for 170).
+    web/app.js has the same limits."""
+    overs = balls / 6
+    return int(min(20 + 40 * overs, 100 + (10 if fmt == "odi" else 15) * overs))
+
+
+def score_problem(payload: dict[str, Any]) -> str | None:
+    """Why this score can't be right, or None. The model has seen nothing like it, so it would only guess."""
+    fmt = "odi" if payload.get("format") == "odi" else "t20"
+    try:
+        runs, target = int(payload.get("runs") or 0), int(payload.get("target") or 0)
+    except (TypeError, ValueError):
+        return "The score must be a whole number."
+    overs = _clean_overs(payload.get("overs"), fmt)
+    balls = int(overs) * 6 + round((overs % 1) * 10)
+    if target and target - 1 > run_limit(FORMAT_MAX_BALLS[fmt], fmt):
+        return f"A target of {target} isn't realistic in {'an ODI' if fmt == 'odi' else 'T20'}. Check the target."
+    if runs > run_limit(balls, fmt):
+        return f"{runs} in {overs:g} overs isn't a realistic {'ODI' if fmt == 'odi' else 'T20'} score. Check the runs and overs."
+    return None
+
+
 def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Live chase: chasing side's win chance from target, runs, wickets and overs."""
     from . import chase_model
@@ -3372,9 +3396,13 @@ def _cricsheet_check() -> dict[str, Any]:
     try:
         d = json.loads((ROOT / "data" / "cricsheet_check.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
-    files = d.get("files") or {}
-    return {"checked_at": d.get("checked_at"), "published": max(files.values()) if files else None}
+        d = {}
+    dates = list((d.get("files") or {}).values())
+    for path in (ROOT / "data").glob("cricsheet_*.zip"):  # files that came another way still show how fresh the data is
+        dates.append(datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M"))
+    published = max(dates, default=None)
+    checked = max((x for x in (d.get("checked_at"), published) if x), default=None)
+    return {"checked_at": checked, "published": published} if checked else {}
 
 
 # --------------------------------------------------------------------------- pre-match preview (12 Nov 2026)

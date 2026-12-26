@@ -790,6 +790,20 @@ def _challenger_row(context: MatchContext, built: Any = None) -> tuple[dict[str,
     return bundle, row
 
 
+# Far above par the trees have seen almost nothing and stay flat (about 80% for 320 and for 450), which held the average
+# under 90%. From FAR_PAR[0] to FAR_PAR[1] runs above par the logistic half takes over. Picked on 2024, better on unseen
+# 2025 to Nov 2026 (IPL, T20 internationals; first innings and chase; no pick at the break changed for the IPL):
+# experiments/big_totals, 26 Dec 2026.
+FAR_PAR = (40.0, 60.0)
+
+
+def average_models(trees: float, logreg: float, above_par: float) -> float:
+    """The two models' average for the batting-first side; far above par it leans on the logistic one, never downwards."""
+    mean = (trees + logreg) / 2.0
+    far = min(1.0, max(0.0, (above_par - FAR_PAR[0]) / (FAR_PAR[1] - FAR_PAR[0])))
+    return max(mean, mean + far * (logreg - mean))
+
+
 def _bundle_probability(bundle: dict[str, Any], rows: list[dict[str, Any]]) -> list[float]:
     import pandas as pd
 
@@ -799,7 +813,9 @@ def _bundle_probability(bundle: dict[str, Any], rows: list[dict[str, Any]]) -> l
     if chosen == "logistic_regression":
         probs = bundle["logreg"].predict_proba(X)[:, 1]
     elif chosen == "ensemble_lr_lgbm":
-        probs = (gbm + bundle["logreg"].predict_proba(X)[:, 1]) / 2.0
+        lr = bundle["logreg"].predict_proba(X)[:, 1]
+        above = [0.0 if row.get("is_odi") else float(row.get("runs_vs_par") or 0.0) for row in rows]  # no par: the plain average
+        probs = [average_models(t, p, x) for t, p, x in zip(gbm, lr, above)]
     elif bundle.get("isotonic") is not None:
         probs = bundle["isotonic"].predict(gbm)
     else:

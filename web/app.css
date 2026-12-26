@@ -175,6 +175,14 @@ main { padding: 4px clamp(16px, 3.5vw, 44px) 40px; }
   background-position: right 6px center, right 1px center; background-size: 5px 5px; background-repeat: no-repeat;
 }
 select option { background: var(--card); color: var(--text); }
+/* the full team name, on two lines when it's long; the (invisible) select on top opens the list. Phones have their own. */
+.team-pick-name { display: none; }
+html:not(.m-phone) .team-pick { position: relative; }
+html:not(.m-phone) .team-pick-name { display: block; font-weight: 700; font-size: 1.02rem; line-height: 1.2; padding-right: 18px; overflow-wrap: break-word; }
+html:not(.m-phone) .team-pick-name::after { content: ""; position: absolute; right: 14px; top: 50%; border: 5px solid transparent; border-top-color: var(--muted); }
+html:not(.m-phone) .team-pick select { position: absolute; inset: 0; height: 100%; opacity: 0; }
+.club-perks em { font-style: normal; }
+.hist-more { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px; padding: 18px 0 6px; }
 .team-badge {
   --c1: #444; --c2: #888;
   width: 48px; height: 48px; border-radius: 14px; flex: none; display: grid; place-items: center;
@@ -526,7 +534,7 @@ table.acc tr.app td:first-child { color: var(--accent-text, var(--accent)); font
   font-family: var(--num); font-size: 1.15rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
   transition: transform .1s, background .2s, border-color .2s;
 }
-.ball small { font-family: var(--font); font-size: 0.58rem; color: var(--muted); margin-top: 2px; }
+.ball small { font-family: var(--font); font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
 .ball:hover { border-color: var(--accent); transform: translateY(-2px); }
 .ball:active { transform: scale(0.9); }
 .ball.four { color: var(--accent-text, var(--accent)); border-color: var(--accent); background: var(--accent-soft); }
@@ -924,7 +932,7 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
   box-shadow: 0 16px 30px -22px rgba(40, 40, 30, 0.55);
 }
 .proof b { font-size: 0.86rem; }
-.proof small { color: var(--muted); }
+.proof small { color: var(--text); font-size: 0.72rem; }
 .proof .stars { color: var(--gold); letter-spacing: 1px; font-size: 0.7rem; }
 .proof-faces { display: flex; }
 .proof-faces i {
@@ -975,15 +983,15 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
   font-size: 1.05rem; box-shadow: 0 14px 22px -14px rgba(0, 0, 0, 0.6); transition: transform .35s;
 }
 .team-card:hover .tc-badge { transform: scale(1.07) rotate(-4deg); }
-.tc-tag { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 999px; font-size: 0.62rem; font-weight: 700; background: #e7ecd9; color: #4f5d36; }
+.tc-tag { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; background: #e7ecd9; color: #4f5d36; }
 .tc-tag.hot { background: #fde3d8; color: #a2412a; }
-.tc-rank { position: absolute; top: 8px; right: 10px; font-size: 0.72rem; font-weight: 700; color: var(--faint); }
+.tc-rank { position: absolute; top: 8px; right: 10px; font-size: 0.72rem; font-weight: 700; color: var(--text); }
 .tc-name { font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.2px; padding: 0 4px; line-height: 1.25; min-height: 2.5em; display: flex; align-items: flex-end; }
-.tc-sub { font-size: 0.7rem; color: var(--faint); padding: 0 4px; }
+.tc-sub { font-size: 0.72rem; color: var(--muted); padding: 0 4px; }
 .tc-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 10px; padding: 0 4px; }
 .tc-bottom b { font-family: var(--display); font-size: 1.05rem; font-weight: 800; }
 .tc-form { display: flex; gap: 3px; }
-.tc-form i { width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center; font-style: normal; font-size: 0.56rem; font-weight: 800; }
+.tc-form i { width: 19px; height: 19px; border-radius: 5px; display: grid; place-items: center; font-style: normal; font-size: 0.68rem; font-weight: 800; }
 .tc-form i.w { background: #e2ead2; color: #46602a; }
 .tc-form i.l { background: #f6dfd8; color: #a2412a; }
 .tc-form i.n { background: var(--surface-2); color: var(--faint); }
@@ -1041,7 +1049,7 @@ html[data-theme="dark"] .toast-undo { background: rgba(0,0,0,.1); color: #9a5b00
 .cc-chip { position: absolute; right: 18px; top: 14px; width: 44px; height: 34px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(90, 76, 32, .55), inset 0 1px 0 1px rgba(255, 255, 255, .45), 0 1px 3px rgba(0, 0, 0, .3);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 34' fill='none' stroke='%23796636' stroke-width='1' stroke-linejoin='round'%3E%3Crect x='15' y='9' width='14' height='16' rx='4'/%3E%3Cpath d='M0 11.5h10q5 0 5 4M0 22.5h10q5 0 5-4M44 11.5H34q-5 0-5 4M44 22.5H34q-5 0-5-4M22 0v9M22 25v9M0 17h15M29 17h15'/%3E%3C/svg%3E") center / 100% 100% no-repeat, linear-gradient(135deg, #f1e4b6, #cfb26a 48%, #e8d69c 62%, #b2944f); }  /* a SIM card's gold contacts */
 .cc-num { position: absolute; left: 18px; bottom: 26px; font-family: var(--display); font-weight: 800; font-size: 1.6rem; }
-.cc-small { position: absolute; left: 18px; bottom: 12px; font-size: 0.62rem; letter-spacing: 1.4px; text-transform: uppercase; opacity: .8; }
+.cc-small { position: absolute; left: 18px; bottom: 12px; font-size: 0.7rem; letter-spacing: 1.4px; text-transform: uppercase; opacity: .8; }
 .club-copy h2 { font-family: var(--display); font-weight: 800; font-size: 1.5rem; margin: 0 0 6px; letter-spacing: 0.2px; }
 .club-copy p { margin: 0 0 16px; font-size: 0.86rem; max-width: 520px; }
 .club-perks { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 12px 28px; }
@@ -1777,8 +1785,8 @@ html.motion-off .hero-shine, html.motion-off .hero-light { display: none; }
 .fd-drop.estimate b { color: var(--faint); }
 .grade { font-style: normal; font-family: var(--font); font-size: 0.7rem; font-weight: 800; width: 20px; height: 20px; border-radius: 6px;
   display: inline-grid; place-items: center; color: #fff; vertical-align: 2px; }
-.grade.g-A { background: #4f7a35; } .grade.g-B { background: #7f9a4a; } .grade.g-C { background: #a59a5a; }
-.grade.g-D { background: #c4874a; } .grade.g-E { background: #c2412d; }
+.grade.g-A { background: #4f7a35; } .grade.g-B { background: #66803a; } .grade.g-C { background: #857a3f; }
+.grade.g-D { background: #a86a2f; } .grade.g-E { background: #c2412d; }
 
 /* ---- server not running */
 .server-down {
@@ -1924,7 +1932,7 @@ html[data-theme="dark"] .pg-headline .ahead { color: #9fd07f; } html[data-theme=
 .pgl-tick { position: absolute; top: -4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
 .pgl-tick::before { content: ""; width: 2px; height: 14px; background: var(--muted); border-radius: 2px; opacity: .6; }
 .pgl-tick b { font-family: var(--font); font-size: 0.78rem; margin-top: 3px; }
-.pgl-tick small { font-size: 0.62rem; color: var(--muted); white-space: nowrap; }
+.pgl-tick small { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
 .pgl-tick.cur::before { background: var(--accent); width: 3px; opacity: 1; }
 .pgl-tick.cur b { color: var(--accent-text, var(--accent)); }
 .pgl-tick.cur small { color: var(--accent-text, var(--accent)); font-weight: 700; }
@@ -3813,3 +3821,88 @@ html.m-phone #xi-bat-suggest { scroll-margin-top: 84px; }
 html.m-phone:not([data-theme="dark"]) :is(.m-step-no, .tabs a.active, .tabs a.active span, .tabs a[aria-current="page"] span) { color: #8a6200; }
 /* white figures on a pale team colour (Australia, Chennai) */
 #r-bat-pct, #r-chase-pct, #c-bat-pct, #c-chase-pct { text-shadow: 0 0 3px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6); }
+
+/* =========================================================================
+   Alignment pass (26 Dec 2026): small things found walking every page at laptop, tablet and phone size
+   ========================================================================= */
+/* Predict: both team boxes one height; label above, all eleven ball buttons on one line; four short buttons on one line */
+html:not(.m-phone) .teams { align-items: stretch; }
+html:not(.m-phone) .teams .swap-btn { align-self: center; }
+html:not(.m-phone) .quick-row { gap: 5px; }
+html:not(.m-phone) .quick-row .chip-btn { padding: 6px 10px; font-size: 0.82rem; }
+@media (min-width: 561px) {
+  html:not(.m-phone) .ball-pad { display: grid; grid-template-columns: repeat(11, minmax(0, 52px)); gap: 6px; }
+  html:not(.m-phone) .ball-pad-label { grid-column: 1 / -1; }
+  html:not(.m-phone) .ball-pad .ball { width: 100%; min-width: 0; height: auto; aspect-ratio: 1; padding: 0; }
+  /* Conditions: a second line of buttons starts under the first button, not under the label */
+  .cond-group { position: relative; padding-left: 112px; min-height: 32px; }
+  .cond-group .cond-label { position: absolute; left: 0; top: 0; width: auto; height: 32px; display: flex; align-items: center; }
+}
+/* Line-ups: the player list is as tall as the batting order beside it, and no name is cut */
+.xi-list li label > span:nth-of-type(2) { white-space: normal; overflow: visible; overflow-wrap: break-word; line-height: 1.25; }
+@container (min-width: 561px) {
+  .xi-body { grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); gap: 10px; grid-auto-rows: minmax(392px, auto); align-items: stretch; }
+  .xi-body .xi-list { height: 0; min-height: 100%; max-height: none; }
+  .xi-list li label { gap: 6px; padding-inline: 9px; } .xi-list .role { font-size: 0.72rem; }
+  .xp-list li { gap: 4px; } .xi-picked { padding-inline: 8px; } .xp-move { gap: 0; }
+}
+/* the floating button stays on the form's side, off the result beside it */
+@media (min-width: 1021px) { .fab-predict { right: calc(50% - 8px); } }
+/* without blur the top bar is solid: page text showed through it */
+html.no-glass body .topbar { background: var(--shell); }
+/* Home scorecard: the ring fills its tall card */
+@media (min-width: 861px) {
+  .sc-hero { flex-direction: column; justify-content: center; text-align: center; }
+  .sc-hero .sc-ring { width: clamp(190px, 19vw, 240px); }
+  .sc-hero-copy { max-width: 400px; }
+}
+.tc-form i.n { color: var(--muted); }
+/* Why this prediction: the points stay on one line */
+.xp-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) 84px; }
+.xp-row > :last-child { white-space: nowrap; }
+@media (max-width: 760px) { .xp-row { grid-template-columns: minmax(0, 1fr) auto; } }
+/* Match preview: badges level with their numbers, readable ground line, a lone last card uses the full width */
+.pv-head > span, .pv-h2h > span { display: inline-flex; align-items: center; gap: 8px; }
+.pv-head > small { font-family: var(--font); font-weight: 400; }
+@media (min-width: 761px) { .pv-grid > .pv-card:last-child:nth-child(even):not(.pv-toss) { grid-column: 1 / -1; } }
+/* Accuracy */
+.rw-line { display: block; white-space: nowrap; }
+.hn-table { margin-bottom: 4px; } .table-wrap + p.muted.small { margin-top: 12px; }
+.ax-cmp { min-width: 560px; }
+/* Replay */
+.rp-item-res { white-space: normal; overflow: visible; line-height: 1.35; }
+.rp-tag { font-size: 0.68rem; letter-spacing: .04em; }
+/* History: Open, Change result and Delete on one line; the winner's name can't squeeze the match title on phones */
+.hist-actions { align-items: baseline; }
+.hist-more .link-btn { font-size: 0.85rem; }
+html.m-phone .hist-item { grid-template-columns: minmax(0, 1fr) auto; }
+html.m-phone .hist-item .hist-pct { max-width: 104px; }
+.hist-pct small { line-height: 1.25; }
+/* Data */
+.live-card h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+@media (max-width: 760px) { .stat-row > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.tuning h3 { margin-top: 20px; } .tuning-grid > div > h3:first-child { margin-top: 6px; }
+.tune-row output { font-family: var(--font); font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .health-mark, html[data-theme="dark"] .ag-tick, html[data-theme="dark"] .ag-nums em, html[data-theme="dark"] .rp-verdict-head.ok .rp-verdict-mark { color: #14180f; }
+.how-panel h2, .tuning h2 { margin: 0 0 4px; }
+/* Matchups & form: colours made for light mode only, now right in dark mode too */
+table.phase-t th:not(:first-child) { text-align: center; }
+@media (min-width: 561px) { .rp-turn-list:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+table.phase-t td.heat { background: hsl(var(--heat), 60%, 92%); }
+html[data-theme="dark"] table.phase-t td.heat { background: hsl(var(--heat), 34%, 19%); }
+html[data-theme="dark"] .spells span.wk { background: color-mix(in srgb, var(--bad) 24%, transparent); color: #ffb3a6; }
+html[data-theme="dark"] .res.w, html[data-theme="dark"] .res.l, html[data-theme="dark"] .res.nr, html[data-theme="dark"] .res.t { color: #14180f; }
+.res.nr, .res.t { color: #1d1d1a; } .h2h-card.none { color: var(--muted); }
+.hu-time small { display: block; font-family: var(--font); font-size: 0.7rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+/* the smallest letters */
+.sub > small.muted { font-size: 0.72rem; }
+html.m-phone #view-home .float-card small { font-size: 0.68rem; letter-spacing: .04em; }
+html.m-phone .m-crest-grid button small { font-size: 0.68rem; }
+html.m-phone #predict-form .teams .team-pick-body small { font-size: 0.68rem; letter-spacing: .06em; }
+html.m-phone .m-acc-card small { font-size: 0.68rem; letter-spacing: .02em; }
+.ax-src small { font-size: 0.7rem; } table.acc td .n, .rp-item-teams em.lost { color: var(--muted); }
+/* phones: easier to tap */
+html.m-phone #rp-comp button, html.m-phone .rp-controls .seg-tabs button { min-height: 36px; }
+html.m-phone .hu-pick, html.m-phone .hu-when { white-space: normal; }
+html.m-phone .hist-updates > summary, html.m-phone .set-result > summary { padding-block: 7px; }
+html.m-phone .hist-more .link-btn { display: inline-flex; align-items: center; min-height: 38px; }

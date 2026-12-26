@@ -89,7 +89,7 @@
         </div>
         <div class="proof" id="home-proof">
           <span class="proof-faces" id="proof-faces"></span>
-          <span><b id="proof-tested">1,297</b> unseen matches tested<br><span class="stars" aria-hidden="true">★★★★★</span> <small id="proof-acc"></small></span>
+          <span><b id="proof-tested">1,313</b> <span id="proof-kind">unseen matches tested</span><br><span class="stars" aria-hidden="true">★★★★★</span> <small id="proof-acc"></small></span>
         </div>
         <div class="hero2-copy">
           <span class="chip-label">Machine-learning match forecasts</span>
@@ -103,11 +103,11 @@
         <div class="hero2-side">
           <a class="float-card" href="#accuracy" style="--d:0s">
             <span class="fc-icon"><i data-cq="bat"></i></span>
-            <span><b id="hero-first">–</b><small>right at the innings break</small></span>
+            <span><b id="hero-first">–</b><small id="hero-first-note">right at the innings break</small></span>
           </a>
           <a class="float-card" href="#accuracy" style="--d:.15s">
             <span class="fc-icon"><i data-cq="stumps"></i></span>
-            <span><b id="hero-chase">–</b><small>right during live chases</small></span>
+            <span><b id="hero-chase">–</b><small id="hero-chase-note">right during live chases</small></span>
           </a>
           <a class="float-card" href="#data" style="--d:.3s">
             <span class="fc-icon"><i data-cq="scorebook"></i></span>
@@ -136,7 +136,7 @@
         <div class="sc-glow" aria-hidden="true"></div>
         <div class="sc-head">
           <span class="chip-label">Model scorecard</span>
-          <h2 id="sc-title">How often it calls the winner at mid-innings</h2>
+          <h2 id="sc-title">How often it calls the winner at the innings break</h2>
           <p class="muted" id="sc-sub">Tested on matches the model never saw.</p>
           <div class="seg-tabs sc-tabs" id="sc-tabs" hidden></div>
         </div>
@@ -211,8 +211,8 @@
           <h2>How often is it right?</h2>
           <p class="muted">Every model is tested on matches it never saw. The numbers update each time you retrain.</p>
           <div class="club-perks">
-            <span><i data-cq="bat"></i><b id="club-first">–</b> at the innings break</span>
-            <span><i data-cq="stumps"></i><b id="club-chase">–</b> during live chases</span>
+            <span><i data-cq="bat"></i><b id="club-first">–</b> <em id="club-first-note">at the innings break</em></span>
+            <span><i data-cq="stumps"></i><b id="club-chase">–</b> <em id="club-chase-note">during live chases</em></span>
             <span><i data-cq="scoreboard"></i><b id="club-mae">±18</b> runs on projected T20 totals</span>
             <span><i data-cq="cycle"></i><b>1 click</b> to retrain on new matches</span>
           </div>
@@ -263,6 +263,7 @@
                 <span class="team-badge" id="batting-badge">MI</span>
                 <span class="team-pick-body">
                   <small>Batting first</small>
+                  <span class="team-pick-name" id="batting-name" aria-hidden="true"></span>
                   <select id="batting-select" aria-label="Team batting first"></select>
                 </span>
               </label>
@@ -273,6 +274,7 @@
                 <span class="team-badge" id="chasing-badge">RCB</span>
                 <span class="team-pick-body">
                   <small>Chasing</small>
+                  <span class="team-pick-name" id="chasing-name" aria-hidden="true"></span>
                   <select id="chasing-select" aria-label="Chasing team"></select>
                 </span>
               </label>
@@ -902,7 +904,7 @@
       </div>
       <div class="panel last5-bar link-check" id="link-check">
         <div><b>Check a match from a link</b><small class="muted">Paste a match link from CREX, ESPNcricinfo, Cricbuzz or a similar site. The app reads the teams and the match from the link itself (it doesn't open the website), gets the scorecard from CricketData and shows the toss, both XIs, the model's call at the innings break and the result.</small></div>
-        <div class="pr-row lc-row"><input type="url" id="lc-url" placeholder="Match link from CREX, ESPNcricinfo or Cricbuzz" aria-label="Match link">
+        <div class="pr-row lc-row"><input type="url" id="lc-url" placeholder="Paste a match link" aria-label="Match link">
           <button type="button" class="chip-btn" id="lc-go">Check</button></div>
       </div>
       <div class="rp-grid">
@@ -919,7 +921,7 @@
         </section>
         <section class="panel section rp-stage" id="rp-stage" aria-live="polite">
           <div class="rp-empty"><div class="rp-empty-ico" aria-hidden="true"><i data-cq="rewind"></i></div>
-            <h2>Choose a match to replay</h2><p class="muted">Search on the left, or pick one of the latest matches.</p></div>
+            <h2>Choose a match to replay</h2><p class="muted">Search the list, or pick one of the latest matches.</p></div>
         </section>
       </div>
     </section>
@@ -995,7 +997,7 @@
         </div>
       </div>
       <div><h4>Predict</h4><a href="#predict" data-go-stage="first">First innings</a><a href="#predict" data-go-stage="chase">Live chase</a><a href="#predict" data-home-go="xi">Suggested XI</a><a href="#predict" data-home-go="matchups">Matchups &amp; form</a></div>
-      <div><h4>Model</h4><a href="#accuracy">Accuracy</a><a href="#history">History</a><a href="#data" class="desk-only">Data &amp; retrain</a></div>
+      <div><h4>Model</h4><a href="#accuracy">Accuracy</a><a href="#replay" class="desk-only">Replay</a><a href="#history">History</a><a href="#data" class="desk-only">Data &amp; retrain</a></div>
       <div><h4>More</h4><a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet data</a></div>
     </div>
     <div class="foot-bottom"><span>© 2026 InningsMind</span><span>Ball-by-ball data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet.org</a> (ODC-By 1.0). A prediction from past data, not a guarantee.</span></div>

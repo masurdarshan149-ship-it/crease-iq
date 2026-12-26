@@ -72,7 +72,11 @@ def _probabilities(rows: list[dict[str, Any]], held_out: bool = False) -> tuple[
     gbm = bundle["model"].predict_proba(full)[:, 1]
     lr = bundle["logreg"].predict_proba(full)[:, 1]
     chosen = bundle.get("chosen", "ensemble_lr_lgbm")
-    probs = gbm if chosen == "lightgbm" else lr if chosen == "logistic_regression" else (gbm + lr) / 2
+    if chosen in {"lightgbm", "logistic_regression"}:
+        probs = gbm if chosen == "lightgbm" else lr
+    else:  # runs still needed, beyond par for the balls left: see ml_model.FAR_PAR (these chances are the chasing side's)
+        beyond = [0.0 if r["is_odi"] else r["target"] - r["runs"] - r["venue_avg"] * (1 - r["balls"] / 120) for r in rows]
+        probs = [1 - ml_model.average_models(1 - t, 1 - p, b) for t, p, b in zip(gbm, lr, beyond)]
     simple = bundle["simple"].predict_proba(X[bundle["simple_features"]])[:, 1]
     clip = lambda p: float(min(0.995, max(0.005, p)))  # noqa: E731
     return [clip(p) for p in probs], [clip(p) for p in simple]

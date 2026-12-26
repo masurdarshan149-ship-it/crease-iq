@@ -43,7 +43,9 @@
     const w = Math.min(50, Math.abs(pts) / max * 50);
     return `<div class="xp-div" aria-hidden="true"><i class="${pts >= 0 ? "l" : "r"}" style="width:${w}%"></i></div>`;
   };
-  const cmpRow = (label, a, b, higherBetter = true, fmt = (x) => x) => {
+  const cmpRow = (label, a, b, higherBetter = true, show = null) => {
+    const dp = Math.max(0, ...[a, b].map((x) => (typeof x === "number" ? (String(x).split(".")[1] || "").length : 0)));  // 9.62 v 9.00, not 9.62 v 9
+    const fmt = show || ((x) => (typeof x === "number" ? x.toFixed(dp) : x));
     if (a == null && b == null) return `<div class="xp-cmp"><div></div><span>${label}<br>not available</span><div></div></div>`;
     const m = Math.max(a || 0, b || 0) || 1;
     const better = a == null || b == null || a === b ? 0 : (a > b) === higherBetter ? 1 : -1;
