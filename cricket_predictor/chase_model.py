@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import ml_model
+from . import last_over, ml_model
 from .ml_features import FORMAT_MAX_BALLS, add_chase_derived, app_lineup, app_lineup_known, crease_set, expected_set
 from .models import MatchContext
 from . import player_ratings
@@ -77,6 +77,9 @@ def _probabilities(rows: list[dict[str, Any]], held_out: bool = False) -> tuple[
     else:  # runs still needed, beyond par for the balls left: see ml_model.FAR_PAR (these chances are the chasing side's)
         beyond = [0.0 if r["is_odi"] else r["target"] - r["runs"] - r["venue_avg"] * (1 - r["balls"] / 120) for r in rows]
         probs = [1 - ml_model.average_models(1 - t, 1 - p, b) for t, p, b in zip(gbm, lr, beyond)]
+    # the last six balls: the model only saw scores at the end of an over (see last_over.py)
+    probs = [last_over.mix(float(p), r["target"] - r["runs"], (300 if r["is_odi"] else 120) - r["balls"], r.get("wickets", 0), bool(r["is_odi"]))
+             for p, r in zip(probs, rows)]
     simple = bundle["simple"].predict_proba(X[bundle["simple_features"]])[:, 1]
     clip = lambda p: float(min(0.995, max(0.005, p)))  # noqa: E731
     return [clip(p) for p in probs], [clip(p) for p in simple]
