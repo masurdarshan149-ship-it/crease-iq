@@ -274,7 +274,7 @@
     state.mode = mode; store.set("mode", mode);
     document.documentElement.dataset.mode = mode;
     $$(".mode-switch button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
-    $("#predict-eyebrow").textContent = mode === "ipl" ? "IPL 2026 · T20 & ODI" : "International cricket · T20 & ODI";
+    $("#predict-eyebrow").textContent = mode === "ipl" ? "IPL 2027 · T20 & ODI" : "International cricket · T20 & ODI";
     applyPhotos();
     loadTopTeams(mode); renderScorecard();
     try {
@@ -599,7 +599,7 @@
   }
   function xiSourceText(code) {
     const t = team(code); const own = t.latest_xi?.[state.format]; const any = own || t.latest_xi?.t20;
-    if (!any) return "Balanced pick (no recent match in the data)";
+    if (!any) return t.new_season ? `Likely XI from the ${t.new_season} squad · season not started` : "Balanced pick (no recent match in the data)";
     const fmtName = own ? state.format.toUpperCase() : "T20";
     return `Latest ${fmtName} XI · v ${any.opponent} · ${fmtDate(any.date)}`;
   }
@@ -637,7 +637,9 @@
       $(`#xi-${side}-source`).textContent = xiSourceText(code);
     }
     const isLatest = (s) => sameXI(state.xi[s], suggestedXI(s === "bat" ? state.batting : state.chasing));
-    $("#xi-summary").textContent = isLatest("bat") && isLatest("chase") ? "Latest real XIs" : "Your own selection";
+    const likely = (s) => !!team(s === "bat" ? state.batting : state.chasing).new_season;  // no real XI yet this season
+    $("#xi-summary").textContent = !(isLatest("bat") && isLatest("chase")) ? "Your own selection" : likely("bat") || likely("chase") ? "Likely XIs" : "Latest real XIs";
+    $$("[data-reset-xi]").forEach((b) => { b.textContent = likely(b.dataset.resetXi) ? "Likely XI" : "Latest XI"; });
     applyXIFilter("bat"); applyXIFilter("chase"); renderImpact(); renderCrease(); refreshDrops(); rememberXI();
     for (const s of ["bat", "chase"]) {  // a suggestion for other teams / format is stale: hide it
       const box = $(`#xi-${s}-suggest`); if (box && !box.hidden && box.dataset.key !== suggestKey(s)) box.hidden = true;
@@ -2304,7 +2306,7 @@
     bindXIOrderDrag();
     bindPredictShortcut();
     bindShare();
-    $$("[data-reset-xi]").forEach((b) => b.addEventListener("click", () => { resetXI(b.dataset.resetXi, false); livePredict(); toast("Latest XI selected"); }));
+    $$("[data-reset-xi]").forEach((b) => b.addEventListener("click", () => { resetXI(b.dataset.resetXi, false); livePredict(); toast(`${b.textContent} selected`); }));
     $("#swap-btn").addEventListener("click", () => {
       [state.batting, state.chasing] = [state.chasing, state.batting];
       [state.xi.bat, state.xi.chase] = [state.xi.chase, state.xi.bat];
@@ -4748,11 +4750,19 @@
       runs: state.runs, wickets: state.wickets, overs: Number(oversText(state.balls)),
       ...fiTyped(), batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase") };
   }
-  function saveDraft() { if (draftReady && state.config) store.set("predict.draft", { at: Date.now(), chase_target: chase.target, setup: currentSetup() }); }
+  function saveDraft() { if (draftReady && state.config) store.set("predict.draft", { at: Date.now(), chase_target: chase.target, season: team(state.batting).season || null, setup: currentSetup() }); }
   function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 800); }
   async function restoreDraft() {
     try {
       const d = store.get("predict.draft", null);
+      // left over from before the new IPL squads: an XI with a player who isn't in that squad now gives way to the new one
+      for (const [side, code] of [["batting", d?.setup?.batting], ["chasing", d?.setup?.chasing]]) {
+        const t = state.config?.teams.find((x) => x.code === code);
+        if (!t?.season || d.season === t.season) continue;
+        const left = (n) => n && !t.squad.some((p) => p.name === n);
+        if ((d.setup[`${side}_xi`] || []).some(left)) { delete d.setup[`${side}_xi`]; delete d.setup[`${side}_impact`]; }
+        else if (left(d.setup[`${side}_impact`]?.in)) delete d.setup[`${side}_impact`];
+      }
       if (d && d.setup && d.setup.mode === state.mode && Date.now() - (d.at || 0) < 3 * 86400e3 && (await applySetup(d.setup))) {
         state.runs = Number(d.setup.runs) || 0; state.wickets = Number(d.setup.wickets) || 0;
         state.balls = d.setup.overs != null ? parseOvers(String(d.setup.overs)) : maxBalls();
@@ -6386,7 +6396,7 @@
       out.dataset.result = JSON.stringify(r);
     };
     const requestId = { bat: 0, chase: 0 };
-    const defaultSeries = "https://crex.com/series/indian-premier-league-2026-1PW/team-squad";
+    const defaultSeries = "";  // CREX's IPL 2027 squad page, once it exists: its 2026 page lists last season's players
     const squadLink = text => /^\s*(?:https:\/\/)?(?:(?:www\.)?(?:espn)?cricinfo\.com\/series\/[a-z0-9-]+\/(?:squads|[a-z0-9-]+\/series-squads)|crex\.com\/series\/[a-z0-9-]+\/team-squad)\/?(?:[?#]\S*)?\s*$/i.test(text);
     const cleanSquadLink = link => {
       const url = link.trim().split(/[?#]/)[0].replace(/\/$/, "");
@@ -6525,7 +6535,7 @@
         input.value = state.mode === "ipl" ? defaultSeries : "";
         input.dataset.mode = state.mode;
       }
-      $(`[data-sq-site="${s}"]`).href = state.mode === "ipl" ? defaultSeries : "https://crex.com/";
+      $(`[data-sq-site="${s}"]`).href = (state.mode === "ipl" && defaultSeries) || "https://crex.com/";
       $(`[data-sq-out="${s}"]`).replaceChildren();
     });
     const showOfficial = (s, r) => {

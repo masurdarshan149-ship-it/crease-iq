@@ -81,6 +81,8 @@ def default_xi(squad: list[dict[str, Any]]) -> list[str]:
 
     Squads are listed batters-first, so simply taking the first 11 names gave an XI with no bowlers.
     """
+    if any(p.get("season_games") for p in squad):
+        return _new_season_xi(squad)
     ranked = sorted(squad, key=lambda p: -(p.get("matches") or 0))  # stable: keeps squad order on ties
     picked: list[str] = []
     for role, count in XI_SHAPE:
@@ -92,6 +94,23 @@ def default_xi(squad: list[dict[str, Any]]) -> list[str]:
             picked.append(p["name"])
     order = {p["name"]: i for i, p in enumerate(squad)}
     return sorted(picked[:11], key=order.get)
+
+
+def _new_season_xi(squad: list[dict[str, Any]]) -> list[str]:
+    """A likely XI before an IPL side's first match of a season (squads._new_season): the captain, a keeper, then those
+    who played most in last season's IPL, with 4 bowlers, an all-rounder and at most 4 overseas players."""
+    ranked = sorted(squad, key=lambda p: (not p.get("captain"), -(p.get("season_games") or 0), -(p.get("matches") or 0)))
+    keepers = [p for p in ranked if p["role"] == "wicket_keeper"]
+    rounders = [p for p in ranked if p["role"] == "all_rounder"]
+    picked: list[dict[str, Any]] = []
+    for p in ranked[:1] + keepers[:1] + rounders[:1] + ranked:
+        bowlers = sum(x["role"] == "bowler" for x in picked)
+        full = bowlers >= 4 if p["role"] == "bowler" else len(picked) - bowlers >= 7
+        if p in picked or full or (p.get("overseas") and sum(bool(x.get("overseas")) for x in picked) >= 4):
+            continue
+        picked.append(p)
+    order = {p["name"]: i for i, p in enumerate(squad)}
+    return sorted((p["name"] for p in picked), key=order.get)
 
 
 def _custom_par(mode: str) -> dict[str, int | None]:
@@ -134,6 +153,7 @@ def config(app: ModuleType, mode: str) -> dict[str, Any]:
                    if p.get("added") else {}),
                 "recent": p.get("recent", True),
                 "games": p.get("games", 0),
+                **{k: p[k] for k in ("season_games", "overseas", "captain") if p.get(k)},  # a new IPL season's squad
                 "added": bool(p.get("added")),  # you added this player (Update squad)
                 # usual batting position per format: the Selected XI list starts in this order (the model's guess)
                 "pos": {f: ml_model.player_position(p["name"], f, preset["name"]) for f in ("t20", "odi")},
@@ -145,6 +165,8 @@ def config(app: ModuleType, mode: str) -> dict[str, Any]:
             "name": preset["name"],
             "squad": squad,
             "squad_window": preset.get("_window"),
+            "season": preset.get("season"),           # IPL: the season this squad list is for
+            "new_season": preset.get("_new_season"),  # the same, only while the side has not played in it yet
             "latest_xi": latest,  # {"t20": {"date", "opponent", "venue", "xi"}, "odi": {...}}
             # the XI that actually played most recently (T20), else a balanced pick
             "default_xi": latest.get("t20", {}).get("xi") or balanced,
@@ -3049,7 +3071,7 @@ def player_link(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
 # ---- Player check: before predicting, which record each of the 22 (or 24) players gets, and how sure that is
 _HOW_TEXT = {
     "linked": "you linked this record", "newcomer": "you said nobody in the data is this player",
-    "exact": "exact name", "spelling": "known spelling or initials", "initials": "surname and first initial",
+    "squad": "IPL squad list", "exact": "exact name", "spelling": "known spelling or initials", "initials": "surname and first initial",
     "surname": "only teammate with this surname", "other_team": "never played for this team", "none": "no record",
 }
 

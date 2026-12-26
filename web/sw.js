@@ -3,7 +3,7 @@
    the saved copy is only used if the server can't be reached (offline). Predictions (/api/...) are never cached.
    Phones: the opening film (the top of index.html, up to OPENING_END) is drawn at once from the saved copy, so the
    phone's own start screen leaves quickly; everything below it still comes from the server. */
-const CACHE = "crease-iq-v51";
+const CACHE = "crease-iq-v52";
 const SHELL = ["/", "/static/app.css", "/static/icons.css", "/static/polish.css", "/static/polish.js", "/static/mobile-v2.css", "/static/mobile-v2.js", "/static/icons/ui.svg", "/static/app.js", "/static/opening.js", "/static/opening-film.js", "/static/icons/creator/credit.css", "/static/icons/creator/masur-mark.svg", "/static/icons/creator/masur-glow.svg", "/static/accuracy-dashboard.js", "/static/player-card.js", "/static/explain.js", "/static/squad-import.js", "/static/match-mode.js", "/static/keyboard.js", "/static/appearance.js", "/manifest.webmanifest", "/static/icons/inningsmind-192.png", "/static/icons/inningsmind-logo.png"];
 
 const PHONE = /Android.+Mobile|iPhone|iPod/.test(navigator.userAgent), OPENING_END = "<!-- opening ends here", OPENING_CODE = "/static/opening-film.js";

@@ -4,7 +4,7 @@ import threading
 import time
 
 SERIES = {
-    "ipl": "https://crex.com/series/indian-premier-league-2026-1PW/team-squad",
+    # "ipl": add CREX's IPL 2027 page once it exists (its 2026 page lists last season's squads); until then, paste a link
     "wbbl": "https://crex.com/series/womens-big-bash-league-2026-2KG/team-squad",
 }
 _lock = threading.Lock()

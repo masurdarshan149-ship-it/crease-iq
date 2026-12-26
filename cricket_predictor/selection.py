@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import ml_model
+from . import ipl_squads, ml_model
 from .ml_features import BOWL_PRIOR, normalize_name, PRIOR_BALLS_BOWLED, PRIOR_BALLS_FACED, player_bat_index, player_bowl_econ
 
 FORM_WEIGHT = 0.5         # share of recent form vs career (default; the Tuning panel can change it)
@@ -82,6 +82,11 @@ def foreign_players(national_squads: dict[str, list[str]], loaded: dict[str, Any
 
 def _is_overseas(pid: str | None, store: dict[str, Any], name: str = "", foreign: set[str] | None = None) -> bool:
     """Has played for (or is in the squad of) a national team other than India (IPL overseas rule)."""
+    if foreign is not None:  # an IPL side: this season's squad list says who counts as overseas
+        if name in ipl_squads.OVERSEAS or pid in ipl_squads.OVERSEAS:
+            return True
+        if name in ipl_squads.INDIAN or pid in ipl_squads.INDIAN:
+            return False
     if foreign and (normalize_name(name) in foreign or (pid and pid in foreign)):
         return True
     if not pid:

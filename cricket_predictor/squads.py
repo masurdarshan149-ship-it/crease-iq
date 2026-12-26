@@ -53,6 +53,28 @@ def _as_date(text: str) -> date:
         return date.min
 
 
+def _new_season(preset: dict[str, Any], store: dict[str, Any], last_year: int) -> dict[str, Any]:
+    """The side has not played this season yet: exactly the new squad (nobody who has left), the players with most games
+    in last season's IPL first, whoever they played them for. No last XI: last season's may be half gone."""
+    types = store.get("team_types", {})
+    games: dict[str, int] = {}
+    last: dict[str, str] = {}
+    for team, recent in store.get("team_recent", {}).items():
+        if types.get(team) != "club":
+            continue
+        for e in recent.get("t20", []):
+            if _as_date(e["date"]).year == last_year:
+                for pid in e["xi"]:
+                    games[pid] = games.get(pid, 0) + 1
+                    last[pid] = max(last.get(pid, ""), e["date"])
+    squad = []
+    for p in preset.get("squad", []):
+        pid = ml_model.identify(p["name"], preset["name"])[0]
+        squad.append({**p, "recent": True, "games": games.get(pid, 0), "season_games": games.get(pid, 0), "last": last.get(pid)})
+    squad.sort(key=lambda p: -p["games"])
+    return {"squad": squad, "latest_xi": {}, "window": f"{preset['season']} season", "new_season": preset["season"]}
+
+
 def build(preset: dict[str, Any], is_club: bool) -> dict[str, Any] | None:
     """Return {"squad": [...], "latest_xi": {"t20": {...}, "odi": {...}}} or None if no data."""
     store = _store()
@@ -66,6 +88,8 @@ def build(preset: dict[str, Any], is_club: bool) -> dict[str, Any] | None:
     if not entries:
         return None
     latest = max(_as_date(e["date"]) for _, e in entries)
+    if is_club and int(preset.get("season") or 0) > latest.year:
+        return _new_season(preset, store, latest.year)
     if is_club:
         in_window = [(f, e) for f, e in entries if _as_date(e["date"]).year == latest.year]
     else:

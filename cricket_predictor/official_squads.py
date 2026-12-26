@@ -17,6 +17,8 @@ import urllib.request
 from datetime import date
 from typing import Any
 
+from . import ipl_squads
+
 API = "https://en.wikipedia.org/w/api.php"
 USER_AGENT = "CreaseIQ/1.0 (personal cricket predictor; Wikipedia API)"
 TIMEOUT = 15
@@ -119,9 +121,10 @@ def parse_squad(wikitext: str) -> list[dict[str, Any]]:
 
 
 def ipl_squad(team_name: str, today: date | None = None) -> dict[str, Any]:
-    """The team's current IPL squad: this year's season page, or last year's if this season's has no squad yet."""
-    year = (today or date.today()).year
-    for y in (year, year - 1):
+    """The team's current IPL squad: the newest season page with a squad, never one from before the app's own lists
+    (ipl_squads.SEASON): between an auction and the season, this year's page still has last season's players."""
+    year = max((today or date.today()).year, ipl_squads.SEASON)
+    for y in range(year, ipl_squads.SEASON - 1, -1):
         title = f"{y} {team_name} season"
         text = _section_text(title)
         if text:
@@ -129,4 +132,5 @@ def ipl_squad(team_name: str, today: date | None = None) -> dict[str, Any]:
             if len(players) >= 11:
                 return {"found": True, "title": title, "season": y, "players": players,
                         "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))}
-    return {"found": False, "note": f"No {year} or {year - 1} squad for {team_name} on Wikipedia yet."}
+    return {"found": False, "note": f"No {year} squad for {team_name} on Wikipedia yet. The app already has the "
+                                    f"{ipl_squads.SEASON} squad from the IPL's own site."}

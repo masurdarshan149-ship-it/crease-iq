@@ -352,9 +352,47 @@ def _identify_how(name: str, loaded: dict[str, Any], team: str | None = None) ->
     if linked:
         return (linked, "linked") if linked in table else (None, "none")
 
+    # this season's IPL squads carry each player's record (ipl_squads.py), so a move to another side can't lose it
+    from . import ipl_squads
+    squad = _season_squad(team)
+    listed = normalize_name(name) in squad
+    if listed and squad[normalize_name(name)] in table:
+        return squad[normalize_name(name)], "squad"
+    found, how = _identify_by_name(name, loaded, team, table)
+    if listed and found:  # no matches in the data when the list was made: a record counts only if it has since played
+        # for this side ("Pratyush Kumar" is not RCB's old P Kumar, Praveen)
+        if team not in teams_of.get(found, []) or store["player_last_seen"].get(found, "")[:4] < str(ipl_squads.SEASON):
+            return None, "none"
+    return found, how
+
+
+_SEASON_SQUADS: dict[str, dict[str, str | None]] = {}
+
+
+def _season_squad(team: str | None) -> dict[str, str | None]:
+    """{normalized name: Cricsheet id or None} for an IPL side this season; {} for any other team."""
+    if not _SEASON_SQUADS:
+        from . import ipl_squads
+
+        out: dict[str, dict[str, str | None]] = {}
+        for code, rows in ipl_squads.SQUADS.items():
+            side = out[_team_key(ipl_squads.NAMES[code])] = {normalize_name(n): pid for n, _, pid, _ in rows}
+            side.update({normalize_name(other): side[normalize_name(n)] for other, n in ipl_squads.ALSO.items() if normalize_name(n) in side})
+        _SEASON_SQUADS.update(out)
+    return _SEASON_SQUADS.get(team or "", {})
+
+
+def _identify_by_name(name: str, loaded: dict[str, Any], team: str | None, table: dict[str, Any]) -> tuple[str | None, str]:
+    store = loaded["store"]
+    teams_of = store.get("player_teams", {})
+    joined = {pid for pid in _season_squad(team).values() if pid}  # in this side's squad now, even if yet to play for it
+
+    def plays_for(pid: str) -> bool:
+        return pid in joined or team in teams_of.get(pid, [])
+
     exact = [pid for pid in loaded["by_name"].get(normalize_name(name), [])
              if pid in table and name == store["player_names"].get(pid)]
-    exact_for_team = [pid for pid in exact if team is None or team in teams_of.get(pid, [])]
+    exact_for_team = [pid for pid in exact if team is None or plays_for(pid)]
     if exact_for_team:
         return max(exact_for_team, key=lambda pid: (table[pid].get("matches", 0), store["player_last_seen"].get(pid, ""))), "exact"
 
@@ -363,14 +401,14 @@ def _identify_how(name: str, loaded: dict[str, Any], team: str | None = None) ->
         if not ids:
             return None
         # Prefer someone who has played for this team, then the most experienced
-        return max(ids, key=lambda pid: (team in teams_of.get(pid, []), table[pid].get("matches", 0), store["player_last_seen"].get(pid, "")))
+        return max(ids, key=lambda pid: (plays_for(pid), table[pid].get("matches", 0), store["player_last_seen"].get(pid, "")))
 
     # Each step below prefers a player who has played for this team; a match from another team is
     # only kept as a fallback, in case nothing better turns up.
     fallback: str | None = None
 
     def for_team(pid: str | None) -> bool:
-        return pid is not None and (team is None or team in teams_of.get(pid, []))
+        return pid is not None and (team is None or plays_for(pid))
 
     for alias in _aliases(name):
         found = best(loaded["by_name"].get(normalize_name(alias), []))
@@ -409,7 +447,7 @@ def _identify_how(name: str, loaded: dict[str, Any], team: str | None = None) ->
             first = normalize_name(parts[0])
             # (a look-up made once when the data loads: scanning every name here cost about 2 ms per new player,
             # over a second each time the page opened)
-            same_team = [pid for pid in loaded["by_last"].get(last, []) if pid in table and team in teams_of.get(pid, [])]
+            same_team = [pid for pid in loaded["by_last"].get(last, []) if pid in table and plays_for(pid)]
             # only someone whose initials fit: the only Tribe who played for England is Asa, but that doesn't make
             # "Zak Tribe" Asa (Dec 2026 player audit: brothers Tribe and Rew, K / N Pooran, Aman / Sarfaraz Khan)
             same_team = [pid for pid in same_team if _initials_fit(parts[0], store["player_names"][pid])]
@@ -429,17 +467,25 @@ def _identify_how(name: str, loaded: dict[str, Any], team: str | None = None) ->
         # someone who played for a different IPL side in its latest season is in that squad, not this one
         # ("Mangesh Yadav" of RCB is not LSG's Mayank, MP Yadav)
         if types.get(team) == "club" and _current_club(loaded).get(fallback, team) != team:
+            # unless that squad lists them under this very name: the same person at another side (a trade, or a match
+            # saved last season, "Akash Deep" of KKR)
+            club = _current_club(loaded).get(fallback)
+            if _season_squad(club).get(normalize_name(name)) == fallback:
+                return fallback, "other_team"
             return None, "none"
     return fallback, ("other_team" if fallback else "none")
 
 
 def _current_club(loaded: dict[str, Any]) -> dict[str, str]:
-    """{player id: the IPL-type side he played for in that side's latest season} (made once per load)."""
+    """{player id: the IPL-type side they are with: this season's squads, or who they have played for this season; in a
+    side with no list, its latest season} (made once per load)."""
     got = loaded.get("current_club")
     if got is None:
         store = loaded["store"]
         types = store.get("team_types", {})
-        got = {}
+        from . import ipl_squads
+
+        got = {pid: team for team in (_team_key(n) for n in ipl_squads.NAMES.values()) for pid in _season_squad(team).values() if pid}
         for team, recent in store.get("team_recent", {}).items():
             if types.get(team) != "club":
                 continue
@@ -447,6 +493,8 @@ def _current_club(loaded: dict[str, Any]) -> dict[str, str]:
             if not rows:
                 continue
             year = max(e["date"][:4] for e in rows)
+            if _season_squad(team) and year < str(ipl_squads.SEASON):  # last season's side: those not in a squad now are free
+                continue
             for e in rows:
                 if e["date"][:4] == year:
                     for pid in e["xi"]:
