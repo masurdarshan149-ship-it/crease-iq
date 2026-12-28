@@ -94,9 +94,10 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
   // the score changes the moment a button is tapped; the chance is dimmed until the app's answer for that ball arrives
   const paintScore = () => {
     const runs = +val("#c-runs-input") || 0, target = +val("#target-input") || 0, overs = val("#c-overs-input"), need = target - runs, left = Math.max(0, live.max - ballsOf(overs));
-    say(".m2-l-runs", `${runs}/${val("#c-wickets-input") || 0}`); say(".m2-l-overs", `${overs} ov`); say(".m2-l-target b", String(target));
-    c(".m2-l-need").innerHTML = need > 0 && left > 0 ? `Need <b>${need}</b> off <b>${left}</b> ball${left === 1 ? "" : "s"} <small>${(need / left * 6).toFixed(1)} an over${ballsOf(overs) ? ` · scoring at ${(runs / ballsOf(overs) * 6).toFixed(1)}` : ""}</small>` : "";
-    recent.innerHTML = !live.balls.length ? `<small>${left && need > 0 ? "Tap a button for every ball" : ""}</small>` : `<span class="sr-only">Last balls:</span>` + live.balls.slice(-9).map((b) => `<span class="${window.ballInfo(b).wickets ? "w" : b === "4" || b === "6" ? "b" : ""}${window.ballInfo(b).label.length > 2 ? " long" : ""}">${window.ballInfo(b).label}</span>`).join("");
+    say(".m2-l-runs", `${runs}/${val("#c-wickets-input") || 0}`); say(".m2-l-overs", `${overs} ov`); say(".m2-l-target b", target ? String(target) : "–");
+    step.classList.toggle("m2-notarget", !target);  // no target yet: its box shows without "Edit score"
+    c(".m2-l-need").innerHTML = !target ? "Enter the target below to start" : need > 0 && left > 0 ? `Need <b>${need}</b> off <b>${left}</b> ball${left === 1 ? "" : "s"} <small>${(need / left * 6).toFixed(1)} an over${ballsOf(overs) ? ` · scoring at ${(runs / ballsOf(overs) * 6).toFixed(1)}` : ""}</small>` : "";
+    recent.innerHTML = !live.balls.length ? `<small>${target && left && need > 0 ? "Tap a button for every ball" : ""}</small>` : `<span class="sr-only">Last balls:</span>` + live.balls.slice(-9).map((b) => `<span class="${window.ballInfo(b).wickets ? "w" : b === "4" || b === "6" ? "b" : ""}${window.ballInfo(b).label.length > 2 ? " long" : ""}">${window.ballInfo(b).label}</span>`).join("");
   };
   const waiting = (on) => card.classList.toggle("wait", on);
   const teamName = (sel) => { const s = $(sel); return s?.selectedOptions[0]?.textContent.trim() || ""; };

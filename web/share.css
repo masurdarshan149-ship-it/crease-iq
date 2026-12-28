@@ -1,0 +1,61 @@
+/* Share a prediction (28 Dec 2026): the Share buttons in History and the share window. The same file is in all four apps. */
+.hist-share { order: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; padding: 3px 12px 3px 10px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: .8rem; font-weight: 700; color: #fff; background: #2f6f3a; transition: transform .15s, box-shadow .15s; }
+.hist-share svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .hist-share:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(30, 60, 35, .7); } }
+.hist-share[aria-busy="true"] { opacity: .65; cursor: progress; }
+#share-record { margin: 0 12px 0 auto; padding: 0 18px; min-height: 42px; font-size: .9rem; }
+#share-record svg { width: 16px; height: 16px; }
+#share-record[hidden] { display: none; }
+@media (max-width: 760px) { .hist-share { min-height: 36px; padding: 3px 14px 3px 12px; } #share-record { margin: 0; } }
+
+/* a closed match card on a phone: Share stays in reach, the other buttons wait until the card is opened */
+html:is(.m-phone, .m2) .hist-item:not(.m-open) .hist-actions:has(.hist-share) { display: flex; }
+html:is(.m-phone, .m2) .hist-item:not(.m-open) .hist-actions:has(.hist-share) > :not(.hist-share) { display: none; }
+
+html.shr-on { overflow: hidden; }
+.shr-scrim[hidden] { display: none; }
+.shr-scrim { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 20px; background: rgba(24, 24, 18, .55); animation: shr-in .16s ease-out; }
+@keyframes shr-in { from { opacity: 0; } }
+.shr, .shr * { box-sizing: border-box; }
+.shr { position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); width: min(880px, 100%); height: min(620px, calc(100dvh - 40px)); overflow: hidden;
+  border: 1px solid var(--line); border-radius: 26px; background: var(--surface-solid, var(--surface)); color: var(--text); box-shadow: 0 30px 70px -30px rgba(20, 20, 14, .6); }
+.shr-pic { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 22px; background: var(--surface-2); }
+.shr-pic img { display: block; max-width: 100%; max-height: 100%; min-height: 0; border-radius: 14px; box-shadow: 0 6px 22px -10px rgba(30, 30, 20, .45); }
+.shr-pic p { margin: 0; color: var(--muted); }
+.shr-side { display: flex; flex-direction: column; justify-content: center; gap: 20px; min-width: 0; padding: 28px 28px 24px; overflow-y: auto; }
+.shr h2 { margin: 0; font-family: var(--display); font-size: 2.1rem; font-weight: 800; line-height: 1.05; }
+.shr-h p { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+.shr-x { position: absolute; right: 20px; top: 20px; width: 42px; height: 42px; padding: 0 0 2px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface-solid, var(--surface)); color: var(--text); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.shr-x:hover { background: var(--surface-2); }
+.shr-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-2); }
+.shr-seg button { flex: 1; min-height: 38px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.shr-seg button.on { background: var(--accent); color: var(--accent-ink); }
+.shr-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.shr-go button { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-solid, var(--surface)); color: var(--text); font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.shr-go button.wa, .shr-go button.wa i { border-color: transparent; background: #1f7a4d; color: #fff; }
+.shr-go button.tg, .shr-go button.tg i { border-color: transparent; background: #24709f; color: #fff; }
+@media (hover: hover) { .shr-go button:not(.wa, .tg):hover { background: var(--surface-2); } .shr-go button:is(.wa, .tg):hover { filter: brightness(1.07); } }
+.shr-go button:disabled { opacity: .55; cursor: default; }
+.shr-go i { display: inline-grid; place-items: center; }
+.shr-go svg { width: 21px; height: 21px; fill: currentColor; }
+.shr-go svg.ln { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shr-tip { margin: 0; padding: 11px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: .86rem; line-height: 1.45; }
+.shr button:focus-visible, .hist-share:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* phones: a sheet from the bottom, the four ways to send as round buttons */
+@media (max-width: 760px) {
+  .shr-scrim { place-items: end stretch; padding: 0; }
+  .shr { display: block; width: 100%; height: auto; max-height: calc(100dvh - 18px); overflow-y: auto; border-width: 0; border-radius: 24px 24px 0 0; padding: 18px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .shr { display: flex; flex-direction: column; gap: 14px; }
+  .shr-side { display: contents; }
+  .shr-h { order: 1; padding-right: 54px; } .shr h2 { font-size: 1.7rem; } .shr-h p { margin-top: 3px; font-size: .86rem; }
+  .shr-x { right: 14px; top: 14px; }
+  .shr-seg { order: 2; }
+  .shr-pic { order: 3; padding: 0; background: none; height: min(50dvh, 470px); flex: none; }
+  .shr-go { order: 5; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .shr-go button, .shr-go button.wa, .shr-go button.tg { flex-direction: column; gap: 6px; min-height: 0; padding: 4px 0; border: 0; background: none; color: var(--text); font-size: .8rem; font-weight: 600; white-space: normal; }
+  .shr-go i { width: 56px; height: 56px; border: 1px solid var(--line-strong); border-radius: 50%; }
+  .shr-tip { order: 6; }
+}
+@media (prefers-reduced-motion: reduce) { .shr-scrim { animation: none; } .hist-share { transition: none; } }

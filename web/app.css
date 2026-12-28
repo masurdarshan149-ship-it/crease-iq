@@ -286,6 +286,8 @@ html:not(.m-phone) .team-pick select { position: absolute; inset: 0; height: 100
 .xi-list li.old label { opacity: 0.5; }
 .xi-list li.xi-divider { padding: 8px 10px 4px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); background: var(--surface-2); font-weight: 600; }
 .xi-source { font-size: 0.8rem; color: var(--muted); margin: -2px 0 8px; }
+.xi-source > span { display: block; } .xi-source > span + span { margin-top: 3px; } .xi-source .xi-warn { color: var(--text); font-weight: 600; }
+.xi-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-text, var(--accent)); text-decoration: underline; cursor: pointer; }
 .xi-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .xi-actions .chip-btn { padding: 5px 12px; font-size: 0.8rem; }
 .chip-btn.suggest { border-color: var(--accent); color: var(--accent-text, var(--accent)); font-weight: 700; }
@@ -765,7 +767,8 @@ html[data-theme="dark"] main a:not([class]):hover { color: #f3e2a8; }
 .hist-del:hover, .hist-del:focus-visible { color: var(--bad); }
 .hist-del:disabled { opacity: .5; cursor: default; }
 .hist-item.removing { opacity: 0; transform: translateX(-24px); transition: opacity .2s, transform .2s; }
-.toast.has-undo { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 20px; }
+.toast.has-undo { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 20px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); }
+html.m-phone:not(.m2) .toast.has-undo { bottom: 76px; }  /* above the menu bar */
 .toast-undo { border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer;
   background: rgba(255,255,255,.16); color: #ffd36a; }
 .toast-undo:hover { background: rgba(255,255,255,.28); }
@@ -2789,6 +2792,7 @@ html[data-theme="dark"] .rp-tag.new { color: #e6cf86; }
 .hist-updates li.now { font-weight: 600; }
 .hu-time { font-family: var(--num); color: var(--muted); }
 .hu-when, .hu-pick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hu-late { display: block; font-weight: 400; color: var(--muted); white-space: normal; }  /* a save made after the result was in */
 .hu-btns { display: inline-flex; gap: 6px; align-items: center; }
 .hu-btns i { font-style: normal; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .hu-open { border: 1px solid var(--line-strong); background: transparent; border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 0.78rem; cursor: pointer; }

@@ -87,6 +87,7 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   html.m2-chase #predict-form #chase-step > .m2-live { order: 0; } html.m2-chase #predict-form #chase-step > .m2-balls:not([hidden]) { order: 2; flex-wrap: nowrap; gap: 5px; }
   html.m2-chase #predict-form #chase-step > .ball-pad { order: 3; } html.m2-chase #predict-form #chase-step > :is(.chase-resume, .m2-l-note) { order: 4; }
   html.m2-chase #predict-form #chase-step > :is(.target-row, .scoreboard) { display: none !important; order: 1; }
+  html.m2-chase #predict-form #chase-step.m2-notarget > .target-row { display: flex !important; }
   html.m2-chase #predict-form #chase-step.m2-editing > .target-row { display: flex !important; } html.m2-chase #predict-form #chase-step.m2-editing > .scoreboard { display: grid !important; }
 
   /* the card */

@@ -198,6 +198,68 @@ def _busy_elsewhere(e: dict[str, Any], results: list[dict[str, Any]], live: list
     return False
 
 
+NOT_COUNTED = ("late", "tryout")  # saved after the result, or with a score the match never had (mark_late)
+TYPING_SLIP = 10  # runs: a total this close to the real one is the match's own score
+LATE_FROM = "2026-12-28"  # saves made before this day count exactly as they always did (the user's choice, 28 Dec 2026)
+
+
+def mark_late(out: list[dict[str, Any]], live: list[dict[str, Any]]) -> None:
+    """A call made when the match's result was already in is not a prediction: History shows it, marked, but the card and
+    the record keep the last call from before the result, never a try-out (an innings-break save with a total the match
+    never had: 22, 290 and 399 were typed for a match that ended 133/9). Known by the save's own mark (own_result.py),
+    or by when the result reached the app: its CricketData scorecard, a finished live chase, you entering it, or two
+    days gone by. Saves from before LATE_FROM are never touched."""
+    from . import live_results
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for e in out:
+        if not e.get("auto"):
+            groups.setdefault(e["match_key"], []).append(e)
+    totals = {(r["date"], r["format"], ml_model._team_key(r["bat"]), ml_model._team_key(r["chase"])): r["total"] for r in _TOTALS.get("rows") or []}
+    for saves in groups.values():
+        new = [e for e in saves if str(e.get("timestamp") or "")[:10] >= LATE_FROM]
+        if not new:
+            continue
+        came_in, real, card = [], None, None
+        for e in saves:
+            if (e.get("actual") or {}).get("at"):
+                came_in.append(str(e["actual"]["at"]))
+            end = chase_end.of(e)
+            if end:
+                came_in.append(str(end.get("at") or e.get("timestamp") or ""))
+            sides = {ml_model._team_key(str(e.get(k) or "")) for k in ("batting_first_team", "chasing_team")}
+            # by its own day (once per match): two matches of a series can be equally near the save
+            hit = None if card is not None else next((m for m in live if str(m.get("date"))[:10] == e["match_date"]
+                                                      and m.get("format") == str(e.get("format") or "").lower()
+                                                      and {ml_model._team_key(m["team1"]), ml_model._team_key(m["team2"])} == sides), None)
+            if hit:
+                card = live_results.scorecard(str(hit.get("id"))) or {}
+                if card.get("winner") and card.get("saved_at"):
+                    came_in.append(str(card["saved_at"]))
+                inn = (card.get("innings") or [{}])[0]
+                if ml_model._team_key(str(inn.get("title") or "")) == ml_model._team_key(str(e.get("batting_first_team") or "")):
+                    real = inn.get("runs")
+            if real is None:
+                real = totals.get((e["match_date"], "odi" if str(e.get("format") or "").upper() == "ODI" else "t20",
+                                   ml_model._team_key(str(e.get("batting_first_team") or "")), ml_model._team_key(str(e.get("chasing_team") or ""))))
+        first = min((t[:16] for t in came_in if t), default=None)
+        for e in new:
+            marked = e.pop("after_result", None)
+            made, played, status = _d(e.get("timestamp")), _d(e["match_date"]), e["outcome"]["status"]
+            if status not in ("waiting", "unmatched") and (
+                    marked == e["match_date"] or (first and str(e.get("timestamp") or "")[:16] > first)
+                    or (made and played and (made - played).days >= 2)):
+                e["after_result"] = True
+                if status in ("right", "wrong"):
+                    e["outcome"] = {**e["outcome"], "status": "late"}  # neither right nor wrong
+        if real is not None and any(e.get("after_result") for e in new):
+            for e in new:
+                runs = _runs(e.get("first_innings_score"))
+                if (e["outcome"]["status"] in ("right", "wrong") and e.get("stage") == "innings_break" and runs is not None
+                        and abs(runs - int(real)) > TYPING_SLIP):
+                    e["outcome"] = {**e["outcome"], "status": "tryout"}
+
+
 def main_rank(e: dict[str, Any]) -> int:
     """Which save stands for the match: the innings break first, then any other first-innings save, a live chase last
     (and one saved after the last ball only when there is nothing else: it is the final score, not a prediction)."""
@@ -293,6 +355,8 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
         e["match_date"] = keys[id(entry)][1] if id(entry) in keys else str(e.get("timestamp") or "")[:10]
         out.append(e)
 
+    mark_late(out, live)
+
     # practice runs: your saves that match no real match (no result in the data or CricketData and none found later,
     # or one of the teams was busy in another real match that day). They are listed apart and not counted.
     # A choice you made with the Practice run / Count as a real match buttons always wins.
@@ -322,13 +386,14 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
     # match has no other save. History still shows every save.
     # (a model check saved from Replay for a match you also predicted never beats your own save)
     latest_per: dict[str, dict[str, Any]] = {}
-    rank = lambda x: (not x.get("auto"), main_rank(x), str(x.get("timestamp", "")))  # noqa: E731
+    # a call made after the result was in comes last and never counts (mark_late)
+    rank = lambda x: (not x.get("after_result") and x["outcome"]["status"] not in NOT_COUNTED, not x.get("auto"), main_rank(x), str(x.get("timestamp", "")))  # noqa: E731
     for e in out:
         k = e["match_key"]
         if k not in latest_per or rank(e) > rank(latest_per[k]):
             latest_per[k] = e
     for e in out:
-        e["counted"] = any(v is e for v in latest_per.values()) and not e.get("is_practice")
+        e["counted"] = any(v is e for v in latest_per.values()) and not e.get("is_practice") and not e.get("after_result") and e["outcome"]["status"] not in NOT_COUNTED
     full = out
     out = [e for e in full if e["counted"]]
 

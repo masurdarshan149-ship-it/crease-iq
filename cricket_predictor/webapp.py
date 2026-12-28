@@ -28,7 +28,7 @@ from types import ModuleType
 from typing import Any
 from urllib.parse import urlencode
 
-from . import chase_end, chase_fade
+from . import chase_end, chase_fade, own_result
 from . import ipl_models, ml_model, settings
 from .ml_features import FORMAT_MAX_BALLS
 
@@ -142,7 +142,10 @@ def _team_default_xi(app: ModuleType, mode: str, code: str | None) -> list[str]:
 
 
 def config(app: ModuleType, mode: str) -> dict[str, Any]:
+    from . import saved_teams
+
     mode = app._mode_key(mode)
+    kept = {} if getattr(app, "PUBLIC", False) else saved_teams.load()  # online each browser keeps its own
     teams = []
     for code, preset in app._team_bank(mode).items():
         squad = []
@@ -176,6 +179,7 @@ def config(app: ModuleType, mode: str) -> dict[str, Any]:
             # the XI that actually played most recently (T20), else a balanced pick
             "default_xi": latest.get("t20", {}).get("xi") or balanced,
             "balanced_xi": balanced,
+            "saved": saved_teams.of(mode, code, kept),  # the squad and XI you saved, per format
         })
     venues = [_venue_payload(app, mode, code, v) for code, v in app._venue_bank(mode).items()]
     bat, chase = app._default_team_codes(mode)
@@ -257,6 +261,7 @@ def _at_break(app: ModuleType, payload: dict[str, Any], target: int, fmt: str) -
     return (brk, chase_fade.distance(brk["blend"])) if brk.get("blend") else ({}, 0.0)
 
 
+@own_result.left_out("chase")
 def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Live chase: chasing side's win chance from target, runs, wickets and overs."""
     from . import chase_model
@@ -332,6 +337,7 @@ def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             "trust": trust["level"] if trust else None,  # Strong / Lean / Toss-up when saved (History cheers a right Strong pick)
             "no_call_pct": _no_call_pct(app, payload, "chase"),  # (History: did your pitch / dew call help the pick?)
             "models": _model_stamp(mode=mode),  # which model versions made it (History shows and filters by it)
+            **({"after_result": own_result.current()} if own_result.current() else {}),  # (its result was already in)
         }
         with saving(app):
             items = app._read_history()
@@ -355,6 +361,7 @@ def chase(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             "data_note": stand_in_note(fmt, bat, chase_team)}
 
 
+@own_result.left_out("chase")
 def chase_scenarios(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """'What they need': win chance after the next ball / next over for different outcomes."""
     from . import chase_model
@@ -548,7 +555,7 @@ def conditions_check(app: ModuleType) -> dict[str, Any]:
     rows, waiting = [], 0
     for e in items:
         pitch, dew = e.get("pitch") or "balanced", e.get("dew") or "none"
-        if e.get("auto") or e.get("replay_report") or e.get("is_practice") or (pitch == "balanced" and dew == "none"):
+        if e.get("auto") or e.get("replay_report") or e.get("is_practice") or e.get("after_result") or (pitch == "balanced" and dew == "none"):
             continue
         status = (e.get("outcome") or {}).get("status")
         if status == "waiting":
@@ -822,7 +829,7 @@ def _drop_repeat(app: ModuleType) -> None:
             return
         new, old = items[0], items[1]
         if (str(new.get("timestamp"))[:10] == str(old.get("timestamp"))[:10]
-                and all(old.get(k) == v for k, v in new.items() if k != "timestamp")):
+                and all(old.get(k) == v for k, v in new.items() if k not in ("timestamp", "after_result"))):
             app._write_history(items[1:])
 
 
@@ -946,6 +953,7 @@ def _lock_validation(app: ModuleType, payload: dict[str, Any], context, result, 
     return {**(out or {}), "origin": origin}
 
 
+@own_result.left_out("first")
 def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     trial_requested = not getattr(app, "PUBLIC", False) and (
         payload.get("save") is True or payload.get("track_innings_break") is True
@@ -1051,6 +1059,7 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
                  "models": _model_stamp((result.details or {}).get("model_version"), mode),  # (History shows and filters by it)
                  "mode": mode, "venue": (app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}).get("name"),
                  "wickets": context.wickets_lost, "overs": context.overs_faced,
+                 "after_result": own_result.current(),  # the day of the match, when its result was already in (not counted)
                  "stage": stage}
         with saving(app):
             app._save_prediction(context, result)
@@ -1058,7 +1067,7 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     record = None  # Batch 18F: what the real-world record did with this save (shown under the result)
     if trial_time is not None and stage in ("pre_match", "innings_break") and (result.details or {}).get("engine") == "ml":
         try:  # Real-world record: the first call of this match and stage is locked (repeats never change it)
-            got = _lock_validation(app, payload, context, result, mode, fmt, stage, _pitch_key, dew_key, trial_time, own_bat, opening) or {}
+            got = _lock_validation(app, {**payload, "reconstructed": True} if own_result.current() else payload, context, result, mode, fmt, stage, _pitch_key, dew_key, trial_time, own_bat, opening) or {}
             record = {"origin": got.get("origin"), "locked": bool(got.get("locked")), "skipped": bool(got.get("skipped"))}
         except Exception:
             logging.getLogger(__name__).warning("Could not lock the real-world record", exc_info=True)
@@ -1758,6 +1767,7 @@ def toss_advice(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             "dew": DEW[dew_key][0] if dew else None, "venue": venue}
 
 
+@own_result.left_out("pre")
 def _pre_match_chance(app: ModuleType, payload: dict[str, Any]) -> float | None:
     """Model's pre-match batting-first win chance (%) for the XIs in the payload."""
     try:
@@ -1772,7 +1782,7 @@ def _pre_match_chance(app: ModuleType, payload: dict[str, Any]) -> float | None:
 
 def suggest_xi(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Strongest balanced XI for one side, with reasons, and the model's view of the change."""
-    from . import selection
+    from . import saved_teams, selection
 
     mode = app._mode_key(payload.get("mode"))
     fmt = payload.get("format") if payload.get("format") in {"t20", "odi"} else "t20"
@@ -1788,7 +1798,7 @@ def suggest_xi(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     if mode == "ipl":
         national = {t["name"]: [p["name"] for p in t.get("squad", [])] for t in app._team_bank("international").values()}
         foreign = selection.foreign_players(national, ml_model.load_store() or {})
-    out = selection.suggest(preset.get("squad", []), preset["name"], opponent, opp_xi, fmt, is_ipl=mode == "ipl", foreign=foreign)
+    out = selection.suggest(saved_teams.only_squad(preset.get("squad", []), mode, str(payload.get(own_key) or ""), fmt), preset["name"], opponent, opp_xi, fmt, is_ipl=mode == "ipl", foreign=foreign)
     if not out.get("available"):
         return out
     current = list(payload.get(own_xi_key) or [])[:11]
@@ -1827,6 +1837,7 @@ def _warm_par(app: ModuleType, payload: dict[str, Any], kind: str) -> None:
         threading.Thread(target=lambda: [par_grid(app, r) for r in todo], daemon=True, name="par-warm").start()
 
 
+@own_result.left_out("par")
 def par_grid(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Par by wickets: the 50/50 score for every over and number of wickets down (first innings or chase)."""
     from . import par_grid as pg
@@ -2158,11 +2169,15 @@ def set_result(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         items = app._read_history()
         for entry in items:
             if entry.get("timestamp") == stamp:
+                # when the result was first entered: a call made after that is not counted (tracking.mark_late)
+                known = [str(entry["actual"]["at"])] if (entry.get("actual") or {}).get("at") else []
                 for other in _other_saves(items, entry):
                     if _your_result(other):
-                        other.pop("actual")
+                        old = other.pop("actual")
+                        known += [str(old["at"])] if old.get("at") else []
                 if winner:
-                    entry["actual"] = {"winner": str(winner), "note": "Result entered by you"}
+                    entry["actual"] = {"winner": str(winner), "note": "Result entered by you",
+                                       "at": min([*known, datetime.now().strftime("%Y-%m-%d %H:%M:%S")])}
                 else:
                     entry.pop("actual", None)
                 break
@@ -2983,13 +2998,12 @@ def model_check_entries(app: ModuleType, user_items: list[dict[str, Any]], inclu
         ids = set(_archive_ids())
         if ids:
             try:
-                pool = [m for m in _archive_pool(app) if str(m["id"]) in ids]
+                older = _kept_checks(app, ids)
             except Exception:  # noqa: BLE001 - the archive is an extra; History works without it
-                pool = []
+                older = []
             mine = [e for e in user_items if not e.get("auto")]
             cd = list(out)
-            for m in pool:
-                e = _archive_entry(m)
+            for e in older:
                 if not any(_same_match(e, x) for x in cd) and not any(_same_match(e, x) for x in mine):
                     out.append(e)
     hidden = set(_hidden_checks())  # model checks you deleted
@@ -3014,13 +3028,15 @@ def _with_model_checks(app: ModuleType) -> tuple[list[dict[str, Any]], dict[str,
     checks = []
     if source != "yours":
         saved = [e for e in stored if e.get("replay_report")]
-        auto = model_check_entries(app, user)
+        # a match you only saved after its result is checked by the model too: that check counts, your late save doesn't
+        late = {id(e) for e, x in zip(user, tracking.enrich(user)[0]) if x["outcome"]["status"] in tracking.NOT_COUNTED}
+        auto = model_check_entries(app, [e for e in user if id(e) not in late])
         if saved:
             # A Replay check you saved stays in History even when you predicted that match yourself: it is shown as its
             # own card next to yours, and yours is the one that counts (tracking.enrich). The automatic checks still
             # skip your matches, and one match never gets two model checks.
             keys = tracking.assign_matches(user + saved + auto, tracking._results()[0], tracking._live())
-            yours = {keys[id(e)][0] for e in user}
+            yours = {keys[id(e)][0] for e in user if id(e) not in late}
             seen = set()
             for entry in saved + auto:
                 key = keys[id(entry)][0]
@@ -3189,6 +3205,30 @@ def _write_archive_file(d: dict[str, Any]) -> None:
 
 def _save_archive_ids(ids: list[str]) -> None:
     _write_archive_file({**_archive_file(), "ids": sorted({str(x) for x in ids})})  # keeps the deleted model checks
+
+
+def _kept_checks(app: ModuleType, ids: set[str]) -> list[dict[str, Any]]:
+    """The fetched older matches as History entries, newest first, each with the numbers it came in with ("kept" in the
+    same small file). Their numbers come from Replay, and every data update rebuilds Replay."""
+    kept = _archive_file().get("kept") or {}
+    if any(i not in kept for i in ids):
+        new = {str(m["id"]): _archive_entry(m) for m in _archive_pool(app) if str(m["id"]) in ids and str(m["id"]) not in kept}
+        if new:
+            kept = {**kept, **new}
+            try:
+                _write_archive_file({**_archive_file(), "kept": kept})
+            except OSError:  # shown all the same; kept the next time
+                logging.getLogger(__name__).warning("Could not keep the older model checks", exc_info=True)
+    return sorted((kept[i] for i in ids if i in kept), key=lambda e: (e["timestamp"], e["match_id"]), reverse=True)
+
+
+def keep_checks(app: ModuleType) -> None:
+    """Right before a data update or a retrain: every model check History can show is worked out and saved, so the
+    update changes none of them."""
+    try:
+        model_check_entries(app, [])
+    except Exception:  # noqa: BLE001 - never in the way of the update
+        logging.getLogger(__name__).warning("Could not save the model checks before the update", exc_info=True)
 
 
 def _hidden_checks() -> list[str]:
@@ -3707,6 +3747,7 @@ def _pre_match_record(mode: str, fmt: str) -> dict[str, Any] | None:
     return {"competition": comp, "pct": round(row["accuracy"] * 100, 1), "matches": row.get("matches"), "test_period": rep.get("test_period")}
 
 
+@own_result.left_out("pre")
 def match_preview(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     """Before the first ball, for the batting order you picked: who wins (the pre-match model), the first-innings
     total and range, the chase from that total, and how often matches like this turned around. Nothing is saved."""
@@ -3788,7 +3829,7 @@ def _team_compare(app: ModuleType, mode: str, fmt: str, a: str, b: str, payload:
             return None
         bank = app._team_bank(mode)
         names = {code: _xi_names(app, mode, code, fmt) for code in bank}
-        key = (mode, fmt, id(loaded), tuple((c, tuple(n)) for c, n in names.items()))
+        key = (mode, fmt, id(loaded), tuple((c, tuple(n)) for c, n in names.items()), own_result.current())
         if key not in _COMPARE_CACHE:
             _COMPARE_CACHE.clear()
             _COMPARE_CACHE[key] = {code: _team_profile(bank[code]["name"], n, fmt, loaded) for code, n in names.items()}
@@ -4037,6 +4078,49 @@ def official_squad(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         players.append({"name": known or p["name"], "in_squad": None, "status": "data" if known else "new"})
     return {"found": True, "team": team["name"], "season": got["season"], "source": got["title"], "url": got["url"],
             "players": players, "withdrawn": withdrawn}
+
+
+def saved_team(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
+    """Save a team's squad or playing XI for one format, until a new one is saved (saved_teams.py).
+    payload: {"what": "squad" | "xi", "mode", "team", "format"} with {"names", "source"}, {"xi", "order"} or {"clear": true}."""
+    from . import saved_teams
+
+    mode, code = app._mode_key(payload.get("mode")), str(payload.get("team") or "")
+    fmt, what = "odi" if payload.get("format") == "odi" else "t20", str(payload.get("what") or "")
+    team = app._team_bank(mode).get(code)
+    if not team:
+        raise ValueError("Pick the team first.")
+    if payload.get("clear"):
+        saved_teams.put(what, mode, code, fmt, None)
+        return {"ok": True, "saved": None, "note": f"{team['name']}: back to the full list." if what == "squad" else ""}
+    names = list(dict.fromkeys(str(n).strip()[:80] for n in (payload.get("xi" if what == "xi" else "names") or []) if str(n).strip()))
+    if what == "xi":
+        if len(names) != 11:
+            raise ValueError("A playing XI has 11 players.")
+        listed = {p["name"] for p in team["squad"]}
+        got = saved_teams.put("xi", mode, code, fmt, {"xi": names, "order": bool(payload.get("order")),
+                                                      "extra": [n for n in names if n not in listed]})
+        return {"ok": True, "saved": got, "note": ""}
+    if not 11 <= len(names) <= 40:
+        raise ValueError("A squad needs 11 to 40 players.")
+    listed = {p["name"] for p in team["squad"]}
+    missing = [n for n in names if n not in listed]
+    if missing:
+        for i in range(0, len(missing), 20):  # players the app doesn't list for this team yet
+            squad_update(app, {"mode": mode, "team": code, "add": missing[i:i + 20]})
+        listed = {p["name"] for p in app._team_bank(mode)[code]["squad"]}
+
+    def in_app(n: str) -> str | None:  # the app's own spelling ("Thomas Rew" is "THS Rew" in the data)
+        if n in listed:
+            return n
+        pid = ml_model.resolve_id(n, "t20", team["name"]) or ml_model.resolve_id(n, "odi", team["name"])
+        same = next((s for s in listed if pid and pid in (ml_model.resolve_id(s, "t20", team["name"]),
+                                                          ml_model.resolve_id(s, "odi", team["name"]))), None)
+        return same or _match_player(n, sorted(listed))
+
+    kept = list(dict.fromkeys(x for x in map(in_app, names) if x))
+    got = saved_teams.put("squad", mode, code, fmt, {"names": kept, "source": str(payload.get("source") or "")[:40]})
+    return {"ok": True, "saved": got, "note": f"{team['name']} squad saved: {len(kept)} players. It stays until you save a new one."}
 
 
 def squad_review(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:

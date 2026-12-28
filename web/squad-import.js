@@ -35,9 +35,20 @@
       </div>
       <div class="sx-body">
         <nav class="sx-methods" aria-label="How to add players">${methods().map(([k, l]) => `<button type="button" data-sxm="${k}" class="${S.method === k ? "on" : ""}" aria-pressed="${S.method === k}">${esc(l)}</button>`).join("")}</nav>
-        <section class="sx-pane">${pane(m)}${progress()}${S.error ? `<div class="sx-err" role="alert"><b>Couldn't finish.</b> ${esc(S.error)}</div>` : ""}${reviewHTML()}</section>
+        <section class="sx-pane">${savedLine()}${pane(m)}${progress()}${S.error ? `<div class="sx-err" role="alert"><b>Couldn't finish.</b> ${esc(S.error)}</div>` : ""}${reviewHTML()}</section>
       </div></form>`;
     refill();
+  }
+
+  // the squad you saved for this team and format (28 Dec 2026): it stays until you save a new one
+  const sourceName = () => ({ crex: "CREX", cricinfo: "ESPNcricinfo", links: "ESPNcricinfo", names: "your list", sheet: "a team sheet" })[S.method];
+  const savedLine = () => { const k = APP().saved?.(S.side); if (!k?.names) return "";
+    return `<p class="sx-saved"><b>Saved ${APP().fmt?.() || fmtLabel(appFormat())} squad:</b> ${k.names.length} players, ${esc(new Date(String(k.saved_at).replace(" ", "T")).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}${k.source ? `, from ${esc(k.source)}` : ""}. It stays until you save a new one.</p>`; };
+  // everyone the page or list named: the ones the app knows, the ticked new ones, and an unticked look-alike as the player he looks like
+  function wholeSquad() {
+    if (!S.review || !sourceName()) return [];
+    const rows = S.review.players, typed = new Set(rows.map((p) => p.name));
+    return [...new Set(rows.map((p) => (p.status === "squad" ? p.in_squad || p.name : S.ticked.has(p.name) ? p.name : p.status === "duplicate" && !typed.has(p.duplicate_of) ? p.duplicate_of : "")).filter(Boolean))];
   }
 
   function refill() {
@@ -76,7 +87,7 @@
     const chips = [["all", "All", rows.length], ["new", "No record yet", c.new], ["data", "Has a record", c.data], ["duplicate", "Possible duplicates", c.duplicate], ["squad", "Already in squad", c.squad]]
       .filter(([k, , n]) => k === "all" || n).map(([k, l, n]) => `<button type="button" class="sx-chip${S.filter === k ? " on" : ""}" data-sxf="${k}">${l} <b>${n}</b></button>`).join("");
     const addable = rows.filter((p) => p.status !== "squad");
-    const n = [...S.ticked].length;
+    const n = [...S.ticked].length, whole = wholeSquad(), can = whole.length >= 11;
     return `${ok}<div class="sx-review"><h3>Review ${esc(r.team)} <small>· ${rows.length} player${rows.length === 1 ? "" : "s"} found · squad has ${r.squad_size}</small></h3>
       <div class="sx-chips">${chips}</div>
       <div class="sx-tablewrap"><table class="sx-table"><thead><tr><th><input type="checkbox" data-sxall aria-label="Tick every player that can be added" ${addable.length && addable.every((p) => S.ticked.has(p.name)) ? "checked" : ""}></th>
@@ -87,8 +98,9 @@
             <td><span class="sx-tag">${lab}</span></td><td>${esc(p.record || "–")}</td><td class="sx-num">${p.format_matches || (p.id ? 0 : "–")}</td></tr>`; }).join("")}
         </tbody></table></div>
       ${r.withdrawn?.length ? `<p class="sx-wd"><b>Withdrawn</b> (not added): ${r.withdrawn.map(esc).join(", ")}</p>` : ""}
-      <div class="sx-foot"><span>${n ? `${n} ticked` : "Tick the players to add"} · nothing changes until you press Add</span>
-        <button type="button" class="sx-go" data-sxadd ${n && !S.busy ? "" : "disabled"}>Add ${n || ""} to the squad</button></div></div>`;
+      <div class="sx-foot"><span>${can ? `Save squad keeps these ${whole.length} as the ${APP().fmt?.() || f} squad until you save a new one. The app's other players stay under “Other players”.` : `${n ? `${n} ticked` : "Tick the players to add"} · nothing changes until you press Add`}</span>
+        <span class="sx-btns">${n || !can ? `<button type="button" class="${can ? "sx-ghost" : "sx-go"}" data-sxadd ${n && !S.busy ? "" : "disabled"}>${can ? `Only add ${n} new` : `Add ${n || ""} to the squad`}</button>` : ""}
+        ${can ? `<button type="button" class="sx-go" data-sxsave ${S.busy ? "disabled" : ""}>Save squad (${whole.length})</button>` : ""}</span></div></div>`;
   }
 
   // ---------- turning input into names
@@ -171,6 +183,12 @@
     else if (d.sxt) { S.ticked.has(d.sxt) ? S.ticked.delete(d.sxt) : S.ticked.add(d.sxt); draw(); }
     else if (d.sxall !== undefined) { const add = S.review.players.filter((p) => p.status !== "squad"); const all = add.every((p) => S.ticked.has(p.name)); S.ticked = all ? new Set() : new Set(add.map((p) => p.name)); draw(); }
     else if (d.sxpanel !== undefined) { dlg.close(); APP().panel?.(S.side); }
+    else if (d.sxsave !== undefined) {
+      const names = wholeSquad(); if (names.length < 11 || !APP().saveSquad) return;
+      S.busy = true; S.error = ""; draw();
+      try { const note = await APP().saveSquad(S.side, names, sourceName()); Object.assign(S, { busy: false, step: 0, review: null, ticked: new Set(), done: note }); draw(); }
+      catch (err) { S.busy = false; S.error = `The squad wasn't saved: ${err.message}`; draw(); }
+    }
     else if (d.sxadd !== undefined) {
       const names = [...S.ticked]; if (!names.length || !APP().add) return;
       S.busy = true; S.error = ""; draw();
@@ -241,6 +259,8 @@
   .sx-data .sx-tag { border-color: color-mix(in srgb, var(--good) 60%, transparent); color: var(--good); }
   .sx-dup .sx-tag { border-color: color-mix(in srgb, var(--bad) 60%, transparent); color: var(--bad); }
   .sx-m { display: none; } .sx-squad { opacity: .7; } .sx-tick { color: var(--good); }
+  .sx-saved { margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: .86rem; }
+  .sx-btns { display: flex; flex-wrap: wrap; gap: 8px; } .sx-foot > span:first-child { flex: 1 1 260px; }
   .sx-wd { font-size: .84rem; color: var(--muted); margin: 10px 0 0; }
   .sx-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; background: var(--surface-solid, var(--card)); font-size: .84rem; color: var(--muted); }
   @media (max-width: 680px) {
@@ -248,7 +268,7 @@
     .sx-methods { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
     .sx-methods button { white-space: nowrap; flex: none; }
     .sx-head, .sx-bar, .sx-pane { padding-left: 14px; padding-right: 14px; }
-    .sx-go, .sx-ghost { flex: 1 1 auto; }
+    .sx-go, .sx-ghost { flex: 1 1 auto; } .sx-btns { flex: 1 1 100%; }
     .sx-table th:nth-child(3), .sx-table td:nth-child(3), .sx-table th:nth-child(4), .sx-table td:nth-child(4) { display: none; }
     .sx-table .sx-m { display: inline-block; margin: 3px 0 0; }
   }`;

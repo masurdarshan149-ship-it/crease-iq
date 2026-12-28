@@ -10,7 +10,7 @@
   <script>
     // Phones open with a film (opening-film.js), drawn before the style files arrive: there they are added after it, further down.
     window.creaseFilm = !!window.HTMLDialogElement && Math.min(screen.width, screen.height) <= 760 && matchMedia("(pointer: coarse) and (max-aspect-ratio: 3/4)").matches;  // touch phones only, never a laptop
-    window.creaseStyles = '<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/icons.css"><link rel="stylesheet" href="/static/polish.css"><link rel="stylesheet" href="/static/mobile-v2.css"><link rel="stylesheet" href="/static/icons/creator/credit.css">';
+    window.creaseStyles = '<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/icons.css"><link rel="stylesheet" href="/static/polish.css"><link rel="stylesheet" href="/static/mobile-v2.css"><link rel="stylesheet" href="/static/share.css"><link rel="stylesheet" href="/static/icons/creator/credit.css">';
     if (!window.creaseFilm) document.write(window.creaseStyles);
   </script>
   <style>/* the phone film needs only these lines, so it can start at once */
@@ -455,7 +455,7 @@
             <div class="target-row">
               <label class="target-box">
                 <span class="sb-label">Target</span>
-                <input id="target-input" class="sb-value" inputmode="numeric" value="181" aria-label="Target">
+                <input id="target-input" class="sb-value" inputmode="numeric" value="" placeholder="–" aria-label="Target">
               </label>
               <p class="muted small target-help">Target = first-innings score + 1.
                 <button type="button" class="link-btn" id="target-from-first">Use first-innings score from the other tab</button></p>
@@ -932,6 +932,7 @@
           <p class="eyebrow">Saved automatically</p>
           <h1 id="hist-title">Your recent predictions</h1>
         </div>
+        <button type="button" class="hist-share" id="share-record" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M6 11.500H5V20.500h14v-9h-1"/></svg>Share my record</button>
         <button type="button" class="ghost-btn danger" id="clear-history">Clear history</button>
       </div>
       <div id="history-body"><div class="loading skel rows" role="status" aria-label="Loading your history…"><span class="sk-label">Loading your history…</span><i></i><i></i><i></i></div></div>
@@ -1011,6 +1012,7 @@
     <button type="button" class="chip-btn" id="server-retry">Try again</button>
   </div>
   <script src="/static/accuracy-dashboard.js"></script>
+  <script src="/static/share.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/squad-import.js"></script>
   <script src="/static/match-mode.js"></script>

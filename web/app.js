@@ -347,7 +347,7 @@
     state.batting = d.batting; state.chasing = d.chasing; state.venue = d.venue; state.par = null; state.country = "all";
     freshConditions(true);
     fillSelects(); resetXI(); syncPar(); renderCountries();
-    state.runs = 0; state.wickets = 0; state.balls = 0; state.awaitingScore = false;  // a new match starts at 0/0, never on a made-up score
+    state.runs = 0; state.wickets = 0; state.balls = 0; state.awaitingScore = false; chase.target = 0;  // a new match starts at 0/0, never on a made-up score
     syncScore(); clearResult();
     if (state.stage === "chase") setStage("chase"); else if (draftReady) setStage("pre");
   }
@@ -611,6 +611,7 @@
   // useSaved: bring back the XI and batting order you last set for that team (this browser), unless the team has
   // played a newer real match since; "Latest XI" passes false to get the real latest XI instead
   function resetXI(side, useSaved = true) {
+    if (state.oldMatch && useSaved) { side = null; state.oldMatch = false; }  // an old match's XIs don't stay for the next one
     for (const s of side ? [side] : ["bat", "chase"]) {
       const code = s === "bat" ? state.batting : state.chasing;
       state.xi[s] = suggestedXI(code);
@@ -618,27 +619,52 @@
       state.order[s] = false;
       const saved = useSaved ? savedXI(code) : null;
       if (saved) { state.xi[s] = [...saved.xi]; state.order[s] = !!saved.order; }
+      state.gone[s] = saved?.gone || [];
+      xiBase[xiKey(code)] = xiSig(s);  // put there by the app: only what you change yourself is saved
     }
     renderXI();
   }
   // ---- your own XIs, remembered per team, format and IPL / International (so a refresh doesn't lose them)
   const xiKey = (code) => `xi.${state.mode}.${state.format}.${code}`;
-  const latestXIDate = (code) => { const t = team(code); return String((t.latest_xi?.[state.format] || t.latest_xi?.t20)?.date || ""); };
-  function savedXI(code) {
-    const s = code ? store.get(xiKey(code), null) : null;
-    if (!s || !Array.isArray(s.xi) || !s.xi.length) return null;
-    if (latestXIDate(code) > String(s.latest || "")) return null;  // a newer real XI since you saved: use that instead
-    const squad = team(code).squad;
-    return s.xi.every((n) => squad.some((p) => p.name === n)) ? s : null;
+  // ---- squads and XIs you save (28 Dec 2026): each stays for that team, format and league until you save a new one. On
+  // your PC the app keeps them in its data folder (saved_teams.json), online this browser does
+  const xiBase = {};  // the XI the app itself put on the page, per team and format
+  state.gone = { bat: [], chase: [] };  // players of your saved XI who aren't in the squad any more
+  const xiSig = (side) => `${state.order[side] ? 1 : 0}|${(state.order[side] ? state.xi[side] : [...state.xi[side]].sort()).join("|")}`;
+  const keptKey = (what, code) => (what === "xi" ? xiKey(code) : `kept.${xiKey(code)}`);
+  const savedOf = (what, code) => (code && (state.config?.teams.find((t) => t.code === code)?.saved?.[what]?.[state.format] || store.get(keptKey(what, code), null))) || null;
+  const squadNames = (code) => { const s = savedOf("squad", code); return s?.names?.length ? new Set(s.names) : null; };
+  const nowText = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+  let saving = Promise.resolve();  // one at a time, in order
+  function keepSaved(what, code, value) {  // value null: forget it
+    const key = keptKey(what, code), kept = value && { ...value, saved_at: nowText() };
+    if (PUBLIC) { if (kept) store.set(key, kept); else store.del(key); return saving; }
+    const t = state.config.teams.find((x) => x.code === code);
+    t.saved = { ...t.saved, [what]: { ...t.saved?.[what], [state.format]: kept } }; store.del(key);
+    const body = { what, mode: state.mode, format: state.format, team: code, ...(value || { clear: true }) };
+    saving = saving.then(() => api("/api/saved-team", body)).catch((err) => toast(`Couldn't save that for the next match (${err.message}).`));
+    return saving;
   }
-  function rememberXI() {  // only your own picks are kept; the latest real XI needs no saving
+  const latestXIDate = (code) => String(team(code).latest_xi?.[state.format]?.date || "");  // this format only: a T20 never replaces an ODI XI
+  function savedXI(code) {
+    const s = savedOf("xi", code);
+    if (!s || !Array.isArray(s.xi) || !s.xi.length) return null;
+    if (latestXIDate(code) > String(s.saved_at || s.latest || "")) return null;  // the team has played since you saved it: that real XI is newer
+    const list = team(code).squad, sq = savedOf("squad", code), mine = sq && String(sq.saved_at) > String(s.saved_at || "") ? squadNames(code) : null;
+    // gone: left out of a squad you saved after this XI, or no longer in the app's list. The others stay
+    const gone = s.xi.filter((n) => (mine && !mine.has(n)) || (!(s.extra || []).includes(n) && !list.some((p) => p.name === n)));
+    return { ...s, xi: s.xi.filter((n) => !gone.includes(n)), gone };
+  }
+  function rememberXI() {  // an XI of eleven that you set yourself; the latest real XI needs no saving
     if (!state.config) return;
     for (const [side, code] of [["bat", state.batting], ["chase", state.chasing]]) {
       if (!code) continue;
-      const xi = state.xi[side];
-      const own = xi.length > 0 && (state.order[side] || !sameXI(xi, suggestedXI(code)));
-      if (own) store.set(xiKey(code), { xi: [...xi], order: state.order[side], latest: latestXIDate(code) });
-      else store.del(xiKey(code));
+      const xi = state.xi[side], key = xiKey(code), sig = xiSig(side);
+      if (xiBase[key] === undefined || state.oldMatch) xiBase[key] = sig;
+      if (xiBase[key] === sig || xi.length !== 11) continue;
+      xiBase[key] = sig; state.gone[side] = [];
+      if (state.order[side] || !sameXI(xi, suggestedXI(code))) keepSaved("xi", code, { xi: [...xi], order: state.order[side], extra: xi.filter((n) => !team(code).squad.some((p) => p.name === n)) });
+      else if (savedOf("xi", code)) keepSaved("xi", code, null);
     }
   }
   // batting order: until you drag the Selected XI, it follows each player's usual position (the model's own guess)
@@ -660,6 +686,24 @@
     const btn = $(`[data-xi-move="${side}"][data-from="${to}"][data-to="${to + dir}"]`);
     if (keepFocus && btn && !btn.disabled) btn.focus();
   }
+  const FMT_NAME = () => (state.format === "odi" ? "ODI" : "T20");
+  const isMine = (side, code) => { const s = savedOf("xi", code); return s?.xi?.length === 11 && sameXI(s.xi, state.xi[side]); };
+  // under the team's name: which XI this is, and the squad you saved for it
+  function xiNote(side, code) {
+    const s = savedOf("xi", code), sq = savedOf("squad", code), mine = squadNames(code), xi = state.xi[side];
+    const fmt = FMT_NAME(), day = (r) => fmtDate(String(r.saved_at || "").slice(0, 10)), list = (a) => a.map(esc).join(", ");
+    const yours = isMine(side, code), out = mine ? xi.filter((n) => !mine.has(n)) : [], gone = state.gone[side] || [];
+    if (state.oldMatch && !yours && !sameXI(xi, suggestedXI(code))) return `<span>The XI of this saved match. A new match goes back to the team's own XI.</span>`;
+    return [yours ? `<span>Your ${fmt} XI${s.saved_at ? `, saved ${day(s)}` : ""}. It stays for ${esc(team(code).name)}${/s$/i.test(team(code).name) ? "'" : "'s"} next ${fmt} match until you change it.</span>` : gone.length && xi.length < 11 ? `<span>Your ${fmt} XI${s?.saved_at ? `, saved ${day(s)}` : ""}, without the players who left the squad.</span>` : `<span>${esc(xiSourceText(code))}</span>`,
+      gone.length && xi.length < 11 ? `<span class="xi-warn">Not in the squad now: ${list(gone)}. Pick ${11 - xi.length} more.</span>` : "",
+      out.length ? `<span class="xi-warn">Not in the squad you saved: ${list(out)}.</span>` : "",
+      sq ? `<span>Your ${fmt} squad: ${sq.names.length} players, saved ${day(sq)}${sq.source ? ` from ${esc(sq.source)}` : ""}. <button type="button" class="xi-link" data-squad-forget="${side}">Use the full list</button></span>` : ""].join("");
+  }
+  // the XIs for a new match: what's on the page if it is your saved XI or the latest real one, else those
+  function carryXIs() {
+    if (state.oldMatch) { resetXI(); return; }
+    for (const [s, code] of [["bat", state.batting], ["chase", state.chasing]]) if (!sameXI(state.xi[s], (savedXI(code) || { xi: suggestedXI(code) }).xi)) resetXI(s);
+  }
   function xiSourceText(code) {
     const t = team(code); const own = t.latest_xi?.[state.format]; const any = own || t.latest_xi?.t20;
     if (!any) return t.new_season ? `Likely XI from the ${t.new_season} squad · season not started` : "Balanced pick (no recent match in the data)";
@@ -671,11 +715,13 @@
     for (const [side, code] of [["bat", state.batting], ["chase", state.chasing]]) {
       usualOrder(side);
       const chosen = new Set(state.xi[side]);
-      const squad = team(code).squad;
+      const mine = squadNames(code), full = team(code).squad, inMine = (p) => mine.has(p.name);
+      const squad = mine ? [...full.filter(inMine), ...full.filter((p) => !inMine(p))] : full;  // the squad you saved comes first
       // players chosen but no longer in the squad list (shouldn't happen, but never hide a ticked box)
       const extra = state.xi[side].filter((n) => !squad.some((p) => p.name === n)).map((n) => ({ name: n, role_label: "", recent: true, in_data: true, games: 0 }));
       const items = [...extra, ...squad];
-      const firstOld = items.findIndex((p) => !p.recent);
+      const old = (p) => (mine ? !inMine(p) && squad.includes(p) : !p.recent);
+      const firstOld = items.findIndex(old);
       const listEl = $(`#xi-${side}`); const keepScroll = listEl.scrollTop;  // don't jump to the top on every tick
       requestAnimationFrame(() => { listEl.scrollTop = keepScroll; });
       listEl.innerHTML = items.map((p, i) => {
@@ -685,8 +731,8 @@
           ? (hasRecord ? `${count} ${state.format.toUpperCase()} matches` : `No ${state.format.toUpperCase()} record`)
           : (p.recent && p.games ? `${p.games} gm` : "");
         return `
-        ${i === firstOld ? `<li class="xi-divider">Not picked in the ${esc(team(code).squad_window || "recent matches")}</li>` : ""}
-        <li class="${p.recent ? "" : "old"}"><label>
+        ${i === firstOld ? `<li class="xi-divider">${mine ? "Other players, not in the squad you saved" : `Not picked in the ${esc(team(code).squad_window || "recent matches")}`}</li>` : ""}
+        <li class="${old(p) ? "old" : ""}"><label>
           <input type="checkbox" data-side="${side}" value="${esc(p.name)}" ${chosen.has(p.name) ? "checked" : ""}>
           <span class="dot ${hasRecord ? "found" : ""}" title="${hasRecord ? "Has match record" : "No match record found"}"></span>
           <span>${esc(p.name)}</span>
@@ -697,17 +743,20 @@
       const count = $(`#xi-${side}-count`);
       count.textContent = `${state.xi[side].length}/11`;
       count.classList.toggle("warn", state.xi[side].length !== 11);
-      $(`#xi-${side}-source`).textContent = xiSourceText(code);
     }
     const isLatest = (s) => sameXI(state.xi[s], suggestedXI(s === "bat" ? state.batting : state.chasing));
     const likely = (s) => !!team(s === "bat" ? state.batting : state.chasing).new_season;  // no real XI yet this season
     $("#xi-summary").textContent = !(isLatest("bat") && isLatest("chase")) ? "Your own selection" : likely("bat") || likely("chase") ? "Likely XIs" : "Latest real XIs";
     $$("[data-reset-xi]").forEach((b) => { b.textContent = likely(b.dataset.resetXi) ? "Likely XI" : "Latest XI"; });
     for (const s of ["bat", "chase"]) {
-      $(`#xi-${s}-how`).textContent = !isLatest(s) ? "Your own XI" : likely(s) ? "Likely XI" : "Latest XI";
+      $(`#xi-${s}-how`).textContent = !isLatest(s) ? (isMine(s, s === "bat" ? state.batting : state.chasing) ? "Your saved XI" : state.oldMatch ? "This match's XI" : "Your own XI") : likely(s) ? "Likely XI" : "Latest XI";
       if (state.xi[s].length !== 11) openXI(s);  // not eleven yet: the list is what you need
     }
     applyXIFilter("bat"); applyXIFilter("chase"); renderImpact(); renderCrease(); refreshDrops(); rememberXI();
+    for (const [s, code] of [["bat", state.batting], ["chase", state.chasing]]) {  // after saving, so it names today's save
+      $(`#xi-${s}-source`).innerHTML = xiNote(s, code);
+      const how = $(`#xi-${s}-how`); if (how.textContent === "Your own XI" && isMine(s, code)) how.textContent = "Your saved XI";
+    }
     for (const s of ["bat", "chase"]) {  // a suggestion for other teams / format is stale: hide it
       const box = $(`#xi-${s}-suggest`); if (box && !box.hidden && box.dataset.key !== suggestKey(s)) box.hidden = true;
     }
@@ -2287,11 +2336,13 @@
 
   // two other teams: the score on the page was the last match's, so it goes back to 0/0 (with Undo). Swapping keeps it.
   function scoreForNewTeams() {
-    if (!state.runs && !state.wickets) return;
+    if (!state.runs && !state.wickets && !chase.target) return;
+    const target = chase.target; chase.target = 0;  // the last match's target goes too
     const was = { runs: state.runs, wickets: state.wickets, balls: state.balls }, full = state.balls >= maxBalls();
     Object.assign(state, { runs: 0, wickets: 0, balls: !state.before && full ? maxBalls() : 0 }); first.undo = [];
     state.awaitingScore = noScoreYet(); syncScore(); clearResult();
-    if (state.stage === "first" && !state.before) toastUndo("New teams, so the score is back to 0/0", () => { Object.assign(state, was); syncScore(); livePredict(); });
+    if (state.stage === "chase" && target) { const key = matchKey(); toastUndo("New teams: enter their target", () => { if (matchKey() !== key) return; Object.assign(state, was); syncScore(); setTarget(target); }); }
+    if (state.stage === "first" && !state.before && (was.runs || was.wickets)) toastUndo("New teams, so the score is back to 0/0", () => { Object.assign(state, was); chase.target = target; syncScore(); livePredict(); });
   }
   let liveTimer = null;
   function livePredict() {
@@ -2348,6 +2399,15 @@
     paintBadge($("#r-agree-badge"), code);
     box.hidden = false;
   }
+  // the match on the page is already over: say that its result was left out, and that a save won't count (own_result.py)
+  function paintOver(anchor, day) {
+    const at = $(anchor); if (!at) return;
+    let el = at.parentElement.querySelector(".over-note");
+    if (!day) { el?.remove(); return; }
+    if (!el) { el = document.createElement("p"); el.className = "sure-note over-note"; at.after(el); }
+    el.textContent = "The result of this match is already in. It was left out here, so this is what the model said before it. A save made now is not counted in your record.";
+  }
+
   function renderResult(r) {
     // same for a first-innings answer that arrives after you moved to Live chase or picked other teams
     if (state.stage === "chase" || r.batting_code !== state.batting || r.chasing_code !== state.chasing) return;
@@ -2364,7 +2424,7 @@
     paintBlend("#r-blend-note", r.blend, r.chasing_team);
     paintNote("#r-data-note", r.data_note);
     paintBadge($("#r-badge"), winnerCode); setHero("first", winnerCode, winPct);
-    $("#r-winner").textContent = r.winner;
+    $("#r-winner").textContent = r.winner; paintOver("#r-trust", r.after_result);
     const fmt = r.input.format.toUpperCase();
     $("#r-situation").textContent = `${r.batting_team} ${r.input.runs}/${r.input.wickets} after ${oversText(Math.round(Math.floor(r.input.overs) * 6 + Math.round((r.input.overs % 1) * 10)))} overs · ${fmt} · par ${r.input.par}`;
     const impactNote = ["bat", "chase"].map((s) => state.mode === "ipl" && state.impact[s].in
@@ -2459,7 +2519,7 @@
     bindXIOrderDrag();
     bindPredictShortcut();
     bindShare();
-    $$("[data-reset-xi]").forEach((b) => b.addEventListener("click", () => { resetXI(b.dataset.resetXi, false); livePredict(); toast(`${b.textContent} selected`); }));
+    $$("[data-reset-xi]").forEach((b) => b.addEventListener("click", () => { const code = b.dataset.resetXi === "bat" ? state.batting : state.chasing; if (savedOf("xi", code)) keepSaved("xi", code, null); resetXI(b.dataset.resetXi, false); livePredict(); toast(`${b.textContent} selected`); }));
     $("#swap-btn").addEventListener("click", () => {
       [state.batting, state.chasing] = [state.chasing, state.batting];
       [state.xi.bat, state.xi.chase] = [state.xi.chase, state.xi.bat];
@@ -2477,11 +2537,9 @@
     $$("[data-xi-find]").forEach((inp) => inp.addEventListener("input", () => applyXIFilter(inp.dataset.xiFind)));
     $$(".segmented [data-format]").forEach((b) => b.addEventListener("click", () => {
       const wasFull = state.balls === maxBalls();
-      // sides still on their suggested XI follow the format (latest T20 XI vs latest ODI XI)
-      const following = ["bat", "chase"].filter((s) => sameXI(state.xi[s], suggestedXI(s === "bat" ? state.batting : state.chasing)));
       state.format = b.dataset.format;
       $$(".segmented [data-format]").forEach((x) => x.classList.toggle("active", x === b));
-      following.forEach((s) => resetXI(s)); renderXI();
+      resetXI();  // T20 and ODI each have their own XI: the one you saved, else the latest real one
       if (wasFull) state.balls = maxBalls();
       syncPar(); syncScore(); livePredict();
     }));
@@ -3324,7 +3382,7 @@
   }
 
   // ------------------------------------------------------------------ live chase
-  const chase = { target: 181, runs: 0, wickets: 0, balls: 0, undo: [], timeline: [], timer: null, last: null, seq: 0 };
+  const chase = { target: 0, runs: 0, wickets: 0, balls: 0, undo: [], timeline: [], timer: null, last: null, seq: 0 };  // target 0: none yet, the box is empty (28 Dec 2026)
   // Batch 18E: every chase is its own match. The page has no fixture id, so each gets a local match id; two matches with
   // the same teams, format and target no longer share one saved score. "<base>:latest" names the newest match of those
   // teams and target; a chase saved before 22 Dec 2026 stays under the plain base key (match id "legacy") and still opens.
@@ -3339,6 +3397,7 @@
     return old ? { id: "legacy", data: old } : null;
   }
   function saveChase() {
+    if (!chase.target) { chase.loadedKey = chaseKey(); return; }  // nothing to keep before there is a target
     if (!chase.matchId) chase.matchId = newChaseId();
     const first = firstEnd();  // how the first innings ended (0 wickets kept), when the target came from it
     const prev = store.get(chaseKey(), null) || {};
@@ -3389,11 +3448,11 @@
     else $("#chase-resume").hidden = true;
   });
   function syncChase() {
-    chase.target = Math.max(1, Math.min(800, Math.round(chase.target || 1)));
+    chase.target = chase.target > 0 ? Math.max(1, Math.min(800, Math.round(chase.target))) : 0;
     chase.runs = Math.max(0, Math.min(800, Math.round(chase.runs || 0)));
     chase.wickets = Math.max(0, Math.min(10, Math.round(chase.wickets || 0)));
     chase.balls = Math.max(0, Math.min(maxBalls(), chase.balls));
-    setBox("#target-input", chase.target); setBox("#c-runs-input", chase.runs);
+    setBox("#target-input", chase.target || ""); setBox("#c-runs-input", chase.runs);
     setBox("#c-wickets-input", chase.wickets); setBox("#c-overs-input", oversText(chase.balls));
     $("#chase-team-note").textContent = `${team(state.chasing).name} chasing ${team(state.batting).name}`;
     paintScoreProblem("chase");
@@ -3427,11 +3486,19 @@
     btn.addEventListener("click", () => show(box.hidden));
     box.addEventListener("click", (e) => { if (e.target.closest("button")) show(false); });
   }
+  function askTarget() { toast("Enter the target first: the first-innings score plus 1."); $("#target-input").focus(); }
+  function setTarget(target) {  // a score typed before the target stays; another target is another chase
+    const typed = !chase.target && (chase.runs || chase.wickets || chase.balls) ? { runs: chase.runs, wickets: chase.wickets, balls: chase.balls } : null;
+    chase.target = Math.max(0, target || 0);
+    if (typed && chase.target) { loadChase(newChaseId(), null); Object.assign(chase, typed); showChaseResume(null); } else restoreChase();
+    syncChase(); scheduleChase(0);
+  }
   function addBall(kind) {
     if (kind === "undo") {
       const prev = chase.undo.pop(); if (!prev) { toast("Nothing to undo"); return; }
       Object.assign(chase, prev);
     } else {
+      if (!chase.target) { askTarget(); return; }
       if (chase.wickets >= 10 || chase.balls >= maxBalls() || chase.runs >= chase.target) { toast("This chase is already finished. Press “New chase” to start again."); return; }
       snapshot();
       const ball = ballInfo(kind);
@@ -3543,6 +3610,11 @@
 
   async function predictChase(save) {
     showError("");
+    if (!chase.target) {  // no target yet: nothing to work out, and no other match's answer stays up
+      chase.seq++; $("#result").hidden = true; $("#chase-result").hidden = true; $("#result-empty").hidden = false; document.dispatchEvent(new Event("crease:result-cleared"));
+      if (save) { showError("Enter the target first: the first-innings score plus 1."); $("#target-input").focus(); }
+      return;
+    }
     if (state.batting === state.chasing) { showError("Pick two different teams."); hideOldResult(); return; }
     const problem = xiProblem(); if (problem) { showError(problem); hideOldResult(); return; }
     const seq = ++chase.seq;
@@ -3731,6 +3803,7 @@
           (it counts in your History record as a "before the match" call). At the innings break, <b>Continue</b> at the top of
           Predict brings it all back for the score.</span></div>`;
     $("#mp-save").addEventListener("click", saveFromPreview);
+    paintOver("#mp-body .mp-sub", r.after_result);
   }
   async function saveFromPreview(e) {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Saving…";
@@ -3769,6 +3842,7 @@
     // one rounded chance for every place on the card (the server rounds a half down, the page up), so the sides make 100%
     const { bat: batInt, chase: chaseInt } = whole(r.chase_pct, r.status === "live");
     $("#c-verdict").textContent = r.status === "live" ? r.verdict.replace(/\d+(?=%)/, String(Math.max(chaseInt, batInt))) : "Result";
+    paintOver("#c-trust", r.status === "live" ? r.after_result : null);
     paintTrust("#c-trust", r.status === "live" ? r.trust : null);
     const winnerCode = r.winner === r.chasing_team ? r.chasing_code : r.winner === r.batting_team ? r.batting_code : null;
     if (winnerCode) paintBadge($("#c-badge"), winnerCode); $("#c-badge").hidden = !winnerCode;
@@ -3960,14 +4034,33 @@
     }
     renderFlow();
   }
-  // "Predict a match" and "New match": back to the first step. A finished match's score goes; one still being played is kept.
+  // "Predict a match" and "New match": back to the first step, always at 0/0 (28 Dec 2026: the next match of a series has the
+  // same teams, and the last one's score stayed). Undo brings back a match you were still following.
   function newMatch(force) {
-    const f = flowFacts();
-    if (force || (f.chaseOver && chase.target === f.target)) {
+    const f = flowFacts(), going = !!(state.runs || state.wickets || chase.target || chase.runs || chase.wickets || chase.balls);
+    if (force || state.oldMatch || going) {
+      const over = force || state.oldMatch || (f.chaseOver && chase.target === f.target), was = over ? null : keepMatch();
+      chase.target = 0;
+      state.sheet = { bat: "", chase: "" }; carryXIs();  // they aren't announced for this match yet
       Object.assign(state, { runs: 0, wickets: 0, balls: 0, awaitingScore: false }); first.undo = []; first.timeline = []; first.loadedKey = firstKey();
       saveFirst(); startNewChase(); syncScore(); clearResult();
+      if (was) toastUndo("New match: 0/0", was);
     }
     setStage("pre");
+  }
+  // everything of the match on the page: call the answer to put it back (only while the same teams are still picked)
+  function keepMatch() {
+    const key = matchKey(), stage = stageNow(), answered = state.hasResult;
+    const s = { runs: state.runs, wickets: state.wickets, balls: state.balls, awaitingScore: state.awaitingScore, xi: { ...state.xi }, impact: { ...state.impact }, order: { ...state.order }, sheet: { ...state.sheet } };
+    const { target, runs, wickets, balls, timeline, undo, matchId } = chase, line = first.timeline, steps = first.undo;
+    return () => {
+      if (matchKey() !== key) { toast("The teams have changed, so that score can't come back here."); return; }
+      Object.assign(state, s); Object.assign(chase, { target, runs, wickets, balls, timeline, undo, matchId });
+      for (const x of ["bat", "chase"]) xiBase[xiKey(x === "bat" ? state.batting : state.chasing)] = xiSig(x);  // put back, not a new choice of yours
+      first.timeline = line; first.undo = steps; first.loadedKey = firstKey(); saveFirst(); saveChase();
+      renderXI(); syncScore(); syncChase(); setStage(stage === "pre" ? "first" : stage);
+      if (answered && state.stage === "first") predict(false);
+    };
   }
 
   // ------------------------------------------------------------------ match-day flow
@@ -3976,8 +4069,8 @@
   function flowFacts() {
     const A = team(state.batting).name, B = team(state.chasing).name;
     const firstDone = state.balls >= maxBalls() || state.wickets >= 10;
-    const chaseOver = chase.runs >= chase.target || chase.wickets >= 10 || chase.balls >= maxBalls();
-    return { A, B, firstDone, target: state.runs + 1, chaseOver, chaseWon: chase.runs >= chase.target,
+    const chaseOver = !!chase.target && (chase.runs >= chase.target || chase.wickets >= 10 || chase.balls >= maxBalls());
+    return { A, B, firstDone, target: state.runs + 1, chaseOver, chaseWon: !!chase.target && chase.runs >= chase.target,
       notStarted: state.balls === 0 && state.runs === 0 && state.wickets === 0 };
   }
   function renderFlow() {
@@ -4000,6 +4093,9 @@
       const tie = !f.chaseWon && chase.runs === chase.target - 1;
       fc.innerHTML = `<span><b>${tie ? "Scores level: a tie" : `${esc(f.chaseWon ? f.B : f.A)} won`}.</b> ${f.chaseWon ? `${esc(f.B)} chased ${chase.target} with ${left} ball${left === 1 ? "" : "s"} left` : tie ? "" : `${esc(f.B)} finished ${chase.target - 1 - chase.runs} run${chase.target - 1 - chase.runs === 1 ? "" : "s"} short`}</span>
         <button type="button" class="flow-go" data-flow="new-match">New match →</button>`;
+    } else if (!chase.target) {
+      fc.innerHTML = `<span><b>Enter the target to start:</b> the first-innings score plus 1.</span>${f.firstDone && state.runs
+        ? `<button type="button" class="chip-btn" data-flow="use-target">Use ${esc(f.A)}${/s$/.test(f.A) ? "'" : "'s"} ${state.runs}: target ${f.target}</button>` : ""}`;
     } else if (chase.balls === 0) {
       fc.innerHTML = `<span>${esc(f.B)} need <b>${chase.target}</b>. Tap a button for every ball.</span>${f.firstDone && chase.target !== f.target
         ? `<button type="button" class="chip-btn" data-flow="use-target">Use ${esc(f.A)}${/s$/.test(f.A) ? "'" : "'s"} ${state.runs}: target ${f.target}</button>` : ""}`;
@@ -4010,7 +4106,7 @@
     const b = e.target.closest?.("[data-flow]"); if (!b) return;
     const f = flowFacts(); const go = b.dataset.flow;
     if (go === "preview") { setStage("pre"); matchPreview(); return; }
-    if (go === "use-target") { chase.target = f.target; restoreChase(); syncChase(); scheduleChase(0); toast(`Target set to ${chase.target}`); return; }
+    if (go === "use-target") { setTarget(f.target); toast(`Target set to ${chase.target}`); return; }
     if (go === "start-chase") {
       chase.target = f.target;
       const saved = latestChase()?.data;
@@ -4046,8 +4142,11 @@
       snapshot(); const [o, b = "0"] = String(e.target.value).split("."); chase.balls = (parseInt(o, 10) || 0) * 6 + Math.min(5, parseInt(b[0] || "0", 10) || 0);
       syncChase(); scheduleChase(0);
     });
-    $("#target-input").addEventListener("change", (e) => { chase.target = parseInt(e.target.value, 10) || 1; restoreChase(); syncChase(); scheduleChase(0); });
-    $("#target-from-first").addEventListener("click", () => { chase.target = state.runs + 1; restoreChase(); syncChase(); scheduleChase(0); toast(`Target set to ${chase.target}`); });
+    $("#target-input").addEventListener("change", (e) => setTarget(parseInt(e.target.value, 10)));
+    $("#target-from-first").addEventListener("click", () => {
+      if (!state.runs && !state.wickets) { toast("There is no first-innings score yet. Type the target, or enter that score first."); return; }
+      setTarget(state.runs + 1); toast(`Target set to ${chase.target}`);
+    });
     $("#chase-reset").addEventListener("click", () => {
       startNewChase(); syncChase(); scheduleChase(0);
     });
@@ -4935,6 +5034,8 @@
   const OUTCOME = {
     right: ["✓", "Right", "right"], wrong: ["✗", "Wrong", "wrong"], waiting: ["⏳", "Waiting for result", "waiting"],
     unmatched: ["–", "No real match found", "none"], no_result: ["–", "No result / tie", "none"], finished: ["–", "Final score", "none"],
+    late: ["–", "Saved after the result, not counted", "none"],  // (tracking.mark_late)
+    tryout: ["–", "A score the match never had, not counted", "none"],
   };
   // Open a saved prediction on the Predict page with everything as it was: mode, teams, ground, format, conditions,
   // par, XIs and the score. A first-innings prediction opens on the first innings (then "Start the chase" carries
@@ -4982,6 +5083,8 @@
     // the two typed first-innings details: put back exactly (0 stays 0), empty when the save had none
     const putFi = (id, val) => { const el = $(id); if (el) el.value = val == null || val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0)); };
     putFi("#fi-pp", s.powerplay_runs); putFi("#fi-late", s.late_wickets); renderFiTyped();
+    state.oldMatch = h.timestamp ? Date.now() - new Date(String(h.timestamp).replace(" ", "T")).getTime() > 36 * 36e5 : !!h.stage;  // an older match, or one from Replay: its XIs are never saved as the team's
+    for (const x of ["bat", "chase"]) { xiBase[xiKey(x === "bat" ? bat : chs)] = xiSig(x); state.gone[x] = []; }  // from a save: not a new choice of yours
     fillSelects(); renderCountries(); syncConditions(); syncPar(); renderXI();
     // batters at the crease (saved since Batch 18); renderXI above keeps only names in the restored XI
     for (const [side, key] of [["bat", "batting_crease"], ["chase", "chasing_crease"]]) {
@@ -5005,6 +5108,7 @@
     location.hash = "#predict";
     if (!(await applySetup(s, h))) { if (state.config) toast("Those teams aren't in this season's team list any more."); return; }
     const toBalls = (ov) => parseOvers(String(ov ?? ""));
+    if (h.type !== "chase") chase.target = 0;  // not the target of the match before
     const atBreak = opts.atBreak || (h.type !== "chase" && savedBeforeBall(h));
     if (atBreak) {
       state.runs = 0; state.wickets = 0; state.balls = maxBalls(); state.awaitingScore = true;  // the bar asks for the score
@@ -5091,7 +5195,14 @@
       runs: state.runs, wickets: state.wickets, overs: Number(oversText(state.balls)),
       ...fiTyped(), batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase") };
   }
-  function saveDraft() { if (draftReady && state.config) store.set("predict.draft", { at: Date.now(), chase_target: chase.target, season: team(state.batting).season || null, setup: currentSetup(), v: 2 }); }
+  // when the score last changed: a match hours old is over, so its score doesn't come back when the app opens again
+  const scoreNow = () => [state.runs, state.wickets, state.balls, chase.target, chase.runs, chase.wickets, chase.balls].join();
+  let scoreWas = "", scoreAt = 0;
+  function saveDraft() {
+    if (!draftReady || !state.config) return;
+    if (scoreNow() !== scoreWas) { scoreWas = scoreNow(); scoreAt = Date.now(); }
+    store.set("predict.draft", { at: Date.now(), score_at: scoreAt, chase_target: chase.target, season: team(state.batting).season || null, setup: currentSetup(), old: !!state.oldMatch, v: 2 });
+  }
   function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 800); }
   async function restoreDraft() {
     let back = false;
@@ -5106,14 +5217,18 @@
         else if (left(d.setup[`${side}_impact`]?.in)) delete d.setup[`${side}_impact`];
       }
       if (d && d.setup && d.setup.mode === state.mode && Date.now() - (d.at || 0) < 3 * 86400e3 && (await applySetup(d.setup))) {
+        state.oldMatch = !!d.old;
         state.runs = Number(d.setup.runs) || 0; state.wickets = Number(d.setup.wickets) || 0;
         state.balls = d.setup.overs != null ? parseOvers(String(d.setup.overs)) : maxBalls();
+        const done = Date.now() - (d.score_at || d.at || 0) > (state.format === "odi" ? 10 : 6) * 36e5;  // that match is over: the next one starts at 0/0
         const target = Math.round(Number(d.chase_target));  // the chase saved for these teams is filed under its target
-        if (target >= 1 && target <= 800) chase.target = target;
+        if (!done && target >= 1 && target <= 800) chase.target = target;
         // saved before 28 Dec 2026, when a new match opened on a made-up score (the ground's par for 6): that isn't a score you typed
         const madeUp = !d.v && state.runs === par && state.wickets === 6 && state.balls === maxBalls();
-        if (madeUp) { state.runs = 0; state.wickets = 0; state.balls = 0; }
-        syncScore(); back = !madeUp;
+        if (madeUp || done) { state.runs = 0; state.wickets = 0; state.balls = 0; }
+        if (done) { carryXIs(); if (!early.size) state.stage = "first"; }
+        else { scoreWas = scoreNow(); scoreAt = d.score_at || d.at || 0; }
+        syncScore(); back = !madeUp && !done;
       }
     } catch { /* an old or broken draft: start from the defaults */ }
     if (!back && !early.size && state.stage === "first") state.before = true;  // nothing to go back to: a new match starts before the match
@@ -5196,6 +5311,7 @@
     openCards = new Set($$("#history-body .hist-item.m-open").map((c) => c.dataset.mk));
     const { items, summary: s } = histData;
     $("#clear-history").hidden = !items.length;
+    $("#share-record").hidden = shareRecordNow().n < 10;  // "2 of 2, 100%" would mislead
     if (!items.length) {
       const msg = histSource === "model" ? "No model checks yet. Use Fetch older matches on the Replay page, or Last 5, to add some."
         : `No predictions yet. <a href="#predict">Make your first one →</a>`;
@@ -5236,7 +5352,7 @@
       </div>`;
     $("#history-body").innerHTML = `
       ${sourceTabs()}
-      ${stagePiesHTML(items.filter((h) => !h.is_practice), s.tracker)}  ${"" /* every save but practice runs: each stage counts on its own ("counted" keeps only a match's innings-break save) */}
+      ${stagePiesHTML(items.filter((h) => !h.is_practice && !leftOut(h)), s.tracker)}  ${"" /* every save but practice runs: each stage counts on its own ("counted" keeps only a match's innings-break save) */}
       <section class="panel score-card">
         <div class="score-head"><div>${(() => {
             // with the model's own checks in the record, say so: it is no longer only your predictions
@@ -5532,7 +5648,79 @@
   const cardKey = (h) => `${h.match_key || h.timestamp}${h.auto ? "#model" : ""}`;
   // the save a match card shows, scores and counts: its innings-break call (the latest one), else its latest first-innings
   // save; a live chase only when the match has nothing else (tracking.main_rank). Live chases are in the list of saves.
-  function mainSave(g) { return g.find((h) => h.type !== "chase" && h.stage === "innings_break") || g.find((h) => h.type !== "chase") || g.find((h) => h.outcome?.status !== "finished") || g[0]; }
+  // a call made after the result was in, or a try-out score, never stands for the match (tracking.NOT_COUNTED)
+  const leftOut = (h) => ["late", "tryout"].includes(h.outcome?.status);
+  function mainSave(g) {
+    const before = g.filter((h) => !leftOut(h));
+    if (before.length) g = before;
+    return g.find((h) => h.type !== "chase" && h.stage === "innings_break") || g.find((h) => h.type !== "chase") || g.find((h) => h.outcome?.status !== "finished") || g[0];
+  }
+  // ---- Share a match card or the record with other people (share.js draws the poster; 28 Dec 2026). Everything on it is
+  // what the card, its details window and the record at the top of this page already say.
+  const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M6 11.500H5V20.500h14v-9h-1"/></svg>';
+  const SHARE_BRAND = { name: "InningsMind", logo: "/static/icons/inningsmind-192.png", path: BRAND_NAME, sub: "Match intelligence" };
+  const shareKey = (h) => `${h.match_key || h.timestamp}${h.auto ? "#model" : ""}`;  // the same key History puts a match's saves together by
+  const shareable = (h) => !h.is_practice && ["right", "wrong", "waiting", "unmatched", "no_result"].includes(h.outcome?.status);  // never a call made after the result
+  const shareButton = (h) => (shareable(h) ? `<button type="button" class="hist-share" data-sharecard="${esc(shareKey(h))}" title="Share this prediction as a picture">${SHARE_ICON}Share</button>` : "");
+  const shareAbout = () => { const n = $("#hero-data")?.textContent || ""; return `${SHARE_BRAND.name} learns from ${/\d/.test(n) ? `${n} ` : ""}past matches, then works out who is more likely to win.`; };
+  const shareOvers = (o) => (/ball/.test(String(o)) ? String(o) : `${o} overs`);
+  // the record as this page counts it: one call per match
+  function shareRecordNow() {
+    const c = (histData?.items || []).filter((h) => h.counted !== false && ["right", "wrong"].includes(h.outcome.status));
+    return { c, n: c.length, right: c.filter((h) => h.outcome.status === "right").length };
+  }
+  const shareTeam = (name) => { const s = teamStyle(name); return { name, code: s.code, c1: s.c1, c2: s.c2, logo: logoOf(s.code) || "" }; };
+  function shareCard(h, d) {
+    const st = h.outcome.status, bat = h.batting_first_team, chase = h.chasing_team, pick = h.predicted_winner, other = pick === bat ? chase : bat, pct = savedPct(h);
+    const before = h.stage === "pre_match" || savedBeforeBall(h), inChase = h.type === "chase", over = ["right", "wrong", "no_result"].includes(st);
+    const [r0, w0] = String(h.first_innings_score ?? "").split("/"), runs = Number(r0) || 0, wk = w0 ?? h.wickets, ovs = Number(wk) === 10 ? "" : h.overs || "";  // all out: the save has no count of the balls bowled
+    const score = (r, w) => (Number(w) === 10 ? `${r} all out` : w == null || w === "" ? `${r}` : `${r}/${w}`);
+    // the scorecard, when it is this same match (same side batting first, same first-innings score)
+    const inn = d?.match?.innings || [], same = inn.length && inn[0].team === bat && (before || !runs || Math.abs(inn[0].runs - runs) <= (h.stage === "innings_break" || inChase ? 0 : 999));
+    const cs = String(h.chase_score || "").match(/(\d+)\/(\d+)\s*\(([\d.]+)\)/), scoreOf = {};
+    if (same) inn.forEach((i) => { scoreOf[i.team] = [score(i.runs, i.wickets), i.overs ? shareOvers(i.overs) : ""]; });
+    else {
+      if (runs && !before) scoreOf[bat] = [inChase ? `${runs}` : score(runs, wk), ovs && !inChase ? shareOvers(ovs) : ""];
+      if (cs && !over) scoreOf[chase] = [`${cs[1]}/${cs[2]}`, shareOvers(cs[3])];
+    }
+    const won = h.outcome.winner || (st === "right" ? pick : st === "wrong" ? other : ""), said = [d?.match?.result, String(h.outcome.detail || "").split(" · ")[0]].map((t) => String(t || "").replace(/\bwkt(s?)\b/, "wicket$1"));
+    const live = inChase && !over && Date.now() - new Date(String(h.timestamp).replace(" ", "T")) < 6 * 36e5, target = Number(h.target) || runs + 1;
+    const result = won ? said.find((t) => t.startsWith(`${won} won`)) || `${won} won` : over ? said.find((t) => /tie|no result|abandon/i.test(t)) || "No result, or a tie"
+      : inChase ? `${chase} chasing ${target}` : before ? "Called before the first ball" : h.stage === "innings_break" ? `${chase} need ${target} to win` : `${bat} batting first`;
+    const called = h.auto ? "Checked on a past match: the app saw the first innings, never the result."
+      : before ? "Called before the match, from both teams and the ground."
+      : inChase ? `Called during the chase${cs ? `, at ${cs[1]}/${cs[2]} after ${shareOvers(cs[3])}` : ""}.`
+      : h.stage === "innings_break" ? `Called at the innings break, after ${bat} made ${runs}.` : `Called during the first innings, with ${bat} ${score(runs, wk)}${ovs ? ` after ${shareOvers(ovs)}` : ""}.`;
+    const facts = [], fc = d?.forecast, mid = fc && fc.team === bat && (!fc.again || h.auto) ? fc.mid : fc ? null : h.forecast?.before?.mid;
+    const made = same ? inn[0].runs : h.stage === "innings_break" || inChase ? runs : 0;
+    if (cs && !over) { const need = target - Number(cs[1]); if (need > 0) facts.push(["Still needed", String(need), `runs, target ${target}`]); }
+    if (mid && (made || before)) facts.push([before && !over ? "Score it expects" : "Score it expected", String(Math.round(mid)), made ? `${bat} made ${made}` : `if ${bat} bat first`]);
+    if (!before && h.pre_call) facts.push(["Before the match", `${h.pre_call.team === chase ? Math.round(h.pre_call.pct) : 100 - Math.round(100 - h.pre_call.pct)}%`, `${h.pre_call.team} to win`]);
+    const day = h.match_date || d?.date || String(h.timestamp).slice(0, 10), place = d?.venue || h.venue || "", vn = (state.config?.venues || []).find((v) => v.name === h.venue);
+    const city = place.includes(",") ? place.split(",").pop().trim() : vn?.city || place, sc = (t) => scoreOf[t] || ["", ""];
+    const { n, right } = shareRecordNow();
+    return { type: "match", brand: SHARE_BRAND, kind: h.mode === "ipl" ? "IPL" : String(h.format).toUpperCase() === "ODI" ? "One-day International" : "T20 International", when: [fd(day), city].filter(Boolean).join(" · "), said: "THE APP SAID", pct, called, facts, result, about: shareAbout(),
+      state: { right: "right", wrong: "wrong", no_result: "none" }[st] || (live ? "live" : "wait"), record: n >= 10 ? { right, n } : null,
+      pick: { ...shareTeam(pick), score: sc(pick)[0], overs: sc(pick)[1] }, other: { ...shareTeam(other), line: sc(other)[0] + (sc(other)[1] ? ` (${sc(other)[1]})` : "") },
+      title: `${bat} v ${chase} · ${fd(day)}`,
+      alt: `Prediction card: ${pick} ${pct}% to win, ${other} ${100 - pct}%. ${result}.`, file: `${pick} v ${other} ${day}`.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
+  }
+  async function shareMatch(btn) {
+    const g = (histData?.items || []).filter((x) => shareKey(x) === btn.dataset.sharecard); if (!g.length || btn.getAttribute("aria-busy")) return;
+    const h = mainSave(g); let d = null; btn.setAttribute("aria-busy", "true");
+    if (["right", "wrong", "no_result"].includes(h.outcome.status)) { try { d = await api("/api/history/details", { key: h.match_key, ts: h.timestamp, auto: !!h.auto }); } catch { /* the card's own facts are enough */ } }
+    btn.removeAttribute("aria-busy"); sharePoster.open(shareCard(h, d), btn);
+  }
+  function shareRecordCard() {
+    const { c, n, right } = shareRecordNow(), day = (h) => h.match_date || String(h.timestamp).slice(0, 10);
+    const byDay = [...c].sort((a, b) => (day(a) + a.timestamp).localeCompare(day(b) + b.timestamp)), sure = c.filter((h) => savedPct(h) >= 80), mc = c.filter((h) => h.auto).length, yours = n - mc;
+    return { type: "record", brand: SHARE_BRAND, when: `to ${fd(day(byDay[n - 1]))}`, record: { right, n }, about: shareAbout(), last: byDay.slice(-10).map((h) => ({ team: shareTeam(h.predicted_winner), ok: h.outcome.status === "right" })),
+      how: c.every((h) => h.stage === "innings_break") ? "Every call was made at the innings break, without knowing the result." : "Every call was made without knowing the result.",
+      facts: [...(sure.length >= 5 ? [["When 80% or more sure", `${sure.filter((h) => h.outcome.status === "right").length} of ${sure.length}`, "were right"]] : []), ["Tossing a coin", "50%", "to compare"]],
+      made: [yours ? `${yours} saved prediction${yours === 1 ? "" : "s"}` : `${mc} past matches`, yours ? (mc ? `+ ${mc} past matches, result hidden` : "none made after the result") : "checked without seeing the result"],
+      title: `${right} of ${n} matches called right`,
+      alt: `Track record card: ${right} of ${n} matches called right.`, file: `${SHARE_BRAND.name} track record`.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
+  }
   function historyCard(g) {
     const m = mainSave(g);
     let card = historyItem(m);
@@ -5540,6 +5728,7 @@
       card = card.replace(/(<span>)[^<]*?( · [A-Z0-9]+ · )/, `$1${esc(fd(String(g[0].timestamp).slice(0, 10)))}$2`)
         .replace(/<div class="hist-actions">[\s\S]*?<\/details><\/div>/,
           `<div class="hist-actions"><span class="hist-auto">Model check · the model's own call at the innings break, ${String(g[0].match_id || "").startsWith("cs:") ? "from your downloaded match data" : "result from CricketData"}</span>
+          ${shareButton(m)}
           <button type="button" class="hist-del" data-del="${esc(g[0].timestamp)}" data-mid="${esc(g[0].match_id || "")}" title="Delete this model check" aria-label="Delete this model check">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v6M14 11v6"/></svg>Delete</button></div>`);
     }
@@ -5553,7 +5742,7 @@
     card = card.replace(/title="Delete this prediction" aria-label="Delete this prediction"([\s\S]*?)<\/svg>Delete</, `title="Delete only the save shown on this card; the others stay" aria-label="Delete only the save shown on this card"$1</svg>Delete this save<`);
     const pct = savedPct;
     const rows = g.map((h) => `<li class="${h === m ? "now" : ""}"><span class="hu-time">${h.locked === "locked" ? ui("lock") : ""}${esc(String(h.timestamp).slice(11, 16))}${String(h.timestamp).slice(0, 10) !== String(g[0].timestamp).slice(0, 10) ? `<small>${esc(fmtDate(String(h.timestamp).slice(0, 10)).replace(/ \d{4}$/, ""))}</small>` : ""}</span>
-        <span class="hu-when">${esc(saveWhen(h))}</span><span class="hu-pick">${esc(h.predicted_winner)} <b>${pct(h)}%</b></span>
+        <span class="hu-when">${esc(saveWhen(h))}</span><span class="hu-pick">${esc(h.predicted_winner)} <b>${pct(h)}%</b>${leftOut(h) ? ` <small class="hu-late">${h.outcome.status === "late" ? "made after the result" : "not the real score"}, not counted</small>` : ""}</span>
         <span class="hu-btns">${h === m ? `<i>on the card</i>` : `<button type="button" class="hu-open" data-open="${esc(h.timestamp)}">Open</button>
         <button type="button" class="hu-del" data-del="${esc(h.timestamp)}" aria-label="Delete this save">&times;</button>`}</span></li>`).join("");
     const more = `<details class="hist-updates" data-mk="${esc(cardKey(g[0]))}"${openSaves.has(cardKey(g[0])) ? " open" : ""}><summary>${g.length} saves of this match <small>· how the prediction changed</small></summary><ol>${rows}</ol></details>`;
@@ -5563,7 +5752,7 @@
   // (/api/history/details; the words are made in match_story.py). A side panel on wide screens, a sheet on phones.
   const WHY_LABEL = { score_vs_par: "Score v par", team_ratings: "Team ratings", playing_xi: "Playing XIs",
     innings_details: "Innings details you typed", combine: "How they combine", dew: "Your dew call", blend: "Averaged with the chase model" };
-  const detailsButton = (h) => (["right", "wrong", "no_result", "finished"].includes(h.outcome?.status)
+  const detailsButton = (h) => (["right", "wrong", "no_result", "finished", "late", "tryout"].includes(h.outcome?.status)
     ? `<button type="button" class="hist-info" data-md="${esc(h.match_key || "")}" data-mdts="${esc(h.timestamp)}" data-mdauto="${h.auto ? 1 : ""}"
         title="Match details: what went right and wrong" aria-label="Match details: what went right and wrong, ${esc(h.batting_first_team)} v ${esc(h.chasing_team)}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>` : "");
@@ -5671,8 +5860,9 @@
         ${h.pitch_check ? `<span class="pitch-check pc-${esc(h.pitch_check.status)}"><b>Pitch call</b> · ${esc(h.pitch_check.detail)}</span>` : ""}
         ${h.pre_call ? `<span class="pre-call ${h.pre_call.right == null ? "wait" : h.pre_call.right ? "ok" : "no"}"><b>${h.pre_call.yours ? "Preview before the match" : "Model before the match"}</b> · ${esc(h.pre_call.team)} ${h.pre_call.team === h.chasing_team ? Math.round(h.pre_call.pct) : 100 - Math.round(100 - h.pre_call.pct)}%${h.pre_call.yours && h.pre_call.team !== h.predicted_winner ? " · a different pick from this one" : ""} · ${h.pre_call.right == null ? "waiting for the result" : h.pre_call.right ? "✓ right" : "✗ wrong"}</span>` : ""}
         <div class="hist-actions">
-        ${h.type === "chase" && ["right", "wrong", "no_result", "finished"].includes(h.outcome.status) ? "" /* chase over: nothing to continue */ : `<button type="button" class="hist-open" data-open="${esc(h.timestamp)}" title="Open this prediction on the Predict page, with the same teams, ground, conditions and XIs">
+        ${h.type === "chase" && ["right", "wrong", "no_result", "finished", "late", "tryout"].includes(h.outcome.status) ? "" /* chase over: nothing to continue */ : `<button type="button" class="hist-open" data-open="${esc(h.timestamp)}" title="Open this prediction on the Predict page, with the same teams, ground, conditions and XIs">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>${h.type === "chase" ? "Continue chase" : savedBeforeBall(h) ? "Continue at the innings break" : "Open"}</button>`}
+        ${shareButton(h)}
         <button type="button" class="hist-del" data-del="${esc(h.timestamp)}" title="Delete this prediction" aria-label="Delete this prediction">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v6M14 11v6"/></svg>Delete</button>
         ${h.auto || !h.is_practice ? "" /* the "Practice run" button was taken off (27 Nov 2026); a save the app put in
@@ -5713,6 +5903,8 @@
     if (e.target.closest("#hist-reset, [data-hist-clear]")) { clearHistFilters(); return; }
     const md = e.target.closest("[data-md]");
     if (md) { openDetails(md); return; }
+    const shr = e.target.closest("[data-sharecard]");
+    if (shr) { shareMatch(shr); return; }
     const op = e.target.closest("[data-open]");
     if (op) { const h = (histData?.items || []).find((x) => x.timestamp === op.dataset.open); if (h) openFromHistory(h); return; }
     const bk = e.target.closest("[data-restore-backup]");
@@ -6433,6 +6625,7 @@
       toast(fresh.length ? `Loaded ${fresh.length} prediction${fresh.length === 1 ? "" : "s"}` : "Those predictions are already here");
     });
   }
+  $("#share-record").addEventListener("click", (e) => { if (shareRecordNow().n >= 10) sharePoster.open(shareRecordCard(), e.currentTarget); });
   $("#clear-history").addEventListener("click", async () => {
     if (!confirm("Delete all saved predictions? (You can undo this for a few seconds.)")) return;
     const res = await api("/api/history/clear", {}); await loadHistory();
@@ -6635,6 +6828,7 @@
         state.xi[s] = [...new Set(picks.filter(Boolean))].slice(0, 11);
         state.order[s] = true;  // the sheet's order is the batting order
         state.sheet[s] = state.xi[s].length === 11 ? sheetKey(state.xi[s]) : "";
+        state.oldMatch = false; xiBase[xiKey(s === "bat" ? state.batting : state.chasing)] = "";  // announced today: saved with today's date
       }
       renderXI(); livePredict();
     };
@@ -6814,6 +7008,7 @@
     const teamOf = (s) => (s === "bat" ? state.batting : state.chasing);
     const status = (s, t) => { const el = $(`[data-sq-status="${s}"]`); if (el) el.textContent = t; };
     const refresh = async (s, note) => {
+      await saving;
       state.config = await api(`/api/config?mode=${state.mode}`);
       renderXI(); showAdded(s); if (note) toast(note);
     };
@@ -7083,9 +7278,28 @@
       catch (err) { status(s, err.message); return false; }
     };
     const openPanel = (s) => { const p = $(`#xi-sq-${s}`); p.hidden = false; showAdded(s); loadOfficial(s, true); p.scrollIntoView({ block: "nearest" }); };
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest?.("[data-squad-forget]"); if (!b) return;
+      const s = b.dataset.squadForget; keepSaved("squad", teamOf(s), null); resetXI(s); livePredict(); toast(`${team(teamOf(s)).name}: back to the full list`);
+    });
     // the Update squad window (squad-import.js) saves through here: same add step, same refresh, browser-only squads online
     window.creaseSquad = {
       public: PUBLIC, mode: () => state.mode, team: (s) => teamOf(s), panel: openPanel,
+      fmt: () => FMT_NAME(), saved: (s) => savedOf("squad", teamOf(s)),
+      async saveSquad(s, names, source) {  // the whole squad, for this team and format, until the next one
+        const code = teamOf(s); let note = "";
+        await saving;
+        if (PUBLIC) {
+          const key = `squad.${state.mode}.${code}`, extra = names.filter((n) => !team(code).squad.some((p) => p.name === n));
+          if (extra.length) store.set(key, [...new Set([...store.get(key, []), ...extra])]);
+          keepSaved("squad", code, { names, source }); note = `${team(code).name} squad saved in this browser: ${names.length} players.`;
+        } else {
+          note = (await api("/api/saved-team", { what: "squad", mode: state.mode, format: state.format, team: code, names, source })).note;
+          await refresh(s, "");
+        }
+        if (!state.oldMatch) { resetXI(s); livePredict(); }
+        return note;
+      },
       async add(s, names) {
         if (PUBLIC) {
           const key = `squad.${state.mode}.${teamOf(s)}`;
@@ -7311,7 +7525,7 @@
         if (k === "teams") return `${team(state.batting)?.name || state.batting} v ${team(state.chasing)?.name || state.chasing}`;
         if (k === "venue") return `${state.format.toUpperCase()} · ${($("#venue-input")?.value || "any ground").split(",")[0]}`;
         if (k === "score" && !state.runs && !state.wickets) return state.balls ? "Enter the score" : "Not started";
-        if (k !== "xi") return k === "chase" ? `${$("#c-runs-input")?.value || 0}/${$("#c-wickets-input")?.value || 0} chasing ${$("#target-input")?.value || ""}`
+        if (k !== "xi") return k === "chase" ? `${$("#c-runs-input")?.value || 0}/${$("#c-wickets-input")?.value || 0}${$("#target-input")?.value ? ` chasing ${$("#target-input").value}` : ", no target yet"}`
           : `${$("#runs-input")?.value || 0}/${$("#wickets-input")?.value || 0} (${$("#overs-input")?.value || 0} ov)`;
         return $("#xi-summary")?.textContent || "";
       };

@@ -265,6 +265,9 @@ def _headline(e: dict[str, Any], status: str, winner: str | None, margin: str) -
     said = f"The model gave {pick} {pct}%{f' {when}' if when else ''}"
     won = f"{winner} won{f' by {margin}' if margin else ''}."
     toss_up = pct < CLOSE_CALL
+    if status in tracking.NOT_COUNTED:
+        why = "this was saved when the result was already in" if status == "late" else "the match never had this score"
+        return {"kind": "none", "word": "Not counted", "text": f"{said}, but {why}, so it isn't counted. {won}"}
     if status == "right":
         return {"kind": "right", "word": "Right, but only just" if toss_up else "Right call",
                 "text": f"{said}{', close to a coin toss' if toss_up else ''}. {won}"}
@@ -492,7 +495,7 @@ def tell(main: dict[str, Any], group: list[dict[str, Any]], can_fetch: bool = Fa
     if score and score["judge"]:
         words = "was close" if score["judge"] == "right" else "was well off"
         (good if score["judge"] == "right" else bad).append(f"The score forecast {words}: it expected {score['mid']} from {bat}, and they made {score['made']}.")
-    if winner and not good and not bad:
+    if winner and not good and not bad and status not in tracking.NOT_COUNTED:
         good.append(f"It picked {winner}, and they won.")
     loser = chase if winner == bat else bat
     if facts and len(facts["innings"]) == 1 and not note:
@@ -508,5 +511,5 @@ def tell(main: dict[str, Any], group: list[dict[str, Any]], can_fetch: bool = Fa
     return {"title": [bat, chase], "date": main.get("match_date") or str(main.get("timestamp") or "")[:10], "format": main.get("format"),
             "venue": (shown or {}).get("venue") or main.get("venue") or "", "headline": _headline(main, status, winner, margin),
             "pick": main.get("predicted_winner"), "pct": pick_pct(main), "right": good, "wrong": bad, "unknown": unknown,
-            "forecast": score, "why": main.get("why"), "match": shown, "moves": (moves := _moves(group, winner))[-MOVES:], "moves_left_out": max(0, len(moves) - MOVES), "replay_id": file_id, "note": note,
+            "forecast": score, "why": main.get("why"), "match": shown, "moves": (moves := _moves([e for e in group if not e.get("after_result")] or group, winner))[-MOVES:], "moves_left_out": max(0, len(moves) - MOVES), "replay_id": file_id, "note": note,
             "model_check": bool(main.get("auto"))}

@@ -6,6 +6,7 @@ the model was trained on.
 
 from __future__ import annotations
 
+import functools
 import math
 from typing import Any, Iterable
 
@@ -202,6 +203,7 @@ def add_chase_derived(row: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
+@functools.lru_cache(maxsize=50_000)  # History asks for the same few team names over 200,000 times a load
 def normalize_name(value: str) -> str:
     return "".join(ch for ch in value.lower() if ch.isalnum())
 

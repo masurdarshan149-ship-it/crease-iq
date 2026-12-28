@@ -2811,6 +2811,11 @@ class PredictorHandler(BaseHTTPRequestHandler):
                         self._send_json(pitch_report.read_image(str(payload.get("image") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")))
                     except ValueError as exc:
                         self._send_json({"error": str(exc)}, status=400)
+                elif parsed.path == "/api/saved-team" and not PUBLIC:  # the squad / XI you save for a team (until the next one)
+                    try:
+                        self._send_json(webapp.saved_team(app, payload))
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=400)
                 elif parsed.path == "/api/squad-review":  # Update Squad review: who is new, missing, a duplicate (read-only)
                     try:
                         self._send_json(webapp.squad_review(app, payload))
@@ -2888,10 +2893,12 @@ class PredictorHandler(BaseHTTPRequestHandler):
                 elif parsed.path == "/api/history/restore":
                     self._send_json(webapp.restore_entries(app, payload))
                 elif parsed.path == "/api/retrain":
+                    webapp.keep_checks(app)  # no model check in History changes with the update
                     self._send_json(webapp.RETRAINER.start(label=str(payload.get("label") or "Retrained from the app")[:60]))
                 elif parsed.path == "/api/history/restore-backup":
                     self._send_json(webapp.restore_backup(app, payload))
                 elif parsed.path == "/api/update-all":
+                    webapp.keep_checks(app)  # no model check in History changes with the update
                     self._send_json(webapp.RETRAINER.start(download=True, label=str(payload.get("label") or "Updated from the app")[:60]))
                 elif parsed.path == "/api/auto-update":
                     self._send_json(webapp.set_auto_schedule(bool(payload.get("enable"))))

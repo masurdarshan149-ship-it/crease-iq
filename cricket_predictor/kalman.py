@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextvars
 import json
 import math
+from bisect import bisect_left
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -34,6 +35,7 @@ STATE_PATH = ROOT / "data" / "ml" / "kalman_ratings.json"
 DRIFT = 0.001        # variance added per day without a game (picked on the 2024 tuning season)
 START_VAR = 1.0      # a new team's uncertainty (also the ceiling)
 MAX_GAP_DAYS = 365
+FIRST_DAY = date(1990, 1, 1).toordinal()
 
 
 def _drifted(var: float, days: int) -> float:
@@ -63,10 +65,13 @@ def _update(fam: str, ma: float, va: float, mb: float, vb: float, a_won: int, ma
     return ma, va, mb, vb
 
 
-def run(matches: Iterable[tuple], margin_params: dict[str, Any] | None = None) -> tuple[dict[Any, tuple[float, float]], dict[str, dict[str, list[float]]]]:
+def run(matches: Iterable[tuple], margin_params: dict[str, Any] | None = None,
+        trail: dict[tuple[str, str], list[list[float]]] | None = None) -> tuple[dict[Any, tuple[float, float]], dict[str, dict[str, list[float]]]]:
     """matches: (match_id, day ordinal, fam, batting-first team, chasing team, 1 if batting first won[, margin]),
     oldest first. With margin_params, the 7th item (signed margin for the side batting first, or None) also moves the
     ratings (the trial model's margin-aware ratings); without, results are win/loss only (the app's ratings).
+
+    trail: an empty dict to also get every team's rating after each of its matches, {(fam, team): [[mean, var, day], ...]}.
 
     Returns the pre-match (rating gap bat - chase, uncertainty) per match and the final state {fam: {team: [mean, var, day]}}.
     """
@@ -87,21 +92,28 @@ def run(matches: Iterable[tuple], margin_params: dict[str, Any] | None = None) -
         out[match_id] = (d, math.sqrt(var[a] + var[b]))
         margin = item[6] if margin_params is not None and len(item) > 6 else None
         mean[a], var[a], mean[b], var[b] = _update(fam, mean[a], var[a], mean[b], var[b], bat_won, margin, margin_params)
+        if trail is not None:
+            for t in (a, b):
+                trail.setdefault(t, []).append([round(mean[t], 5), round(var[t], 6), day])
     state: dict[str, dict[str, list[float]]] = {}
     for (fam, team), m in mean.items():
         state.setdefault(fam, {})[team] = [round(m, 5), round(var[(fam, team)], 6), last[(fam, team)]]
     return out, state
 
 
-def from_training_rows(save: bool = False) -> dict[Any, tuple[float, float]]:
-    """Per-match pre-match ratings for every match in the training rows (optionally saving the final state)."""
+def _read_training_matches() -> list[tuple]:
     import pandas as pd
 
     cols = ["match_id", "date", "fam", "batting_team", "chasing_team", "label_batting_first_won"]
     df = pd.read_csv(ROWS_PATH, usecols=cols)
     first = df.sort_values(["date", "match_id"]).groupby("match_id", sort=False).first().reset_index()
-    seq = ((r.match_id, date.fromisoformat(str(r.date)[:10]).toordinal(), r.fam, r.batting_team, r.chasing_team,
-            int(r.label_batting_first_won)) for r in first.itertuples(index=False))
+    return [(r.match_id, date.fromisoformat(str(r.date)[:10]).toordinal(), r.fam, r.batting_team, r.chasing_team,
+            int(r.label_batting_first_won)) for r in first.itertuples(index=False)]
+
+
+def from_training_rows(save: bool = False) -> dict[Any, tuple[float, float]]:
+    """Per-match pre-match ratings for every match in the training rows (optionally saving the final state)."""
+    seq = _read_training_matches()
     per_match, state = run(seq)
     if save:
         STATE_PATH.write_text(json.dumps({"drift": DRIFT, "start_var": START_VAR, "teams": state}), encoding="utf-8")
@@ -206,6 +218,27 @@ def newer_results(teams: dict[str, dict[str, list[float]]] | None = None) -> lis
 
 
 _LIVE: dict[Any, Any] = {}
+# set while a finished match is predicted again (own_result.py): only then are the ratings of a day inside the downloaded
+# data rebuilt; the checks of past matches keep working exactly as they did
+_REBUILD: contextvars.ContextVar[bool] = contextvars.ContextVar("kalman_rebuild", default=False)
+_MORNINGS: dict[Any, dict[tuple[str, str], list[list[float]]]] = {}
+
+
+def _state_on(day: int, params: dict[str, Any] | None = None) -> dict[str, dict[str, list[float]]]:
+    """The ratings from the downloaded matches before `day` only. The saved ratings are the ones after its last match, so
+    for a day inside the data they would hold that day's own results (28 Dec 2026). The matches are gone through once
+    per data update, keeping each team's rating after every match; a day then just looks up the last one before it."""
+    key = (ROWS_PATH.stat().st_mtime_ns, params is not None)
+    if key not in _MORNINGS:
+        trail: dict[tuple[str, str], list[list[float]]] = {}
+        run(margin_sequence(params) if params else _read_training_matches(), params, trail)
+        _MORNINGS[key] = trail
+    state: dict[str, dict[str, list[float]]] = {}
+    for (fam, team), steps in _MORNINGS[key].items():
+        i = bisect_left(steps, day, key=lambda step: step[2])
+        if i:
+            state.setdefault(fam, {})[team] = steps[i - 1]
+    return state
 
 
 def _live_state(day: int | None, margin: bool = False) -> dict[str, dict[str, list[float]]]:
@@ -221,8 +254,11 @@ def _live_state(day: int | None, margin: bool = False) -> dict[str, dict[str, li
         stamp = live_results.CACHE_PATH.stat().st_mtime_ns
     except OSError:
         stamp = 0
-    key = (id(saved), stamp, day, margin)
+    key = (id(saved), stamp, day, margin, _REBUILD.get())
     if key in _LIVE:
+        return _LIVE[key]
+    if day is not None and _REBUILD.get() and FIRST_DAY < day <= _data_end(saved) and ROWS_PATH.exists():  # a day inside the data (day 1: no date known)
+        _LIVE[key] = _with_stand_ins(_state_on(day, params))
         return _LIVE[key]
     base = _with_stand_ins(saved)
     extra = [r for r in newer_results(base) if day is None or r[0] < day]
