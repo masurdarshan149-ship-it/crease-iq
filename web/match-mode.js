@@ -4,7 +4,7 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const M = { body: null, res: null, balls: [], watch: null, watchKey: "", watchFor: null, watchUsed: false, watchSeq: 0, watchFail: false, open: false };
+  const M = { body: null, res: null, balls: [], watch: null, watchKey: "", watchFor: null, watchUsed: false, watchSeq: 0, watchFail: false, open: false, more: false };
 
   // ---------- the app's own results (the same numbers the page shows)
   document.addEventListener("crease:chase-result", (e) => { M.body = e.detail.request; M.res = e.detail.result; if (M.open) draw(); loadWatch(M.body); });
@@ -61,11 +61,11 @@
       <ul class="mw-tags">${p.tags.slice(0, compact ? 2 : 5).map((t) => `<li class="k-${t.kind}"><i>${KIND[t.kind] || ""}</i>${esc(t.text)}</li>`).join("")}</ul></li>`).join("")
     : `<li class="mw-none">No one stands out from the data.</li>`;
 
-  // ---------- Players to watch on the Predict page (below the XIs)
+  // ---------- Players to watch on the Predict page (below the steps, above the button)
   function paintWatchPanel() {
-    const host = $("#xi-bat")?.closest(".step"); if (!host) return;
+    const host = $("#predict-btn"); if (!host) return;
     let box = $("#mw-panel");
-    if (!box) { box = document.createElement("section"); box.id = "mw-panel"; box.className = "mw-panel"; host.after(box); }
+    if (!box) { box = document.createElement("section"); box.id = "mw-panel"; box.className = "mw-panel"; host.before(box); }
     const w = M.watch;
     if (!w && M.watchFor) {  // being fetched for the new match, or the check failed
       box.hidden = false;
@@ -102,9 +102,9 @@
     const [o, bl] = String(b.overs).split("."); const balls = Number(o) * per + Number(bl || 0);
     const runs = Number(b.runs), wk = Number(b.wickets), tgt = Number(b.target), need = Math.max(0, tgt - runs), left = Math.max(0, max - balls);
     const crr = balls ? (runs * 6 / balls).toFixed(2) : "–", rrr = left && need ? (need * 6 / left).toFixed(2) : need ? "–" : "0.00";
-    const cp = Number(r.chase_pct), bp = Math.round((100 - cp) * 10) / 10;
+    const { bat: bp, chase: cp } = wholePct(Number(r.chase_pct), r.status === "live");  // the same whole numbers as the Predict page
     const t = r.trust || {};
-    const dot = (k) => `<span class="mm-ball b-${k === "W" ? "w" : k === "4" ? "four" : k === "6" ? "six" : /wd|nb/.test(k) ? "x" : k === "0" ? "dot" : "run"}">${k === "0" ? "•" : k === "W" ? "W" : k}</span>`;
+    const dot = (k) => { const i = window.ballInfo(k); return `<span class="mm-ball b-${i.wickets ? "w" : k === "4" ? "four" : k === "6" ? "six" : i.balls ? k === "0" ? "dot" : "run" : "x"}${i.label.length > 2 ? " long" : ""}" title="${i.words}">${i.label}</span>`; };
     const recent = M.balls.slice(-12);
     const side = (code, name, pct, role) => `<div class="mm-team">${badge(code)}<div><span class="mm-tname">${esc(name)}</span><span class="mm-role">${role}</span></div><b class="mm-pct">${pct}%</b></div>`;
     const w = M.watch?.available ? M.watch : null;
@@ -115,11 +115,12 @@
         <div class="mm-teams">${side(r.batting_code, r.batting_team, bp, "defending")}${side(r.chasing_code, r.chasing_team, cp, "chasing")}</div>
         <div class="mm-prob" aria-label="Win chance: ${esc(r.batting_team)} ${bp}%, ${esc(r.chasing_team)} ${cp}%"><span style="width:${bp}%"></span><span style="width:${cp}%"></span></div>
         <div class="mm-score"><span class="mm-code">${esc(r.chasing_code)}</span><span class="mm-runs">${runs}<i>/</i>${wk}</span><span class="mm-overs">${oversText(balls, per)}<small> / ${max / 6} ov</small></span></div>
-        <p class="mm-eq">${esc(need <= 0 ? `${r.chasing_team} reached the target` : wk >= 10 || !left ? `${r.batting_team} defended the total` : `${r.chasing_team} need ${need} off ${left} ball${left === 1 ? "" : "s"} · ${10 - wk} wicket${wk === 9 ? "" : "s"} left`)}</p>
+        <p class="mm-eq">${esc(need <= 0 ? `${r.chasing_team} reached the target` : wk >= 10 || !left ? `${r.batting_team} defended the total` : `${r.chasing_team} need ${need} off ${left} ball${left === 1 ? "" : "s"} · ${10 - wk} wicket${wk === 9 ? "" : "s"} left${need > 6 * left ? " · even sixes can't win it" : ""}`)}</p>
         <div class="mm-stats"><div><span>Target</span><b>${tgt}</b></div><div><span>Need</span><b>${need}</b></div><div><span>Balls left</span><b>${left}</b></div><div><span>Run rate</span><b>${crr}</b></div><div><span>Required rate</span><b>${rrr}</b></div></div>
         <div class="mm-recent"><span class="mm-lab">Recent</span>${recent.length ? recent.map(dot).join("") : `<span class="mm-muted">balls you add appear here</span>`}</div>
-        <div class="mm-pad" role="group" aria-label="Add the next ball">${["0", "1", "2", "3", "4", "6", "wd", "nb", "W", "undo"].map((k) =>
+        <div class="mm-pad" role="group" aria-label="Add the next ball">${["0", "1", "2", "3", "4", "6", "wd", "nb", "W", "more", "undo"].map((k) => k === "more" ? `<button type="button" data-more class="p-more" aria-expanded="${M.more}" title="Runs with a wide, no-ball or wicket, byes and more">More</button>` :
           `<button type="button" data-mm-ball="${k}" class="p-${k}">${{ 0: "•", wd: "Wd", nb: "Nb", undo: "↶" }[k] ?? k}</button>`).join("")}</div>
+        ${window.moreBalls("mm-ball", M.more)}
       </div>
       ${w ? `<div class="mm-watch">${["bat", "chase"].map((s) => `<div><h4>Watch: ${esc(w.teams[s])}</h4><ul class="mw-list">${watchCards(w.sides[s].slice(0, 3), true)}</ul></div>`).join("")}</div>` : ""}`;
   }
@@ -131,12 +132,14 @@
     else if (b.dataset.mmFs !== undefined) {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       else ov.requestFullscreen?.().catch(() => {});
-    } else if (b.dataset.mmBall) {
+    } else if (b.dataset.more !== undefined) { M.more = !M.more; draw(); $(M.more ? ".mm .ball-more" : ".mm [data-more]")?.scrollIntoView({ block: "nearest" }); if (M.more) $(".mm .bm-ball").focus({ preventScroll: true }); }
+    else if (b.dataset.mmBall) {
+      M.more = false;
       $(`#chase-step [data-ball="${b.dataset.mmBall}"]`)?.click();  // the app adds the ball and asks for the new chance
       setTimeout(() => M.open && draw(), 0);  // score now; the win chance follows when the app's answer comes back
     }
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && M.open && !document.fullscreenElement) { e.preventDefault(); close(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && M.open && !document.fullscreenElement) { e.preventDefault(); if (M.more) { M.more = false; draw(); $(".mm [data-more]")?.focus(); } else close(); } });
   let wasFs = false;
   document.addEventListener("fullscreenchange", () => { if (wasFs && !document.fullscreenElement && M.open) draw(); wasFs = !!document.fullscreenElement; if (M.open) draw(); });
 
@@ -197,10 +200,10 @@
   .mm-ball { display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; font-weight: 700; font-size: .85rem; background: #2a2e20; color: #e6e1cd; }
   .mm-ball.b-four { background: #3d6b8a; color: #fff; } .mm-ball.b-six { background: var(--gold); color: #17180f; } .mm-ball.b-w { background: #a8443a; color: #fff; }
   .mm-ball.b-x { background: none; border: 1px dashed #6c6f58; } .mm-ball.b-dot { color: #8d8a76; }
-  .mm-pad { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 760px; }
+  .mm-ball.long { padding: 0 10px; font-size: .78rem; } .mm-pad { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 760px; }
   .mm-pad button { font: inherit; font-weight: 700; font-size: 1.1rem; min-height: 50px; border-radius: 12px; cursor: pointer; background: #1d2015; color: #f1eee2; border: 1px solid #3a3e2c; }
   .mm-pad button:hover { border-color: var(--gold); } .mm-pad .p-4 { color: #8ec5e8; } .mm-pad .p-6 { color: var(--gold); } .mm-pad .p-W { color: #ef8d83; }
-  .mm-pad .p-wd, .mm-pad .p-nb, .mm-pad .p-undo { color: #a7a48f; font-size: .95rem; }
+  .mm-pad .p-wd, .mm-pad .p-nb, .mm-pad .p-undo, .mm-pad .p-more { color: #a7a48f; font-size: .95rem; padding: 0 2px; } .mm-pad .p-more[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
   .mm-watch { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px 20px 20px; max-width: 1100px; width: 100%; margin: 0 auto; box-sizing: border-box; }
   .mm-watch h4 { margin: 0 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gold); }
   .mm .mw-card { background: #15180f; border-color: #2c3020; } .mm .mw-card.high { border-left-color: #c9574b; } .mm .mw-role { color: #a7a48f; }
@@ -215,7 +218,7 @@
     .mm-team:last-child .mm-pct { margin-left: auto; margin-right: 0; } .mm-logo { width: 36px !important; height: 36px !important; }
     .mm-tname { font-size: .9rem; } .mm-pct { font-size: 1.4rem; }
     .mm-stats { grid-template-columns: repeat(3, 1fr); } .mm-stats div:nth-child(4) { border-left: 0; } .mm-stats div:nth-child(n+4) { border-top: 1px solid #2c3020; }
-    .mm-pad { grid-template-columns: repeat(5, 1fr); } .mm-watch { grid-template-columns: 1fr; padding: 10px 12px 16px; }
+    .mm-pad { grid-template-columns: repeat(6, 1fr); } .mm-watch { grid-template-columns: 1fr; padding: 10px 12px 16px; }
   }`;
   document.head.append(css);
 })();

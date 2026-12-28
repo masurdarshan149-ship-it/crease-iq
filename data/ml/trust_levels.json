@@ -1,5 +1,5 @@
 {
- "made_at": "2026-12-20 11:56",
+ "made_at": "2026-12-28 09:58",
  "test_from": "2025-01-01",
  "lean_from": 60.0,
  "strong_from": 70.0,
@@ -8,51 +8,51 @@
   "pre_match": {
    "all": {
     "toss-up": {
-     "right_pct": 52.5,
+     "right_pct": 52.2,
      "matches": 469,
      "share_pct": 35.7
     },
     "lean": {
-     "right_pct": 69.3,
-     "matches": 374,
-     "share_pct": 28.5
+     "right_pct": 69.8,
+     "matches": 384,
+     "share_pct": 29.2
     },
     "strong": {
-     "right_pct": 85.5,
-     "matches": 470,
-     "share_pct": 35.8
+     "right_pct": 85.9,
+     "matches": 460,
+     "share_pct": 35.0
     }
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 47.7,
-     "matches": 88,
-     "share_pct": 62.9
+     "right_pct": 44.2,
+     "matches": 86,
+     "share_pct": 61.4
     },
     "lean": {
-     "right_pct": 59.5,
-     "matches": 37,
-     "share_pct": 26.4
+     "right_pct": 63.3,
+     "matches": 49,
+     "share_pct": 35.0
     },
     "strong": {
      "right_pct": 60.0,
-     "matches": 15,
-     "share_pct": 10.7
+     "matches": 5,
+     "share_pct": 3.6
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 53.5,
-     "matches": 381,
-     "share_pct": 32.5
+     "right_pct": 54.0,
+     "matches": 383,
+     "share_pct": 32.7
     },
     "lean": {
-     "right_pct": 70.3,
-     "matches": 337,
-     "share_pct": 28.7
+     "right_pct": 70.7,
+     "matches": 335,
+     "share_pct": 28.6
     },
     "strong": {
-     "right_pct": 86.4,
+     "right_pct": 86.2,
      "matches": 455,
      "share_pct": 38.8
     }
@@ -62,66 +62,66 @@
    "all": {
     "toss-up": {
      "right_pct": 53.4,
-     "matches": 294,
-     "share_pct": 22.4
+     "matches": 293,
+     "share_pct": 22.3
     },
     "lean": {
      "right_pct": 64.7,
-     "matches": 279,
+     "matches": 278,
      "share_pct": 21.2
     },
     "strong": {
      "right_pct": 86.3,
-     "matches": 740,
-     "share_pct": 56.4
+     "matches": 741,
+     "share_pct": 56.5
     }
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 50.2,
+     "right_pct": 51.3,
      "matches": 47,
-     "share_pct": 33.5
+     "share_pct": 33.8
     },
     "lean": {
-     "right_pct": 60.7,
+     "right_pct": 61.3,
      "matches": 40,
-     "share_pct": 28.9
+     "share_pct": 28.3
     },
     "strong": {
-     "right_pct": 72.1,
+     "right_pct": 72.4,
      "matches": 53,
-     "share_pct": 37.6
+     "share_pct": 38.0
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 54.0,
-     "matches": 247,
-     "share_pct": 21.1
+     "right_pct": 53.8,
+     "matches": 246,
+     "share_pct": 21.0
     },
     "lean": {
-     "right_pct": 65.4,
-     "matches": 238,
-     "share_pct": 20.3
+     "right_pct": 65.2,
+     "matches": 239,
+     "share_pct": 20.4
     },
     "strong": {
      "right_pct": 87.4,
-     "matches": 687,
-     "share_pct": 58.6
+     "matches": 688,
+     "share_pct": 58.7
     }
    }
   },
   "innings_break": {
    "all": {
     "toss-up": {
-     "right_pct": 55.5,
-     "matches": 209,
+     "right_pct": 54.8,
+     "matches": 208,
      "share_pct": 15.9
     },
     "lean": {
-     "right_pct": 63.0,
-     "matches": 216,
-     "share_pct": 16.5
+     "right_pct": 65.4,
+     "matches": 217,
+     "share_pct": 16.6
     },
     "strong": {
      "right_pct": 88.6,
@@ -131,89 +131,89 @@
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 41.2,
-     "matches": 34,
-     "share_pct": 24.3
+     "right_pct": 42.1,
+     "matches": 38,
+     "share_pct": 27.1
     },
     "lean": {
-     "right_pct": 67.6,
-     "matches": 34,
-     "share_pct": 24.3
+     "right_pct": 75.9,
+     "matches": 29,
+     "share_pct": 20.7
     },
     "strong": {
-     "right_pct": 81.9,
-     "matches": 72,
-     "share_pct": 51.4
+     "right_pct": 84.9,
+     "matches": 73,
+     "share_pct": 52.1
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 58.3,
-     "matches": 175,
-     "share_pct": 14.9
+     "right_pct": 57.6,
+     "matches": 170,
+     "share_pct": 14.5
     },
     "lean": {
-     "right_pct": 62.1,
-     "matches": 182,
-     "share_pct": 15.5
+     "right_pct": 63.8,
+     "matches": 188,
+     "share_pct": 16.1
     },
     "strong": {
-     "right_pct": 89.2,
-     "matches": 814,
-     "share_pct": 69.5
+     "right_pct": 88.9,
+     "matches": 813,
+     "share_pct": 69.4
     }
    }
   },
   "pre_match_last_xi": {
    "all": {
     "toss-up": {
-     "right_pct": 52.1,
-     "matches": 445,
-     "share_pct": 34.0
+     "right_pct": 50.9,
+     "matches": 456,
+     "share_pct": 34.9
     },
     "lean": {
-     "right_pct": 65.6,
-     "matches": 372,
-     "share_pct": 28.4
+     "right_pct": 65.7,
+     "matches": 382,
+     "share_pct": 29.2
     },
     "strong": {
-     "right_pct": 85.5,
-     "matches": 491,
-     "share_pct": 37.5
+     "right_pct": 86.0,
+     "matches": 470,
+     "share_pct": 35.9
     }
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 59.5,
-     "matches": 74,
-     "share_pct": 52.9
+     "right_pct": 50.6,
+     "matches": 81,
+     "share_pct": 57.9
     },
     "lean": {
-     "right_pct": 52.5,
-     "matches": 40,
-     "share_pct": 28.6
+     "right_pct": 54.0,
+     "matches": 50,
+     "share_pct": 35.7
     },
     "strong": {
-     "right_pct": 65.4,
-     "matches": 26,
-     "share_pct": 18.6
+     "right_pct": 66.7,
+     "matches": 9,
+     "share_pct": 6.4
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 50.7,
-     "matches": 371,
-     "share_pct": 31.8
+     "right_pct": 50.9,
+     "matches": 375,
+     "share_pct": 32.1
     },
     "lean": {
-     "right_pct": 67.2,
+     "right_pct": 67.5,
      "matches": 332,
      "share_pct": 28.4
     },
     "strong": {
-     "right_pct": 86.7,
-     "matches": 465,
-     "share_pct": 39.8
+     "right_pct": 86.3,
+     "matches": 461,
+     "share_pct": 39.5
     }
    }
   }
@@ -222,13 +222,13 @@
   "start": {
    "all": {
     "toss-up": {
-     "right_pct": 55.5,
-     "matches": 209,
-     "share_pct": 15.9
+     "right_pct": 54.8,
+     "matches": 208,
+     "share_pct": 15.8
     },
     "lean": {
-     "right_pct": 63.0,
-     "matches": 216,
+     "right_pct": 65.4,
+     "matches": 217,
      "share_pct": 16.5
     },
     "strong": {
@@ -239,137 +239,137 @@
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 41.2,
-     "matches": 34,
-     "share_pct": 24.3
+     "right_pct": 42.1,
+     "matches": 38,
+     "share_pct": 27.1
     },
     "lean": {
-     "right_pct": 67.6,
-     "matches": 34,
-     "share_pct": 24.3
+     "right_pct": 75.9,
+     "matches": 29,
+     "share_pct": 20.7
     },
     "strong": {
-     "right_pct": 81.9,
-     "matches": 72,
-     "share_pct": 51.4
+     "right_pct": 84.9,
+     "matches": 73,
+     "share_pct": 52.1
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 58.3,
-     "matches": 175,
-     "share_pct": 14.9
+     "right_pct": 57.6,
+     "matches": 170,
+     "share_pct": 14.5
     },
     "lean": {
-     "right_pct": 62.1,
-     "matches": 182,
-     "share_pct": 15.5
+     "right_pct": 63.8,
+     "matches": 188,
+     "share_pct": 16.0
     },
     "strong": {
-     "right_pct": 89.2,
-     "matches": 816,
-     "share_pct": 69.6
+     "right_pct": 89.0,
+     "matches": 815,
+     "share_pct": 69.5
     }
    }
   },
   "early": {
    "all": {
     "toss-up": {
-     "right_pct": 57.2,
-     "matches": 189,
-     "share_pct": 14.4
+     "right_pct": 57.4,
+     "matches": 187,
+     "share_pct": 14.3
     },
     "lean": {
-     "right_pct": 67.6,
-     "matches": 181,
-     "share_pct": 13.8
+     "right_pct": 68.1,
+     "matches": 178,
+     "share_pct": 13.6
     },
     "strong": {
-     "right_pct": 90.5,
-     "matches": 943,
-     "share_pct": 71.9
+     "right_pct": 90.4,
+     "matches": 947,
+     "share_pct": 72.2
     }
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 62.3,
+     "right_pct": 61.4,
      "matches": 28,
-     "share_pct": 19.9
+     "share_pct": 19.8
     },
     "lean": {
-     "right_pct": 73.7,
-     "matches": 32,
-     "share_pct": 22.6
+     "right_pct": 76.1,
+     "matches": 31,
+     "share_pct": 22.4
     },
     "strong": {
-     "right_pct": 88.4,
-     "matches": 80,
-     "share_pct": 57.5
+     "right_pct": 88.5,
+     "matches": 81,
+     "share_pct": 57.9
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 56.4,
-     "matches": 161,
-     "share_pct": 13.7
+     "right_pct": 56.6,
+     "matches": 160,
+     "share_pct": 13.6
     },
     "lean": {
-     "right_pct": 66.3,
-     "matches": 149,
-     "share_pct": 12.7
+     "right_pct": 66.4,
+     "matches": 146,
+     "share_pct": 12.5
     },
     "strong": {
-     "right_pct": 90.7,
-     "matches": 862,
-     "share_pct": 73.6
+     "right_pct": 90.6,
+     "matches": 866,
+     "share_pct": 73.9
     }
    }
   },
   "middle": {
    "all": {
     "toss-up": {
-     "right_pct": 53.7,
+     "right_pct": 53.2,
      "matches": 105,
      "share_pct": 8.3
     },
     "lean": {
-     "right_pct": 64.0,
+     "right_pct": 64.7,
      "matches": 107,
      "share_pct": 8.4
     },
     "strong": {
-     "right_pct": 93.5,
-     "matches": 1056,
+     "right_pct": 93.4,
+     "matches": 1057,
      "share_pct": 83.3
     }
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 50.0,
+     "right_pct": 39.8,
      "matches": 13,
-     "share_pct": 9.6
+     "share_pct": 9.4
     },
     "lean": {
-     "right_pct": 66.0,
-     "matches": 18,
-     "share_pct": 12.7
+     "right_pct": 71.1,
+     "matches": 17,
+     "share_pct": 12.2
     },
     "strong": {
-     "right_pct": 91.3,
-     "matches": 108,
-     "share_pct": 77.7
+     "right_pct": 90.7,
+     "matches": 109,
+     "share_pct": 78.4
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 54.2,
+     "right_pct": 55.1,
      "matches": 92,
-     "share_pct": 8.1
+     "share_pct": 8.2
     },
     "lean": {
-     "right_pct": 63.6,
-     "matches": 89,
-     "share_pct": 7.9
+     "right_pct": 63.5,
+     "matches": 90,
+     "share_pct": 8.0
     },
     "strong": {
      "right_pct": 93.7,
@@ -381,53 +381,53 @@
   "late": {
    "all": {
     "toss-up": {
-     "right_pct": 54.9,
+     "right_pct": 55.6,
      "matches": 47,
-     "share_pct": 5.0
+     "share_pct": 4.9
     },
     "lean": {
-     "right_pct": 65.5,
-     "matches": 48,
-     "share_pct": 5.0
+     "right_pct": 64.9,
+     "matches": 49,
+     "share_pct": 5.2
     },
     "strong": {
-     "right_pct": 96.1,
+     "right_pct": 96.2,
      "matches": 854,
-     "share_pct": 90.0
+     "share_pct": 89.9
     }
    },
    "ipl": {
     "toss-up": {
-     "right_pct": 68.8,
-     "matches": 8,
-     "share_pct": 6.6
+     "right_pct": 65.5,
+     "matches": 7,
+     "share_pct": 5.9
     },
     "lean": {
-     "right_pct": 82.6,
+     "right_pct": 88.0,
      "matches": 6,
-     "share_pct": 4.7
+     "share_pct": 5.1
     },
     "strong": {
      "right_pct": 95.2,
      "matches": 108,
-     "share_pct": 88.7
+     "share_pct": 88.9
     }
    },
    "international": {
     "toss-up": {
-     "right_pct": 52.1,
+     "right_pct": 53.8,
      "matches": 39,
      "share_pct": 4.8
     },
     "lean": {
-     "right_pct": 63.1,
-     "matches": 42,
-     "share_pct": 5.0
+     "right_pct": 61.6,
+     "matches": 43,
+     "share_pct": 5.2
     },
     "strong": {
-     "right_pct": 96.2,
+     "right_pct": 96.4,
      "matches": 746,
-     "share_pct": 90.2
+     "share_pct": 90.1
     }
    }
   }

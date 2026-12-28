@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from . import ml_model
+from . import chase_end, ml_model
 
 WINDOW_BEFORE = 1
 WINDOW_AFTER = 4
@@ -95,6 +95,21 @@ def _runs(score: Any) -> int | None:
         return None
 
 
+def _only_the_total(e: dict[str, Any], hit: dict[str, Any], items: list[dict[str, Any]]) -> bool:
+    """A match of today can have the very total of an old one between the same teams, and it then took the old result
+    (27 Dec 2026). The rest tells them apart: the wickets that fell, and who won your live chase of it."""
+    def same(x: dict[str, Any]) -> tuple[Any, ...]:
+        return (str(x.get("timestamp") or "")[:10], x.get("batting_first_team"), x.get("chasing_team"),
+                str(x.get("format") or "").upper(), _runs(x.get("first_innings_score")))
+    kin = [x for x in items if not x.get("auto") and same(x) == same(e)]
+    wickets = {int(x["wickets"]) for x in kin if x.get("wickets")}  # (0: not filled in)
+    if wickets and hit.get("wickets") is not None and hit["wickets"] not in wickets:
+        return True
+    ends = [end["winner"] for x in kin if (end := chase_end.of(x)) and end["winner"]]
+    key = ml_model._team_key
+    return bool(ends) and key(str(hit.get("winner") or "")) not in {key(w) for w in ends}
+
+
 def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], live: list[dict[str, Any]],
                    late: dict[int, dict[str, Any]] | None = None) -> dict[int, tuple[str, str]]:
     """Which real match each entry belongs to, as (key, match day), keyed by id(entry).
@@ -134,7 +149,7 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
     # still not linked: look for the real match in the downloaded files (same teams, batting side and total)
     for e in list(loose):
         hit = _late_match(e) if _runs(e.get("first_innings_score")) is not None else None
-        if hit:
+        if hit and not _only_the_total(e, hit, items):
             base = f"{_teams(e)}|{str(e.get('format') or '').upper()}"
             out[id(e)] = (f"m|{base}|{hit['date']}", hit["date"])
             if late is not None:
@@ -183,6 +198,14 @@ def _busy_elsewhere(e: dict[str, Any], results: list[dict[str, Any]], live: list
     return False
 
 
+def main_rank(e: dict[str, Any]) -> int:
+    """Which save stands for the match: the innings break first, then any other first-innings save, a live chase last
+    (and one saved after the last ball only when there is nothing else: it is the final score, not a prediction)."""
+    if chase_end.saved(e):
+        return -1
+    return 0 if e.get("type") == "chase" else 2 if e.get("stage") == "innings_break" else 1
+
+
 def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Add an 'outcome' to every history entry and a summary of how often predictions were right."""
     results, latest = _results()
@@ -202,6 +225,14 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
             k, ts = key_of(entry), str(entry.get("timestamp", ""))
             if k not in shared or ts > shared[k][0]:
                 shared[k] = (ts, entry["actual"])
+    # a live chase that is over already says who won, so History takes it until the real result is in the match data
+    over: dict[str, tuple[str, dict[str, Any]]] = {}
+    for entry in items:
+        end = None if entry.get("auto") else chase_end.of(entry)
+        if end:
+            k, ts = key_of(entry), str(end.get("at") or entry.get("timestamp") or "")
+            if k not in over or ts > over[k][0]:
+                over[k] = (ts, end)
     out = []
     for entry in items:
         e = dict(entry)
@@ -245,11 +276,19 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
             else:
                 made = _d(e.get("timestamp"))
                 waiting_for_data = bool(made and latest_d and made + timedelta(days=WINDOW_AFTER) > latest_d)
+                end = over[key_of(entry)][1] if waiting_for_data and key_of(entry) in over else None
                 e["outcome"] = (
+                    {"status": "no_result" if e.get("predicted_winner") == "Tie" else "right" if end["winner"] == e.get("predicted_winner") else "wrong",
+                     "winner": end["winner"], "source": "chase", "detail": f"{chase_end.words(end)} · from your live chase"}
+                    if end and end["winner"] else
+                    {"status": "waiting", "detail": "The live chase ended with the scores level. Set who won the tie-breaker, or download the latest data."}
+                    if end else
                     {"status": "waiting", "detail": f"Match data runs to {latest}. Download the latest data, or set the result yourself."}
                     if waiting_for_data else
                     {"status": "unmatched", "detail": "No real match between these teams around that date (a practice prediction?). Set the result if there was one."}
                 )
+        if e["outcome"]["status"] in ("right", "wrong") and not e.get("auto") and chase_end.saved(entry):
+            e["outcome"]["status"] = "finished"  # saved after the last ball: the final score, so not a right or wrong call
         e["match_key"] = key_of(entry)
         e["match_date"] = keys[id(entry)][1] if id(entry) in keys else str(e.get("timestamp") or "")[:10]
         out.append(e)
@@ -279,10 +318,11 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
                 s["practice_reason"] = why
 
     # one match = one prediction: a match saved several times (Predict pressed again, innings break then live chase)
-    # counts once, by its latest save, your final call. History still shows every save.
+    # counts once, by its innings-break save (the same one its History card shows). A live chase save counts only when the
+    # match has no other save. History still shows every save.
     # (a model check saved from Replay for a match you also predicted never beats your own save)
     latest_per: dict[str, dict[str, Any]] = {}
-    rank = lambda x: (not x.get("auto"), str(x.get("timestamp", "")))  # noqa: E731
+    rank = lambda x: (not x.get("auto"), main_rank(x), str(x.get("timestamp", "")))  # noqa: E731
     for e in out:
         k = e["match_key"]
         if k not in latest_per or rank(e) > rank(latest_per[k]):
@@ -362,7 +402,7 @@ def tracker(out: list[dict[str, Any]], score) -> dict[str, Any]:
         if x["outcome"]["status"] != "right":
             break
         streak += 1
-    return {"by_stage": [s for s in by_stage if s["checked"] or s["key"] != "unknown"], "by_confidence": by_conf,
+    return {"by_stage": [s for s in by_stage if s["checked"] or s["key"] not in ("unknown", "chase")], "by_confidence": by_conf,
             "by_team": by_team, "by_mode": by_mode, "timeline": timeline[-200:], "streak": streak}
 
 

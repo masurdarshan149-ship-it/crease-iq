@@ -2877,6 +2877,8 @@ class PredictorHandler(BaseHTTPRequestHandler):
                     self._send_json(webapp.save_replay_report(app, payload))
                 elif parsed.path == "/api/history/practice":  # practice run / real match
                     self._send_json(webapp.set_practice(app, payload))
+                elif parsed.path == "/api/history/details":  # the round icon on a match card
+                    self._send_json(webapp.match_details(app, payload))
                 elif parsed.path == "/api/history/result":
                     self._send_json(webapp.set_result(app, payload))
                 elif parsed.path == "/api/history/clear":

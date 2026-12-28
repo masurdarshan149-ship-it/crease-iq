@@ -66,7 +66,9 @@
     const dewPts = r.conditions?.dew?.chase_pts || 0, blend = r.blend;
     const afterDew = blend ? 100 - blend.first_innings : r.batting_pct;  // batting-first % after dew, before any averaging
     const modelPct = afterDew + dewPts;                                   // the win model's own number
-    const blendPts = blend ? r1(r.batting_pct - afterDew) : 0;
+    // the plain average of the two models first, then the correction for recent league results (league_tilt.py)
+    const averageBat = blend ? 100 - (blend.first_innings + blend.chase_model) / 2 : r.batting_pct;
+    const blendPts = r1(averageBat - afterDew), tiltPts = blend?.tilt ? r1(r.batting_pct - averageBat) : 0;
     const pitchBtn = document.querySelector("[data-pitch].active"), pitchOn = pitchBtn && pitchBtn.dataset.pitch !== "balanced";
     const pitchTxt = pitchBtn?.textContent.trim() || "Balanced";
     const parts = [["Score v par", f.score_vs_par, `${inp.runs}/${inp.wickets} after ${esc(d.overs_text)} ov v a par of about ${d.par}`],
@@ -76,7 +78,8 @@
     const rest = r1(modelPct - 50 - parts.reduce((s, p) => s + p[1], 0));
     const rows = [...parts.map((p) => [...p, "m"]), ...(Math.abs(rest) >= 0.5 ? [["How they combine", rest, "The model weighs factors together; this is what's left after the three above", "m"]] : []),
       ...(dewPts ? [["Dew", -dewPts, `${esc(r.conditions.dew.label)}: a fixed setting for chasing in dew, not learned from match data`, "a"]] : []),
-      ...(blend && Math.abs(blendPts) >= 0.1 ? [["Averaged with the chase model", blendPts, `Innings break: the app shows the average of the win model and the chase model`, "m"]] : [])];
+      ...(blend && Math.abs(blendPts) >= 0.1 ? [["Averaged with the chase model", blendPts, `Innings break: the win model and the chase model, averaged`, "m"]] : []),
+      ...(tiltPts ? [["Recent league results", tiltPts, `Batting first won ${blend.tilt.won}% of the last ${blend.tilt.matches} matches in ten T20 leagues; the models expected ${blend.tilt.expected}%`, "a"]] : [])];
     const max = Math.max(10, ...rows.map((x) => Math.abs(x[1])));
     const factorRows = rows.filter((x) => !["How they combine", "Averaged with the chase model"].includes(x[0]));
     const favB = factorRows.filter((x) => x[1] >= 0.5), favC = factorRows.filter((x) => x[1] <= -0.5);
@@ -87,12 +90,12 @@
       const A = form ? sumForm(form.form?.bat) : null, B = form ? sumForm(form.form?.chase) : null;
       const steps = changed?.found && changed.steps?.length ? changed.steps : null;
       return `
-      <div class="xp-head"><div><p class="eyebrow">Why this prediction</p><h3>${bat} ${Math.round(r.batting_pct)}% · ${chs} ${Math.round(r.chasing_pct)}%</h3></div>
+      <div class="xp-head"><div><p class="eyebrow">Why this prediction</p><h3><span>${bat} ${wholePct(r.chasing_pct).bat}%</span><i> · </i><span>${chs} ${wholePct(r.chasing_pct).chase}%</span></h3></div>
         <div class="xp-legend">${T.m}${T.a}${T.b}</div></div>
       <p class="xp-muted" style="margin:-6px 0 0">${T.m.replace("xp-tag", "xp-tag").replace(">Measured<", ">Measured<")} = the model run again with that factor set to neutral, in percentage points.
         Background numbers describe the teams; they are not separate contributions (they're already inside the measured factors).</p>
       <div class="xp-sec wide"><h4>What moved the prediction ${T.m}</h4>
-        <div class="xp-teams"><span>← toward ${bat}</span><span>toward ${chs} →</span></div>
+        <div class="xp-teams"><span>← toward ${bat}</span><span>toward ${chs}&nbsp;→</span></div>
         ${rows.map(([n, p, t, k]) => `<div class="xp-row"><div>${n}${k === "a" ? " " + T.a : ""}<small>${t}</small></div>${bar(p, max)}<div class="xp-pts">${p >= 0 ? "+" : "−"}${Math.abs(r1(p))} ${p >= 0 ? esc(r.batting_code) : esc(r.chasing_code)}</div></div>`).join("")}
         <p class="xp-muted">Starts from 50–50. The first lines add up to the win model's ${r1(modelPct)}% for ${bat}${dewPts || blend ? `; the later lines take it to the ${r1(r.batting_pct)}% shown` : ""}.</p></div>
       <div class="xp-sec wide"><h4>Factors favouring each team ${T.m}</h4><div class="xp-fav">
@@ -100,7 +103,7 @@
         <div><h5>${chs}</h5>${favC.length ? `<ul>${favC.map((x) => `<li>${x[0]} (+${r1(-x[1])} pts)</li>`).join("")}</ul>` : '<p class="xp-muted">Nothing measured in their favour.</p>'}</div></div></div>
       <div class="xp-grid">
         <div class="xp-sec"><h4>Score v par ${T.b}</h4>
-          ${cmpRow("Runs now", inp.runs, d.par, true)}
+          ${cmpRow("Runs v par", inp.runs, d.par, true)}
           <p>${inp.runs >= d.par ? `${inp.runs - d.par} runs above` : `${d.par - inp.runs} runs below`} the par for this point (${esc(d.overs_text)} overs), with ${10 - inp.wickets} wickets in hand.
           Measured effect: <b>${f.score_vs_par >= 0 ? "+" : "−"}${Math.abs(f.score_vs_par)} pts</b> toward ${f.score_vs_par >= 0 ? bat : chs}.</p></div>
         <div class="xp-sec"><h4>Team strength ${T.b}</h4>
@@ -122,10 +125,10 @@
           <p>${bat}: ${cov("batting")} found · ${chs}: ${cov("chasing")} found.</p>
           ${(miss.batting || []).length || (miss.chasing || []).length ? `<p class="xp-muted">No record: ${esc([...(miss.batting || []), ...(miss.chasing || [])].join(", "))}. They count as average newcomers.</p>` : '<p class="xp-muted">Every picked player has a record, so the Playing XIs factor uses real careers.</p>'}</div>
         <div class="xp-sec"><h4>Since your last save ${steps ? T.m : T.b}</h4>
-          ${steps ? `<p>${esc(changed.batting)} ${Math.round(changed.then_pct)}% then → ${Math.round(changed.now_pct)}% now.</p><ul class="xp-list">${steps.map((s) => `<li><b class="${s.pts >= 0 ? "up" : "down"}">${s.pts >= 0 ? "+" : "−"}${Math.abs(r1(s.pts))}</b><span>${esc(s.text)}</span></li>`).join("")}</ul>
+          ${steps ? `<p>${esc(changed.batting)} ${wholePct(100 - changed.then_pct).bat}% then → ${wholePct(100 - changed.now_pct).bat}% now.</p><ul class="xp-list">${steps.map((s) => `<li><b class="${s.pts >= 0 ? "up" : "down"}">${s.pts >= 0 ? "+" : "−"}${Math.abs(r1(s.pts))}</b><span>${esc(s.text)}</span></li>`).join("")}</ul>
             <p class="xp-muted">Each step is the model re-run with one change at a time, in points for ${esc(changed.batting)}.</p>` : '<p class="xp-muted">No earlier save of this match to compare with. Save one and change something to see what moved.</p>'}</div>
         <div class="xp-sec wide"><h4>Do the models agree? ${blend ? T.m : T.b}</h4>
-          ${blend ? `<div class="xp-teams"><span>Win model</span><span>Chase model</span></div>${cmpRow("Chasing side's chance", blend.first_innings, blend.chase_model, true, (x) => `${Math.round(x)}%`)}<p>Win model ${Math.round(blend.first_innings)}% v chase model ${Math.round(blend.chase_model)}% for ${chs}; the app shows their average, ${Math.round(blend.chasing_pct)}%.</p>`
+          ${blend ? `<div class="xp-teams"><span>Win model</span><span>Chase model</span></div>${cmpRow("Chasing side's chance", blend.first_innings, blend.chase_model, true, (x) => `${Math.round(x)}%`)}<p>Win model ${Math.round(blend.first_innings)}% v chase model ${Math.round(blend.chase_model)}% for ${chs}; ${tiltPts ? `their average is ${Math.round(100 - averageBat)}%, and the correction for recent league results makes it` : "the app shows their average,"} ${wholePct(r.chasing_pct).chase}%.</p>`
             : r.agree ? `<p>The pre-match preview and this prediction ${r.agree.kind === "careful" ? "pick <b>different</b> teams" : "pick the <b>same</b> team"}; in past matches like this that team won ${r.agree.right} of ${r.agree.matches}.</p>`
             : '<p class="xp-muted">Only one model applies at this point, so there\'s nothing to compare. A second opinion appears at the innings break (the chase model) and in T20 internationals (the pre-match preview).</p>'}</div>
       </div>`;

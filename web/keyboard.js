@@ -48,7 +48,8 @@
     c.push({ group: "Page", label: "Live chase", keys: "G C", run: () => stage("chase") });
     c.push({ group: "Page", label: "First innings", keys: "G F", run: () => stage("first") });
     const feat = (label, run, keys = "", words = "") => c.push({ group: "Feature", label, keys, words, run });
-    feat("Predict winner", () => { go("#predict"); setTimeout(() => click("#predict-btn"), 60); }, "", "result forecast");
+    feat("Preview the match", () => { stage("pre"); setTimeout(() => click("#preview-btn"), 120); }, "", "before the match new toss");
+    feat("Predict winner", () => { stage("first"); setTimeout(() => click("#predict-btn"), 120); }, "", "result forecast");
     if ($("[data-mm-open]")) feat("Match mode (big scoreboard)", () => { stage("chase"); setTimeout(() => click("[data-mm-open]"), 120); }, "", "fullscreen scoreboard");
     feat("New chase (0/0)", () => { stage("chase"); setTimeout(() => click("#chase-reset"), 120); }, "", "reset");
     feat("Update squad: batting first", () => { go("#predict"); setTimeout(() => click('[data-sq-open="bat"]'), 60); }, "", "players import");
@@ -117,7 +118,7 @@
     <div class="kx-cols">
       <section><h3>Anywhere</h3><table>${row("/", "Open the command palette")}${row("Ctrl Shift K", "Command palette (also)")}${row("?", "This list")}${row("Esc", "Close a panel or window")}${row("Tab", "Move between buttons and boxes")}</table>
         <h3>Go to (press G, then)</h3><table>${row("G H", "Home")}${row("G P", "Predict")}${row("G F", "First innings")}${row("G C", "Live chase")}${row("G A", "Accuracy")}${row("G R", "Replay")}${row("G Y", "History")}${row("G D", "Data")}</table></section>
-      <section><h3>Scoring (live chase or Match mode)</h3><table>${row("0", "Dot ball (also .)")}${row("1", "1 run")}${row("2", "2 runs")}${row("3", "3 runs")}${row("4", "Four")}${row("6", "Six")}${row("W", "Wicket")}${row("E", "Wide (+1)")}${row("N", "No-ball (+1)")}${row("U", "Undo last ball (also Ctrl Z)")}</table>
+      <section><h3>Scoring (live chase or Match mode)</h3><table>${row("0", "Dot ball (also .)")}${row("1", "1 run")}${row("2", "2 runs")}${row("3", "3 runs")}${row("4", "Four")}${row("6", "Six")}${row("W", "Wicket")}${row("E", "Wide (+1)")}${row("N", "No-ball (+1)")}${row("M", "More: runs with a wide, no-ball or wicket, byes")}${row("U", "Undo last ball (also Ctrl Z)")}</table>
         <p class="kx-small">Scoring keys do nothing while you're typing in a box, and holding a key down scores it only once.</p></section>
     </div>`;
   document.body.append(help);
@@ -165,6 +166,10 @@
     gWait = 0;
     if (low === "g" && !matchMode()) { gWait = Date.now(); return; }
     // scoring
+    if (low === "m" && !ctrlZ && !e.repeat && (matchMode() || chaseOn())) {  // opens "More"; Tab and Enter pick the ball
+      e.preventDefault(); const pad = matchMode() ? ".mm" : "#chase-step"; $(`${pad} [data-more]`)?.click();
+      if ($(`${pad} [data-more]`)?.getAttribute("aria-expanded") === "true") $(`${pad} .bm-ball`)?.focus({ preventScroll: true }); return;
+    }
     const ball = ctrlZ ? "undo" : BALL[low];
     if (!ball || !(matchMode() || chaseOn())) return;
     e.preventDefault();

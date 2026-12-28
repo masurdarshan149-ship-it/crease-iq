@@ -4,8 +4,9 @@ The chase model learned from scores at the end of each over, so inside the last 
 ball still gave 23%, and 1 needed off one ball gave 75% (95% really won). Here a plain count of what happened on real balls in the last
 two overs (men's IPL, T20 internationals and ODIs, up to the end of 2024) is worked out ball by ball for an average
 side, and mixed with the model, which knows the teams. The mix was chosen on 2024 and tested on 2025 to Nov 2026:
-last-ball error down 26%, whole last over down 10% (experiments/last_over, 26 Dec 2026). Before the last six balls
-nothing changes.
+last-ball error down 26%, whole last over down 10% (experiments/last_over, 26 Dec 2026). The mix is eased in from 12
+balls out so the chance doesn't lurch as the last over starts: on the same unseen matches that took 3% off the error with
+7-12 balls left (707 matches; ODIs alone 1%, within luck).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from collections import Counter
 from functools import lru_cache
 
 WEIGHT = {1: 0.6, 2: 0.4, 3: 0.4, 4: 0.3, 5: 0.3, 6: 0.3}  # share of the count, by balls left; the rest is the model's
+WEIGHT.update({left: WEIGHT[6] * (13 - left) / 7 for left in range(7, 13)})  # eased in from 12 balls out, so no ball brings a lurch
 _SMOOTH = 30  # balls of "any last-over ball" added to each group, so a small group isn't taken too literally
 
 # group -> {(runs, wicket, legal ball): times seen}. "1:n" = last ball, n needed (5 = 5 or 6); "2:r" = 2 or 3 balls
@@ -101,7 +103,7 @@ def _log_odds(p: float) -> float:
 
 
 def mix(chance: float, need: int, left: int, wickets: int, is_odi: bool = False) -> float:
-    """The model's chance for the chasing side, corrected in the last six balls (unchanged before them)."""
+    """The model's chance for the chasing side, corrected in the last 12 balls (unchanged before them)."""
     weight = WEIGHT.get(int(left))
     if not weight or need <= 0 or wickets >= 10:
         return chance

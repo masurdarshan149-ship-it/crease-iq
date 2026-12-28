@@ -11,7 +11,7 @@
   const fd = (d) => { if (!d) return "–"; const [y, m, dd] = String(d).slice(0, 10).split("-"); return dd ? `${+dd} ${MON[+m - 1]} ${y}` : `${MON[+m - 1]} ${y}`; };
   const MIN = 20;  // fewer matches than this: no percentage, no comparison
   const C1 = "#d9a441", C2 = "#5b9bd5";  // gold (innings break) + blue (before the match): apart for colour-blind eyes too; shapes differ as well
-  const S = { src: "backtest", comp: "All", calStage: "innings_break", tStage: "IPL", tWhich: "brk", tKind: "teams", tMin: MIN, tQ: "", tSort: "n" };
+  const S = { src: "backtest", comp: "All", mWhich: "brk", calStage: "innings_break", tStage: "IPL", tWhich: "brk", tKind: "teams", tMin: MIN, tQ: "", tSort: "n" };
   let A, H, D, P, RW;
 
   function wilson(r, n) { if (!n) return [0, 100]; const p = r / n, z = 1.96, d = 1 + z * z / n, m = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [100 * (m - h), 100 * (m + h)]; }
@@ -22,6 +22,11 @@
 
   // ---------- tooltip (mouse, touch and keyboard)
   const tip = document.createElement("div"); tip.className = "ax-tip"; tip.hidden = true; document.body.append(tip);
+  // the server's % has one decimal; rounding that again could be one too high (26 of 34 = 76.47 → 76.5 → 77), so a % that comes with its count is worked out from the count
+  const exact = (o) => { if (o && typeof o === "object") {
+    if (o.n > 0 && typeof o.right === "number" && typeof o.pct === "number" && Math.abs(o.pct - 100 * o.right / o.n) < 0.06) o.pct = 100 * o.right / o.n;
+    if (o.band && o.matches > 0 && typeof o.won === "number") o.won = 100 * Math.round(o.won * o.matches / 100) / o.matches;
+    Object.values(o).forEach(exact); } return o; };
   const showTip = (el, x, y) => { tip.innerHTML = el.dataset.tip; tip.hidden = false; const r = tip.getBoundingClientRect();
     tip.style.left = `${Math.min(innerWidth - r.width - 8, Math.max(8, x - r.width / 2))}px`; tip.style.top = `${Math.max(8, y - r.height - 12)}px`; };
   document.addEventListener("pointermove", (e) => { const el = e.target.closest?.("#ax [data-tip]"); if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true; });
@@ -35,91 +40,78 @@
     return s;
   }
 
-  // competition bars: before the match v innings break, with 95% ranges
+  // the competitions in plain words
+  const PLAIN = { "T20I – full members": "T20I, top teams", "T20I – with associates": "T20I, smaller teams", "ODI – full members": "ODI, top teams", "ODI – with associates": "ODI, smaller teams" };
+  const plain = (n) => PLAIN[n.replace("·", "–")] || PLAIN[n] || n;
+  // competition bars (28 Dec 2026): thick bars before the match and at the innings break, a mark where a coin toss would
+  // be, what the first innings adds, and the likely range in its own column
   function compChart(W) {
-    const g = A.ranges?.groups || {};
-    const rows = Object.entries(g).map(([name, v]) => ({ name: name.replace(/\u2013|\ufffd/g, "–"), pre: v.pre_match, brk: v.innings_break, n: v.matches }));
-    const narrow = W < 480, rowH = narrow ? 58 : 46, pad = { l: narrow ? 16 : 170, r: 44, t: 24, b: 26 }, H = pad.t + pad.b + rows.length * rowH;
-    const x = (v) => pad.l + (v - 30) * (W - pad.l - pad.r) / 70;  // 30% .. 100%
-    let s = ""; for (let v = 30; v <= 100; v += narrow ? 20 : 10) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${pad.t - 6}" y2="${H - pad.b}" class="ax-grid"/><text x="${x(v)}" y="${H - 8}" class="ax-lab" text-anchor="middle">${v}%</text>`;
-    s += `<line x1="${x(50)}" x2="${x(50)}" y1="${pad.t - 6}" y2="${H - pad.b}" class="ax-coin"/>`;
+    const rows = Object.entries(A.ranges?.groups || {}).map(([name, v]) => ({ name: plain(name.replace(/\u2013|\ufffd/g, "–")), pre: v.pre_match, brk: v.innings_break, n: v.matches }));
+    const wide = W >= 720, R = W < 330 ? 58 : 76, x0 = wide ? 190 : 0, w = W - x0 - R, bh = 24, rowH = wide ? 72 : 92, top = 4, H = top + rows.length * rowH - 12;
+    const x = (v) => x0 + w * v / 100;
+    let s = "";
     rows.forEach((r, i) => {
-      const y0 = pad.t + i * rowH;
-      s += narrow ? `<text x="${pad.l}" y="${y0 + 8}" class="ax-name">${esc(r.name)} <tspan class="ax-lab">· ${nTxt(r.n)}</tspan></text>`
-        : `<text x="${pad.l - 10}" y="${y0 + 18}" class="ax-name" text-anchor="end">${esc(r.name)}</text><text x="${pad.l - 10}" y="${y0 + 32}" class="ax-lab" text-anchor="end">${nTxt(r.n)}</text>`;
-      [["pre", C2, "Before the match", narrow ? 22 : 10, "rect"], ["brk", C1, "Innings break", narrow ? 38 : 26, "circle"]].forEach(([k, col, lab, dy, shape]) => {
-        const c = r[k]; if (!c || c.pct == null) return; const y = y0 + dy, few = c.n < MIN;
+      const y0 = top + i * rowH, yb = y0 + (wide ? 0 : 22);
+      s += wide ? `<text x="0" y="${y0 + 21}" class="ax-name big">${esc(r.name)}</text><text x="0" y="${y0 + 40}" class="ax-lab">${nTxt(r.n)}</text>`
+        : `<text x="0" y="${y0 + 13}" class="ax-name big">${esc(r.name)}</text><text x="${W}" y="${y0 + 13}" class="ax-lab" text-anchor="end">${nTxt(r.n)}</text>`;
+      [[r.pre, C2, "Before the match"], [r.brk, C1, "Innings break"]].forEach(([c, col, lab], k) => {
+        if (!c || c.pct == null) return; const y = yb + k * (bh + 4), few = c.n < MIN; const gain = k && r.pre?.pct != null ? Math.round(c.pct) - Math.round(r.pre.pct) : 0;
         const tipTxt = `<b>${esc(r.name)} · ${lab}</b><br>${few ? `${c.right} of ${c.n} right: too few to judge` : `${c.pct.toFixed(1)}% right (${c.right} of ${c.n})<br>likely between ${c.lo.toFixed(0)}% and ${c.hi.toFixed(0)}%`}`;
         s += `<g tabindex="0" data-tip="${esc(tipTxt)}" aria-label="${esc(`${r.name}, ${lab}: ${c.pct.toFixed(1)}% of ${c.n}`)}" class="${few ? "ax-few" : ""}">
-          <line x1="${x(Math.max(30, c.lo))}" x2="${x(Math.min(100, c.hi))}" y1="${y}" y2="${y}" stroke="${col}" class="ax-ci"/>
-          ${shape === "rect" ? `<rect x="${x(c.pct) - 3.5}" y="${y - 3.5}" width="7" height="7" fill="${col}"/>` : `<circle cx="${x(c.pct)}" cy="${y}" r="3.8" fill="${col}"/>`}
-          <text x="${x(Math.min(100, c.hi)) + 6}" y="${y + 3.5}" class="ax-val">${c.pct.toFixed(0)}%</text></g>`;
+          <rect x="${x0}" y="${y}" width="${w}" height="${bh}" rx="6" class="ax-track"/><rect x="${x0}" y="${y}" width="${(x(c.pct) - x0).toFixed(1)}" height="${bh}" rx="6" fill="${col}"/>
+          <text x="${x0 + 10}" y="${y + 17}" class="ax-in">${c.pct.toFixed(0)}%</text>${gain > 0 && w * (100 - c.pct) / 100 > 38 ? `<text x="${(c.pct < 50 && x(c.pct) + 38 > x(50) ? x(50) + 6 : x(c.pct) + 7).toFixed(1)}" y="${y + 16.5}" class="ax-val">+${gain}</text>` : ""}
+          <text x="${W}" y="${y + 16.5}" class="ax-lab" text-anchor="end">${few ? "too few" : `${c.lo.toFixed(0)}–${c.hi.toFixed(0)}%`}</text></g>`;
       });
+      s += `<line x1="${x(50)}" x2="${x(50)}" y1="${yb - 3}" y2="${yb + bh * 2 + 7}" class="ax-toss"/>`;
     });
     return `<svg viewBox="0 0 ${W} ${H}" class="ax-svg" role="img" aria-label="Accuracy by competition, before the match and at the innings break">${s}</svg>`;
   }
 
-  // monthly trend: before the match (blue) and innings break (gold), range band for the innings break; thin months hollow
+  // month by month as a calendar (28 Dec 2026): each month's own number in its box, stronger colour = better; a button switches
+  // between the innings break and before the match. Months under MIN matches are pale with a dashed edge
   function monthChart(W) {
-    const rows = D.monthly.filter((m) => m.group === S.comp);
-    const H = 240, pad = { l: 40, r: 12, t: 14, b: 44 }, n = rows.length;
-    const x = (i) => pad.l + (n === 1 ? (W - pad.l - pad.r) / 2 : i * (W - pad.l - pad.r) / (n - 1));
-    const y = (v) => pad.t + (100 - v) * (H - pad.t - pad.b) / 60;  // 40% .. 100%
-    const yy = (v) => y(Math.max(40, Math.min(100, v)));
-    const ok = (k) => rows.map((r, i) => ({ ...r[k], i })).filter((c) => c.n >= 8);
-    const ob = ok("brk"), op = ok("pre");
-    const band = ob.length > 1 ? `<path class="ax-band" d="M${ob.map((c) => `${x(c.i)},${yy(c.hi)}`).join("L")}L${[...ob].reverse().map((c) => `${x(c.i)},${yy(c.lo)}`).join("L")}Z"/>` : "";
-    const line = (cs, col) => (cs.length > 1 ? `<path class="ax-line" stroke="${col}" d="M${cs.map((c) => `${x(c.i)},${yy(c.pct)}`).join("L")}"/>` : "");
-    const maxN = Math.max(...rows.map((r) => r.brk.n), 1);
-    let s = axisY(W, H, pad, 40, 100, 20) + band + line(op, C2) + line(ob, C1);
-    rows.forEach((r, i) => {
-      const bh = 22 * r.brk.n / maxN;
-      s += `<rect x="${x(i) - 5}" y="${H - pad.b + 26 - bh}" width="10" height="${bh}" class="ax-nbar"/>`;
-      if (i % Math.ceil(n / Math.max(4, Math.floor(W / 62))) === 0) s += `<text x="${x(i)}" y="${H - pad.b + 14}" class="ax-lab" text-anchor="${x(i) > W - 24 ? "end" : "middle"}">${MON[+r.month.slice(5) - 1]}${r.month.slice(5) === "01" || i === 0 ? ` ${r.month.slice(2, 4)}` : ""}</text>`;
-      const line2 = (c, lab) => `${lab}: ${c.right} of ${c.n} right (${c.pct.toFixed(1)}%)${c.n < MIN ? "" : `, likely ${c.lo.toFixed(0)}–${c.hi.toFixed(0)}%`}`;
-      const tipTxt = `<b>${fd(r.month)}</b><br>${line2(r.pre, "Before the match")}<br>${line2(r.brk, "Innings break")}${r.brk.n < MIN ? `<br>only ${r.brk.n} matches: too few to judge` : ""}`;
-      [["pre", C2], ["brk", C1]].forEach(([k, col]) => { const c = r[k], few = c.n < MIN;
-        s += k === "pre" ? `<rect tabindex="0" x="${x(i) - 2.6}" y="${yy(c.pct) - 2.6}" width="5.2" height="5.2" fill="${few ? "none" : col}" stroke="${col}" data-tip="${esc(tipTxt)}" aria-label="${esc(`${fd(r.month)}, before the match: ${c.pct.toFixed(1)}% of ${c.n}`)}"/>`
-          : `<circle tabindex="0" cx="${x(i)}" cy="${yy(c.pct)}" r="${few ? 2.8 : 3}" class="${few ? "ax-hollow" : ""}" fill="${few ? "none" : col}" stroke="${col}" data-tip="${esc(tipTxt)}" aria-label="${esc(`${fd(r.month)}, innings break: ${c.pct.toFixed(1)}% of ${c.n}`)}"/>`; });
+    const rows = D.monthly.filter((m) => m.group === S.comp).map((r) => ({ month: r.month, c: r[S.mWhich], pre: r.pre, brk: r.brk })); if (!rows.length) return "";
+    const years = [...new Set(rows.map((r) => r.month.slice(0, 4)))]; const wide = W >= 560; const L = wide ? 92 : 0; const cw = (W - L) / 12; const ch = wide ? 56 : 46;
+    const rowH = ch + (wide ? 8 : 30), top = wide ? 22 : 0; const sum = (rs) => cellOf(rs.reduce((s, r) => s + r.c.right, 0), rs.reduce((s, r) => s + r.c.n, 0));
+    let s = wide ? MON.map((m, i) => `<text x="${(L + (i + 0.5) * cw).toFixed(1)}" y="13" class="ax-lab" text-anchor="middle">${m}</text>`).join("") : "";
+    years.forEach((yr, j) => {
+      const y = top + j * rowH + (wide ? 0 : 18); const all = sum(rows.filter((r) => r.month.startsWith(yr)));
+      s += wide ? `<text x="0" y="${y + 24}" class="ax-name big">${yr}</text><text x="0" y="${y + 43}" class="ax-lab">${all.pct.toFixed(0)}% right</text>`
+        : `<text x="0" y="${y - 6}" class="ax-name big">${yr}</text><text x="${W}" y="${y - 6}" class="ax-lab" text-anchor="end">${all.pct.toFixed(0)}% right · ${nTxt(all.n)}</text>`;
+      MON.forEach((m, i) => {
+        const r = rows.find((q) => q.month === `${yr}-${String(i + 1).padStart(2, "0")}`); const x = L + i * cw;
+        const box = (cls, st = "") => `<rect x="${(x + 1.5).toFixed(1)}" y="${y + 0.5}" width="${(cw - 3).toFixed(1)}" height="${ch - 1}" rx="${wide ? 9 : 6}" class="${cls}" style="${st}"/>`;
+        const mid = (x + cw / 2).toFixed(1); const letter = wide ? "" : `<text x="${mid}" y="${y + 12}" class="ax-mon" text-anchor="middle">${m[0]}</text>`;
+        if (!r || !r.c.n) { s += box("ax-cell none") + letter.replace("ax-mon", "ax-mon off"); return; }
+        const c = r.c, few = c.n < MIN; const k = Math.max(0, Math.min(1, (c.pct - 50) / 42)); const mix = Math.round(14 + 80 * k);
+        const line2 = (q, lab) => `${lab}: ${q.right} of ${q.n} right (${q.pct.toFixed(1)}%)${q.n < MIN ? "" : `, likely ${q.lo.toFixed(0)}–${q.hi.toFixed(0)}%`}`;
+        const tipTxt = `<b>${fd(r.month)}</b><br>${line2(r.pre, "Before the match")}<br>${line2(r.brk, "Innings break")}${few ? `<br>only ${c.n} matches: too few to judge` : ""}`;
+        s += `<g tabindex="0" data-tip="${esc(tipTxt)}" aria-label="${esc(`${fd(r.month)}: ${c.pct.toFixed(0)}% of ${c.n}`)}">${box(`ax-cell${few ? " few" : ""}`, `--m:${few ? Math.round(mix / 3) : mix}%`)}${letter}
+          <text x="${mid}" y="${y + (wide ? 28 : 28)}" class="ax-pc" text-anchor="middle" style="font-size:${wide ? 19 : Math.min(15, cw * (c.pct >= 99.5 ? 0.46 : 0.56)).toFixed(1)}px">${c.pct.toFixed(0)}</text>
+          <text x="${mid}" y="${y + (wide ? 45 : 41)}" class="ax-ct" text-anchor="middle">${c.n}</text></g>`;
+      });
     });
-    return `<svg viewBox="0 0 ${W} ${H}" class="ax-svg" role="img" aria-label="Accuracy by month, before the match and at the innings break">${s}</svg>`;
+    const H = top + years.length * rowH - (wide ? 6 : 8);
+    const big = rows.filter((r) => r.c.n >= MIN); const all = sum(rows); const by = (f) => big.reduce((a, r) => (f(r.c.pct, a.c.pct) ? r : a));
+    const say = big.length > 2 ? `<p class="ax-say">Average <b>${all.pct.toFixed(0)}%</b> · best <b>${fd(by((p, q) => p > q).month)}, ${by((p, q) => p > q).c.pct.toFixed(0)}%</b> · worst <b>${fd(by((p, q) => p < q).month)}, ${by((p, q) => p < q).c.pct.toFixed(0)}%</b></p>` : `<p class="ax-say">Average <b>${all.pct.toFixed(0)}%</b> of ${nTxt(all.n)}</p>`;
+    return `${say}<svg viewBox="0 0 ${W} ${H}" class="ax-svg" role="img" aria-label="Accuracy by month, ${S.mWhich === "pre" ? "before the match" : "at the innings break"}">${s}</svg>`;
   }
 
-  // calibration: what the model said v what happened (report.calibration is for the batting side, all stages)
-  function calChart(W) {
-    W = Math.min(W, 380); const H = W - 10, pad = { l: 40, r: 14, t: 12, b: 36 }, sz = Math.min(W - pad.l - pad.r, H - pad.t - pad.b);
-    const x = (v) => pad.l + v * sz / 100, y = (v) => pad.t + (100 - v) * sz / 100;
-    const rows = A.report.calibration || []; const maxN = Math.max(...rows.map((r) => r.matches), 1);
-    let s = axisY(W, sz + pad.t + pad.b, pad, 0, 100, 25);
-    for (let v = 0; v <= 100; v += 25) s += `<text x="${x(v)}" y="${y(0) + 16}" class="ax-lab" text-anchor="middle">${v}%</text>`;
-    s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(100)}" y2="${y(100)}" class="ax-diag"/><text x="${x(97)}" y="${y(99) - 4}" class="ax-lab" text-anchor="end">perfectly honest</text>`;
-    rows.forEach((r) => { const [lo, hi] = wilson(Math.round(r.actual * r.matches / 100), r.matches);
-      s += `<g tabindex="0" data-tip="${esc(`<b>Said ${r.predicted.toFixed(0)}%</b> (${r.bucket.replace(/\ufffd/g, "–")})<br>happened ${r.actual.toFixed(1)}% of ${r.matches} matches<br>likely ${lo.toFixed(0)}–${hi.toFixed(0)}%`)}"
-        aria-label="${esc(`said ${r.predicted}%, happened ${r.actual}% of ${r.matches}`)}">
-        <line x1="${x(r.predicted)}" x2="${x(r.predicted)}" y1="${y(lo)}" y2="${y(hi)}" stroke="${C1}" class="ax-ci"/>
-        <circle cx="${x(r.predicted)}" cy="${y(r.actual)}" r="${2.5 + 3 * Math.sqrt(r.matches / maxN)}" fill="${C1}" class="ax-dot"/></g>`; });
-    s += `<text x="${x(50)}" y="${H - 2}" class="ax-lab" text-anchor="middle">model said (batting side)</text>`;
-    return `<svg viewBox="0 0 ${W} ${H}" class="ax-svg ax-sq" role="img" aria-label="Calibration: predicted against actual win rates">${s}</svg>`;
-  }
-
-  // confidence bands: how often the favourite won, by how sure the model was (honesty table)
+  // can you trust the %: what the model said against how often that side really won (28 Dec 2026: one chart in place of
+  // two that answered the same question)
   function confChart(W) {
     const st = H.stages[S.calStage]; const kind = st.kinds.find((k) => k.name === (S.comp === "All" ? "All" : { IPL: "IPL", T20I: "T20 internationals", ODI: "ODIs" }[S.comp])) || st.kinds[0];
-    const Hh = 250, pad = { l: 40, r: 10, t: 12, b: 40 }, n = kind.rows.length, bw = (W - pad.l - pad.r) / n;
-    const y = (v) => pad.t + (100 - v) * (Hh - pad.t - pad.b) / 60;  // 40..100
-    let s = axisY(W, Hh, pad, 40, 100, 20);
+    const wide = W >= 560, x0 = wide ? 96 : 66, R = wide ? 100 : 0, w = W - x0 - R, bh = 32, rowH = 50, top = 24; const x = (v) => x0 + w * v / 100;
+    let s = `<text x="${x0 - 12}" y="12" class="ax-lab" text-anchor="end">Said</text><text x="${x0}" y="12" class="ax-lab">How often that side really won</text>${wide ? `<text x="${W}" y="12" class="ax-lab" text-anchor="end">Matches</text>` : ""}`;
     kind.rows.forEach((r, i) => {
-      const x0 = pad.l + i * bw + bw * 0.18, w = bw * 0.64, few = r.matches < MIN, said = r.said, won = r.won;
-      const [lo, hi] = wilson(Math.round(won * r.matches / 100), r.matches);
-      s += `<g tabindex="0" class="${few ? "ax-few" : ""}" data-tip="${esc(`<b>Model ${r.band} sure</b><br>favourite won ${won.toFixed(1)}% of ${r.matches}<br>it said ${said.toFixed(1)}% on average${few ? "<br>too few to judge" : `<br>likely ${lo.toFixed(0)}–${hi.toFixed(0)}%`}`)}"
-        aria-label="${esc(`${r.band}: won ${won}% of ${r.matches}`)}">
-        <rect x="${x0}" y="${y(Math.max(40, won))}" width="${w}" height="${y(40) - y(Math.max(40, won))}" class="ax-col"/>
-        <line x1="${x0 - 3}" x2="${x0 + w + 3}" y1="${y(said)}" y2="${y(said)}" class="ax-said"/>
-        <text x="${x0 + w / 2}" y="${Hh - pad.b + 14}" class="ax-lab" text-anchor="middle">${esc(r.band)}</text>
-        <text x="${x0 + w / 2}" y="${Hh - pad.b + 27}" class="ax-lab" text-anchor="middle">${r.matches}</text></g>`;
+      const y = top + i * rowH, few = r.matches < MIN; const said = Math.round(r.said), won = Math.round(r.won), d = won - said; const [lo, hi] = wilson(Math.round(r.won * r.matches / 100), r.matches);
+      s += `<g tabindex="0" class="${few ? "ax-few" : ""}" data-tip="${esc(`<b>Model ${r.band} sure</b><br>it said ${r.said.toFixed(1)}% on average<br>that side won ${r.won.toFixed(1)}% of ${r.matches}${few ? "<br>too few to judge" : `<br>likely ${lo.toFixed(0)}–${hi.toFixed(0)}%`}`)}"
+        aria-label="${esc(`Said ${said}%, won ${won}% of ${r.matches}`)}"><text x="${x0 - 12}" y="${y + 24}" class="ax-big" text-anchor="end">${said}%</text>
+        <rect x="${x0}" y="${y}" width="${w}" height="${bh}" rx="7" class="ax-track"/><rect x="${x0}" y="${y}" width="${Math.max(6, x(won) - x0).toFixed(1)}" height="${bh}" rx="7" class="ax-won"/>
+        <text x="${x0 + 11}" y="${y + 21.5}" class="ax-in on">${won}%</text>${won >= 45 ? `<text x="${(x(won) - (d >= 0 && d * w / 100 < 60 ? d * w / 100 + 8 : 10)).toFixed(1)}" y="${y + 21}" class="ax-in on sm" text-anchor="end">${few ? "too few" : d === 0 ? "same" : `${Math.abs(d)} ${d > 0 ? "more" : "less"}`}</text>` : ""}
+        <line x1="${x(said).toFixed(1)}" x2="${x(said).toFixed(1)}" y1="${y - 5}" y2="${y + bh + 5}" class="ax-said"/>${wide ? `<text x="${W}" y="${y + 21}" class="ax-lab" text-anchor="end">${r.matches}</text>` : ""}</g>`;
     });
-    return `<svg viewBox="0 0 ${W} ${Hh}" class="ax-svg" role="img" aria-label="Accuracy by confidence band">${s}</svg>
-      <p class="ax-note"><span class="ax-k ax-k-col"></span> how often the favourite won · <span class="ax-k ax-k-said"></span> what the model said · numbers under the bars are matches</p>`;
+    return `<svg viewBox="0 0 ${W} ${top + kind.rows.length * rowH - 8}" class="ax-svg" role="img" aria-label="What the model said against how often that side won">${s}</svg>`;
   }
 
   // versions: each retrain's own test (not like for like) + the T20I model check (same matches)
@@ -175,17 +167,13 @@
     return `<p class="ax-dataset"><b>Backtest</b> · past matches the model never trained on · tested ${esc(fd(r.test_period.split(" to ")[0]))} to ${esc(fd(r.data_through))}
         · trained on matches before ${esc(fd(r.split.train.label.replace("before ", "")))}, tuned on ${esc(r.split.validation.label)} · model of ${esc(fd(r.trained_at))}</p>
       <div class="ax-kpis">${kpi("Before the match", pre.accuracy, pre.matches)}${kpi("During the 1st innings", mid.accuracy, mid.matches, "every over")}${kpi("Innings break", brk.accuracy, brk.matches)}${kpi("Live chase", chs.accuracy, chs.matches, "every ball")}</div>
-      <section class="ax-card"><header><h3>By competition</h3><span class="ax-legend"><span class="ax-leg-i"><i class="ax-sq-k" style="background:${C2}"></i> Before the match</span> <span class="ax-leg-i"><i class="ax-ci-k" style="background:${C1}"></i> Innings break</span> <span>Lines show the likely range</span></span></header>
-        <div class="ax-chart" data-chart="comp"></div><p class="ax-note">Where the two ranges overlap, the difference may be luck. IPL before the match is close to a coin toss (the dashed line).</p></section>
-        <section class="ax-card"><header><h3>Month by month</h3><div class="ax-chips" role="group" aria-label="Competition">${comps.map((c) => `<button type="button" class="ax-chip${S.comp === c ? " on" : ""}" data-xcomp="${c}">${c}</button>`).join("")}</div></header>
-          <div class="ax-chart" data-chart="month"></div><p class="ax-note"><span class="ax-sq-k" style="background:${C2}"></span> before the match · <span class="ax-ci-k" style="background:${C1};margin-left:2px"></span> innings break · ${esc(fd(D.from))} to ${esc(fd(D.to))}.
-            Shaded: the innings break's likely range. Hollow: under ${MIN} matches. Bars along the bottom: matches that month.</p></section>
-      <div class="ax-two">
-        <section class="ax-card"><header><h3>By how sure it was</h3><div class="ax-chips" role="group" aria-label="Stage">${[["pre_match", "Before"], ["innings_break", "Break"]].map(([k, l]) => `<button type="button" class="ax-chip${S.calStage === k ? " on" : ""}" data-xcal="${k}">${l}</button>`).join("")}</div></header>
-          <div class="ax-chart" data-chart="conf"></div></section>
-        <section class="ax-card"><header><h3>Is the percentage honest?</h3></header><div class="ax-chart" data-chart="cal"></div>
-          <p class="ax-note">Dots on the diagonal: when it says 70%, that side wins about 70% of the time. Bigger dot, more matches. All stages, ${r.calibration.reduce((s, c) => s + c.matches, 0).toLocaleString()} match states.</p></section>
-      </div>
+      <section class="ax-card"><header><h3>How often it is right</h3><span class="ax-legend"><span class="ax-leg-i"><i class="ax-sq-k" style="background:${C2}"></i> Before the match</span> <span class="ax-leg-i"><i class="ax-sq-k" style="background:${C1}"></i> Innings break</span> <span class="ax-leg-i"><i class="ax-toss-k"></i> coin toss</span></span></header>
+        <div class="ax-chart" data-chart="comp"></div><p class="ax-note">Longer bar = right more often. "+20" is what knowing the first innings adds. On the right: where the true figure probably lies; where two of those overlap, the difference may be luck.</p></section>
+        <section class="ax-card"><header><h3>Month by month</h3><div class="ax-chips" role="group" aria-label="Stage">${[["brk", "Innings break"], ["pre", "Before the match"]].map(([k, l]) => `<button type="button" class="ax-chip${S.mWhich === k ? " on" : ""}" data-xmonth="${k}">${l}</button>`).join("")}</div>
+          <div class="ax-chips" role="group" aria-label="Competition">${comps.map((c) => `<button type="button" class="ax-chip${S.comp === c ? " on" : ""}" data-xcomp="${c}">${c}</button>`).join("")}</div></header>
+          <div class="ax-chart" data-chart="month"></div><p class="ax-note">Big number: % right that month. Small number: matches. Stronger colour = better; pale with a dashed edge = under ${MIN} matches. Tap a month for both stages.</p></section>
+        <section class="ax-card"><header><h3>Can you trust the %?</h3><div class="ax-chips" role="group" aria-label="Stage">${[["pre_match", "Before the match"], ["innings_break", "Innings break"]].map(([k, l]) => `<button type="button" class="ax-chip${S.calStage === k ? " on" : ""}" data-xcal="${k}">${l}</button>`).join("")}</div></header>
+          <div class="ax-chart" data-chart="conf"></div><p class="ax-note"><span class="ax-k ax-k-said"></span> what the model said. The bar reaching the line means its % can be taken at face value.${S.comp === "All" ? "" : ` ${esc(S.comp)} only.`}</p></section>
         <section class="ax-card"><header><h3>Model versions</h3></header><div class="ax-chart" data-chart="ver"></div>
           <p class="ax-note">Innings break, each retrain on its own test period, so these aren't like-for-like.</p>${t20iCompare()}</section>
       <section class="ax-card"><header><h3>Teams and grounds</h3>
@@ -202,9 +190,9 @@
     const tile = (lab, o) => { const k = c(o); return `<div class="ax-kpi"><span class="ax-kpi-v">${k.n >= MIN ? `${k.pct.toFixed(1)}%` : k.n ? `${o.right}/${o.checked}` : "–"}</span><span class="ax-kpi-l">${lab}</span><span class="ax-kpi-s">${k.n ? `${o.right} of ${o.checked} checked · ${rangeTxt(k)}` : "nothing checked yet"}</span></div>`; };
     const st = (s.tracker?.by_stage || []).map((b) => { const k = c(b); return `<tr><th scope="row">${esc(b.label)}</th><td class="ax-num">${b.checked}</td><td class="ax-num">${k.n >= MIN ? `${k.pct.toFixed(0)}%` : k.n ? `${b.right}/${b.checked}` : "–"}</td><td class="ax-small">${k.n ? rangeTxt(k) : ""}</td></tr>`; }).join("");
     return `<p class="ax-dataset"><b>Your saved predictions</b> · matches you predicted in the app, scored once the result is known · ${s.matches} matches, ${s.saves} saves, ${s.waiting} waiting · results up to ${esc(fd(s.data_through))}</p>
-      <div class="ax-kpis">${tile("All checked", s.all)}${tile("First innings", s.first_innings)}${tile("Live chase", s.live_chase)}</div>
+      <div class="ax-kpis">${tile("All checked", s.all)}${tile("First innings", s.first_innings)}${s.live_chase?.checked ? tile("Live chase only", s.live_chase) : ""}</div>
       <section class="ax-card"><header><h3>By stage</h3></header><div class="ax-tablewrap"><table class="ax-table"><thead><tr><th>Stage</th><th class="ax-num">Checked</th><th class="ax-num">Right</th><th></th></tr></thead><tbody>${st}</tbody></table></div>
-        <p class="ax-note">Counts the latest save of each match, as on History. Under ${MIN} checked matches a percentage would mostly be luck, so it shows the count instead. Not comparable with the backtest: you choose which matches to predict.</p></section>`;
+        <p class="ax-note">Counts each match once, by its innings-break save, as on History. Under ${MIN} checked matches a percentage would mostly be luck, so it shows the count instead. Not comparable with the backtest: you choose which matches to predict.</p></section>`;
   }
 
   function prospective() {
@@ -229,11 +217,19 @@
     fillCharts();
   }
 
-  const CHARTS = { comp: compChart, month: monthChart, conf: confChart, cal: calChart, ver: versionChart };
-  function fillCharts() {
-    document.querySelectorAll("#ax [data-chart]").forEach((el) => { const w = Math.max(260, Math.round(el.clientWidth)); el.innerHTML = CHARTS[el.dataset.chart](w); });
+  const CHARTS = { comp: compChart, month: monthChart, conf: confChart, ver: versionChart };
+  // every chart is drawn for the room it has, and again whenever that changes: another window size, a folded card
+  // opened, or the page coming into view (Accuracy clicked while the app was still starting: the charts had no width
+  // yet, were drawn tiny and then stretched over the whole screen)
+  function drawChart(el) {
+    const w = Math.round(el.clientWidth); if (!w || +el.dataset.w === w) return;
+    el.dataset.w = w; el.innerHTML = CHARTS[el.dataset.chart](Math.max(260, w));
   }
-  let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if ($("#ax")) fillCharts(); }, 150); });
+  const room = new ResizeObserver((seen) => seen.forEach((r) => drawChart(r.target)));
+  function fillCharts() {
+    room.disconnect();
+    document.querySelectorAll("#ax [data-chart]").forEach((el) => { drawChart(el); room.observe(el); });
+  }
 
   // Batch 18D: built once, then kept current. web/app.js sends "crease:data-changed" after a save, a result entered or
   // corrected, a delete, practice marks, restores, model checks and retrains; only the figures that change are read
@@ -251,7 +247,7 @@
     const got = await Promise.allSettled(keys.map((k) => get(URLS[k])));
     let fresh = false;
     got.forEach((g, i) => { const k = keys[i]; if (gen[k] !== mine[k]) return;  // a newer read is on its way
-      if (g.status === "fulfilled") { data[k] = g.value; fresh = true; } else if (!data[k] || !Object.keys(data[k]).length) data[k] = {}; });
+      if (g.status === "fulfilled") { data[k] = "AHD".includes(k) ? exact(g.value) : g.value; fresh = true; } else if (!data[k] || !Object.keys(data[k]).length) data[k] = {}; });
     ({ A, H, D, P, RW } = data);
     return fresh;
   }
@@ -278,10 +274,10 @@
   const onAccuracy = () => { if (location.hash === "#accuracy") mount(); };
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("#ax [data-xsrc],#ax [data-xcomp],#ax [data-xcal],#ax [data-xkind],#ax [data-xtst],#ax [data-xsort],#ax [data-xwhich],#ax [data-xold]"); if (!t) return;
+    const t = e.target.closest("#ax [data-xsrc],#ax [data-xcomp],#ax [data-xmonth],#ax [data-xcal],#ax [data-xkind],#ax [data-xtst],#ax [data-xsort],#ax [data-xwhich],#ax [data-xold]"); if (!t) return;
     const d = t.dataset;
     if (d.xold !== undefined) { const body = $("#acc-body"); body.hidden = !body.hidden; t.textContent = body.hidden ? "Show the full report" : "Hide the full report"; t.setAttribute("aria-expanded", String(!body.hidden)); return; }
-    if (d.xsrc) S.src = d.xsrc; else if (d.xcomp) S.comp = d.xcomp; else if (d.xcal) S.calStage = d.xcal;
+    if (d.xsrc) S.src = d.xsrc; else if (d.xcomp) S.comp = d.xcomp; else if (d.xmonth) S.mWhich = d.xmonth; else if (d.xcal) S.calStage = d.xcal;
     else if (d.xkind) S.tKind = d.xkind; else if (d.xtst) S.tStage = d.xtst; else if (d.xwhich) S.tWhich = d.xwhich; else if (d.xsort) S.tSort = d.xsort;
     const y = scrollY; draw(); scrollTo(0, y);
   });

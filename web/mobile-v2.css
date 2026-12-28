@@ -1,7 +1,7 @@
 /* New phone layout, step 1. Everything here needs html.m2 (phone width and the switch on), except the switch itself and
    the parts that must stay hidden while it is off. */
 .m2-more, .m2-switch { display: none; }
-html.m-phone .m2-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 14px; padding: 16px; }
+html.m-phone .m2-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 14px 0; padding: 16px; }
 html.m-phone .footer > .m2-switch { margin: 0 0 18px; }
 .m2-switch h2 { margin: 0; } .m2-switch p { margin: 4px 0 0; }
 .m2-toggle { position: relative; flex: none; width: 60px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; }
@@ -107,7 +107,7 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   .m2-live .m2-l-new:not([hidden]) { display: block; width: 100%; min-height: 48px; margin-top: 12px; border-radius: 14px; background: #e6bd55; color: #1d1d1a; font-weight: 700; }
   .m2-l-note { font-size: .8125rem; line-height: 1.4; color: var(--muted); }
   .m2-balls { min-height: 30px; align-items: center; } .m2-balls small { color: var(--muted); font-size: .8125rem; }
-  .m2-balls > span:not(.sr-only) { display: grid; place-items: center; flex: 0 1 30px; height: 30px; border-radius: 50%; background: var(--surface-2); font: 600 .8125rem/1 var(--font); } .m2-balls .b { background: #dcb04a !important; color: #1d1d1a; } .m2-balls .w { background: #b3261e !important; color: #fff; }
+  .m2-balls > span:not(.sr-only) { display: grid; place-items: center; flex: 0 1 30px; height: 30px; border-radius: 50%; background: var(--surface-2); font: 600 .8125rem/1 var(--font); } .m2-balls > span.long:not(.sr-only) { flex: 0 0 auto; padding: 0 8px; border-radius: 15px; font-size: .75rem; } .m2-balls .b { background: #dcb04a !important; color: #1d1d1a; } .m2-balls .w { background: #b3261e !important; color: #fff; }
 
   /* the app's own ball buttons, two rows of six */
   html.m2-chase #predict-form #chase-step > .ball-pad { position: relative; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 0; }
@@ -134,7 +134,7 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   html.m2-pred .m-modes button { align-items: center; justify-content: center; min-height: 44px; padding: 4px; border: 0; border-radius: 12px; background: none; text-align: center; } html.m2-pred .m-modes button.active { background: var(--gold); }
   html.m2-pred .m-modes b { font: 600 .8125rem/1.15 var(--font); text-transform: none; letter-spacing: 0; } html.m2-pred .m-modes small { display: none; }
   html.m2-pred .m-phead { display: flex; align-items: center; gap: 12px; padding: 2px 4px; scroll-margin-top: 84px; } html.m2-pred .m-step-title { display: none; } html.m2-pred .m-step-no { flex: none; margin: 0; letter-spacing: 0; text-transform: none; font-weight: 600; } html.m2-pred .m-progress { flex: 1; }
-  html.m2-pred #predict-form :is(.m-next, #predict-btn, #form-error), html.m2-pred #predict-form > :is(.m2-setup, .m2-watch, #mw-panel) { display: none !important; }
+  html.m2-pred #predict-form :is(.m-next, #predict-btn, #preview-btn, #form-error), html.m2-pred #predict-form > :is(.m2-setup, .m2-watch, #mw-panel) { display: none !important; }
   html.m2-pred:not(.m2-res) :is(#result-panel, #xp) { display: none; }
   html.m2-pred #predict-form .step.m-closed { padding: 8px 12px; } html.m2-pred #predict-form .step.m-closed .step-head { flex-wrap: nowrap; align-items: center; min-height: 40px; }
   html.m2-pred #predict-form .step.m-closed :is(h2, .step-num) { flex: none; } html.m2-pred #predict-form .step.m-closed h2 { font-size: 1.0625rem; } html.m2-pred #predict-form .step.m-closed .step-note { display: none; } html.m2-pred #predict-form .step.m-closed .m-sum { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
@@ -197,6 +197,9 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   html.m2 .xi-picked { padding: 0; border: 0; background: none; box-shadow: none; } html.m2 .xp-head { display: none; } html.m2 :is(.xp-how, .xp-bal) { font-size: .8125rem; margin-top: 0; }
   html.m2 .xp-list li { min-height: 52px; padding: 2px 0; font-size: .9375rem; } html.m2 .xp-list li .xp-role { display: none; }
   html.m2 .impact-row { margin: 0 0 12px; }
+  /* neither team opened yet: the two lines, and nothing else */
+  html.m2 #xi-step:not(.xi-open) .m2-xi { display: none; } html.m2 #xi-step:not(.xi-open) .xi-grid > .xi-col { display: block !important; } html.m2 #xi-step:not(.xi-open) .xi-col > .xi-bar { display: flex !important; }
+  html.m2 #xi-step:not(.xi-open) .xi-col > :not(.xi-bar) { display: none !important; }
   /* the sheet */
   .m2-xs header small { color: var(--muted); font-size: .8125rem; } .m2-xs:not([data-kind=""]) .m2-list, .m2-xs[data-kind=""] :is(.m2-xs-slot, .m2-xs-done) { display: none; } .m2-xs .m2-in { box-sizing: border-box; }
   .m2-xs-slot > * { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; } .m2-xs-slot > * > :is(.xr-head, .sg-head) { display: none; }

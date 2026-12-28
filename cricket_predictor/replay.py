@@ -13,10 +13,12 @@ The tables are read once, on the first replay request (a few seconds), then kept
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
-from . import chase_model, kalman, ml_model
+from . import chase_fade, chase_model, ipl_models, kalman, ml_model
 from .ml_features import add_chase_derived, add_derived
 from .once import locked_cache
 
@@ -57,7 +59,9 @@ def _tables() -> dict[str, Any] | None:
     except (OSError, EOFError, ValueError):  # half-written file (an update is running): no replays for now
         return None
     if "is_league" in first:
-        first = first[first["is_league"] == 0]
+        first = first[first["is_league"] == 0].copy()
+    first = ipl_models.raise_rows(first)  # IPL grounds: the average the IPL's models learned with
+    chase = ipl_models.raise_rows(chase) if chase is not None else None
     # kept as two sorted tables with each match's row range (a dict of every row would cost hundreds of MB)
     first = first.sort_values(["match_id", "balls"]).reset_index(drop=True)
     from . import player_ratings  # the win model's player-rating inputs for every past match
@@ -120,6 +124,17 @@ def _all_probs(table, ratings: dict[Any, tuple[float, float]], derive, predict) 
     return out
 
 
+def _as_shown(first: list[float], chase: list[float], balls: list[int], max_balls: int) -> tuple[list[float], list[float]]:
+    """One match's chances for the side batting first, as Predict and Live chase show them: at the innings break the
+    average of the two models, and in the chase what is left of that average (chase_fade.py). Until 28 Dec 2026 Replay
+    showed each model on its own, so the number jumped at the break (LSG v CSK, 10 May 2026: 52% to 66%, no ball bowled)."""
+    if not first or not chase or balls[0] != 0:
+        return first, chase
+    both = (first[-1] + chase[0]) / 2
+    gap = chase_fade.distance({"chasing_pct": 100 * (1 - both), "chase_model": 100 * (1 - chase[0])})
+    return [*first[:-1], both], [both, *(1 - chase_fade.carry(100 * (1 - p), gap, b, max_balls) / 100 for p, b in zip(chase[1:], balls[1:]))]
+
+
 def _add_metrics(first, chase, first_span, chase_span, ratings, index: list[dict[str, Any]]) -> None:
     """Headline numbers for each match (for the Replay page's lists): was it an upset, did the model have the wrong
     side at the innings break, how low did the winner go, how close was it late on. Needs the models; if they aren't
@@ -129,24 +144,27 @@ def _add_metrics(first, chase, first_span, chase_span, ratings, index: list[dict
             return
         p_first = _all_probs(first, ratings, add_derived, ml_model.predict_probability)
         p_chase: list[float] = []
-        if chase is not None and len(chase) and chase_model.is_available():
+        balls = [int(b) for b in chase["balls"]] if chase is not None and len(chase) else []
+        if balls and chase_model.is_available():
             p_chase = [1.0 - p for p in _all_probs(chase, ratings, add_chase_derived, lambda rows: chase_model._probabilities(rows, held_out=True)[0])]
     except Exception:  # noqa: BLE001 - the lists are an extra; the replay itself doesn't depend on them
         return
     for m in index:
         a, b = first_span[m["id"]]
-        series = p_first[a:b]
+        series = shown = p_first[a:b]
         late = series[-1]
         if p_chase and m["id"] in chase_span:
             c, d = chase_span[m["id"]]
-            series = series + p_chase[c:d]
+            f, s = _as_shown(series, p_chase[c:d], balls[c:d], 300 if m["format"] == "odi" else 120)
+            series, shown = f + s, f
             late = p_chase[d - 1]
         won = bool(m["bat_won"])
         mine = (lambda p: p) if won else (lambda p: 1.0 - p)  # the eventual winner's chance
-        pre, brk = p_first[a], p_first[b - 1]
+        pre, brk, seen = p_first[a], p_first[b - 1], shown[-1]  # brk: the first-innings model alone (the accuracy tables)
         m["m"] = {
             "upset": (pre >= 0.5) != won, "fav": round(max(pre, 1 - pre) * 100, 1),
             "brk_wrong": (brk >= 0.5) != won, "brk_conf": round(max(brk, 1 - brk) * 100, 1),
+            "seen_wrong": (seen >= 0.5) != won, "seen_conf": round(max(seen, 1 - seen) * 100, 1),  # as the match shows it
             "low": round(min(mine(p) for p in series) * 100, 1), "late": round(mine(late) * 100, 1),
         }
 
@@ -156,12 +174,19 @@ SORTS = {
 }
 
 
+def break_call(m: dict[str, Any]) -> tuple[bool, float]:
+    """(was it wrong, how sure in %) for one match's innings-break call as Replay shows it: the average of the two
+    models, like Predict. A list saved before 28 Dec 2026 only has the first-innings model's own call."""
+    x = m["m"]
+    return x.get("seen_wrong", x["brk_wrong"]), float(x.get("seen_conf", x["brk_conf"]))
+
+
 def _sorted(matches: list[dict[str, Any]], sort: str) -> list[dict[str, Any]]:
     have = [m for m in matches if m.get("m")]
     if sort == "upsets":
         return sorted((m for m in have if m["m"]["upset"]), key=lambda m: -m["m"]["fav"])
     if sort == "wrong":
-        return sorted((m for m in have if m["m"]["brk_wrong"]), key=lambda m: -m["m"]["brk_conf"])
+        return sorted((m for m in have if break_call(m)[0]), key=lambda m: -break_call(m)[1])
     if sort == "comebacks":
         return sorted((m for m in have if m["m"]["low"] < 25), key=lambda m: m["m"]["low"])
     if sort == "close":
@@ -169,19 +194,26 @@ def _sorted(matches: list[dict[str, Any]], sort: str) -> list[dict[str, Any]]:
     return matches
 
 
+def _whole(pct: float, chasing: bool) -> int:
+    """A side's % as a whole number by the page's rule (webapp.whole_pcts): the chasing side is rounded, the other side
+    gets the rest of 100."""
+    return int(pct + 0.5) if chasing else 100 - int(100 - pct + 0.5)
+
+
 def _note(m: dict[str, Any], sort: str) -> str:
     x = m.get("m")
     if not x:
         return ""
     winner, loser = (m["bat"], m["chase"]) if m["bat_won"] else (m["chase"], m["bat"])
+    won_chasing = not m["bat_won"]
     if sort == "upsets":
-        return f"{loser} were {x['fav']:.0f}% favourites before the first ball"
+        return f"{loser} were {_whole(x['fav'], not won_chasing)}% favourites before the first ball"
     if sort == "wrong":
-        return f"The model had {loser} at {x['brk_conf']:.0f}% at the innings break"
+        return f"The model had {loser} at {_whole(break_call(m)[1], not won_chasing)}% at the innings break"
     if sort == "comebacks":
-        return f"{winner} were down to {x['low']:.0f}%"
+        return f"{winner} were down to {max(1, _whole(x['low'], won_chasing))}%"
     if sort == "close":
-        return f"{winner} were at {x['late']:.0f}% with an over to go"
+        return f"{winner} were at {min(99, max(1, _whole(x['late'], won_chasing)))}% with an over to go"
     return ""
 
 
@@ -223,9 +255,10 @@ def _rows_key() -> str:
         ch = CHASE_PATH.stat() if CHASE_PATH.exists() else None
         key = f"{st.st_size}-{int(st.st_mtime)}" + (f"-{ch.st_size}-{int(ch.st_mtime)}" if ch else "")
         from . import player_ratings
-        for model in (ml_model.MODEL_PATH, chase_model.MODEL_PATH, player_ratings.MATCHES_PATH):  # the lists use the models' answers
+        for model in (ml_model.MODEL_PATH, chase_model.MODEL_PATH, player_ratings.MATCHES_PATH,
+                      ipl_models.PAR_PATH, *ipl_models.MODELS.values()):  # the lists use the models' answers
             key += f"-{int(model.stat().st_mtime)}" if model.exists() else "-0"
-        return key + "-v2"
+        return key + f"-v5-{ipl_models.LEAN_KEY}"
     except OSError:
         return ""
 
@@ -363,6 +396,21 @@ def search(query: str = "", competition: str = "", limit: int = 40, sort: str = 
             "sorts": SORTS if has_lists else {}, "newest": newest}
 
 
+def from_link(url: str, teams: list[str] | None = None) -> dict[str, Any] | None:
+    """The past match an ESPNcricinfo link is about, by the match number in the link: Cricsheet, where this data comes
+    from, uses the same numbers. None for another site's link, or when the teams in the link are different ones."""
+    parts = urlparse(url if "://" in url else "https://" + url)
+    if not re.search(r"(^|\.)(espn)?cricinfo\.com$", (parts.hostname or "").lower()):
+        return None
+    index = _quick_index() or (_tables() or {}).get("index") or []
+    by_id = {str(m["id"]): m for m in index}
+    for number in reversed(re.findall(r"(?<!\d)\d{5,8}(?!\d)", parts.path)):  # the match comes after its series
+        m = by_id.get(number)
+        if m and (not teams or {ml_model._team_key(t) for t in teams} == {ml_model._team_key(m["bat"]), ml_model._team_key(m["chase"])}):
+            return {"id": number, "name": f"{m['bat']} v {m['chase']}", "date": m["date"], "venue": _venue_name(m["venue"]), "result": m.get("result")}
+    return None
+
+
 def _win_probs(rows: list[dict[str, Any]], rating: tuple[float, float]) -> list[float]:
     """Batting-first win chance for each first-innings row, exactly as the live win model would score it."""
     feats = []
@@ -392,6 +440,27 @@ def _overs(balls: int) -> str:
     return f"{balls // 6}.{balls % 6}" if balls % 6 else f"{balls // 6}"
 
 
+def forecasts(match_id: str) -> list[dict[str, Any]]:
+    """The first-innings score forecast of one past match: before the first ball and at three points of the innings.
+    Only for matches the forecast never learned from."""
+    from . import score_model
+    t = _tables()
+    mid = next((k for k in t["by_id"] if str(k) == str(match_id)), None) if t else None  # (the main app keeps numbers)
+    meta = t["by_id"][mid] if mid is not None else None
+    if not meta or meta["date"] < TEST_START:
+        return []
+    out, fam = [], meta["format"]
+    stops = (60, 150, 240) if fam == "odi" else (36, 60, 90)
+    for r in _rows(t["first"], t["first_span"].get(mid)):
+        balls, runs = (round(float(r[k])) for k in ("balls", "runs"))
+        if balls and balls not in stops:
+            continue
+        got = score_model.past(r)
+        if got:
+            out.append({**got, "stage": "mid_innings" if balls else "pre_match", "score": f"{runs}/{int(r['wickets'])}", "balls": balls})
+    return out
+
+
 def replay(match_id: Any) -> dict[str, Any]:
     t = _tables()
     if not t:
@@ -410,16 +479,19 @@ def replay(match_id: Any) -> dict[str, Any]:
     max_balls = 300 if meta["format"] == "odi" else 120
 
     points: list[dict[str, Any]] = []
-    for r, p in zip(first, _win_probs(first, rating)):
+    p_first = [float(p) for p in _win_probs(first, rating)]
+    p_chase = [1 - float(p) for p in _chase_probs(chase, rating)] if chase and chase_model.is_available() else []
+    p_first, p_chase = _as_shown(p_first, p_chase, [int(r["balls"]) for r in chase], max_balls)
+    for r, p in zip(first, p_first):
         points.append({"inn": 1, "balls": int(r["balls"]), "over": _overs(int(r["balls"])), "runs": int(r["runs"]),
                        "wickets": int(r["wickets"]), "p": round(p * 100, 1)})
     target = int(chase[0]["target"]) if chase else meta["total"] + 1
-    if chase and chase_model.is_available():
-        for r, p in zip(chase, _chase_probs(chase, rating)):
-            if int(r["balls"]) == 0 and points:  # the innings break is one moment: keep the chase model's view of it
+    if p_chase:
+        for r, p in zip(chase, p_chase):
+            if int(r["balls"]) == 0 and points:  # the innings break is one moment, with one number
                 points[-1]["break"] = True
             points.append({"inn": 2, "balls": int(r["balls"]), "over": _overs(int(r["balls"])), "runs": int(r["runs"]),
-                           "wickets": int(r["wickets"]), "p": round((1 - p) * 100, 1), "need": max(0, target - int(r["runs"])),
+                           "wickets": int(r["wickets"]), "p": round(p * 100, 1), "need": max(0, target - int(r["runs"])),
                            "balls_left": max(0, max_balls - int(r["balls"]))})
     # the result itself is the last point
     points.append({"inn": 2 if chase else 1, "balls": None, "over": "end", "runs": None, "wickets": None,
@@ -431,7 +503,7 @@ def replay(match_id: Any) -> dict[str, Any]:
         same = prev is not None and prev["inn"] == pt["inn"] and pt.get("runs") is not None and prev.get("runs") is not None
         pt["d_runs"] = pt["runs"] - prev["runs"] if same else 0
         pt["d_wkts"] = pt["wickets"] - prev["wickets"] if same else 0
-        # the first point of the chase is the same moment as the innings break (two models' views of it): no "swing"
+        # the first point of the chase is the same moment as the innings break: no "swing"
         pt["swing"] = round(pt["p"] - prev["p"], 1) if prev is not None and not (pt["inn"] == 2 and pt.get("balls") == 0) else 0.0
 
     winner = meta["bat"] if meta["bat_won"] else meta["chase"]
@@ -441,7 +513,7 @@ def replay(match_id: Any) -> dict[str, Any]:
             continue
         side = meta["bat"] if pt["inn"] == 1 else meta["chase"]
         gained = meta["bat"] if pt["swing"] > 0 else meta["chase"]
-        what = f"{pt['d_runs']} runs" + (f", {pt['d_wkts']} wicket{'s' if pt['d_wkts'] != 1 else ''}" if pt["d_wkts"] else "")
+        what = f"{pt['d_runs']} run{'' if pt['d_runs'] == 1 else 's'}" + (f", {pt['d_wkts']} wicket{'s' if pt['d_wkts'] != 1 else ''}" if pt["d_wkts"] else "")
         turning.append({"index": i, "inn": pt["inn"], "over": pt["over"], "swing": pt["swing"], "to": gained,
                         "text": f"{side} {pt['runs']}/{pt['wickets']} after {pt['over']} over{'' if str(pt['over']) == '1' else 's'} ({what} in the over)"})
     turning.sort(key=lambda x: x["index"])

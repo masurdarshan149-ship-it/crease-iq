@@ -274,5 +274,29 @@
   "accuracy_ipl_innings_break": 0.6929,
   "log_loss": 0.4979,
   "formula_accuracy_all_states": 0.5911
+ },
+ {
+  "trained_at": "2026-12-28 09:35",
+  "label": "December matches, retired hurt no longer a wicket",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-11-29",
+  "test_matches": 1313,
+  "accuracy_all_states": 0.743,
+  "accuracy_innings_break": 0.7876,
+  "accuracy_ipl_innings_break": 0.6857,
+  "log_loss": 0.4979,
+  "formula_accuracy_all_states": 0.5912
+ },
+ {
+  "trained_at": "2026-12-28 09:50",
+  "label": "December matches, retired hurt no longer a wicket",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-11-29",
+  "test_matches": 1313,
+  "accuracy_all_states": 0.7429,
+  "accuracy_innings_break": 0.7879,
+  "accuracy_ipl_innings_break": 0.6857,
+  "log_loss": 0.4979,
+  "formula_accuracy_all_states": 0.5912
  }
 ]

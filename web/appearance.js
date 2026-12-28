@@ -128,7 +128,7 @@
   .lx-fab span { font-weight: 800; }
   @media (max-width: 760px) { .footer > .lx-fab { position: static; min-height: 44px; margin: 0 0 14px; box-shadow: none; } .lx-panel { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100vh - 160px); } }
   .lx-panel { position: fixed; left: 16px; bottom: 64px; z-index: 8800; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow: auto; padding: 14px 16px 16px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface-solid, var(--card)); color: var(--text); box-shadow: var(--shadow-lg); }
-  .lx-head { display: flex; justify-content: space-between; align-items: center; } .lx-head h2 { margin: 0; } .lx-panel .lx-head h2 { font-size: 1.05rem; } .lx-head h2 small { margin-left: 6px; }
+  .lx-head { display: flex; justify-content: space-between; align-items: center; } .lx-head h2 { margin: 0; } .lx-panel .lx-head h2 { font-size: 1.05rem; } .lx-head h2 small { margin-left: 6px; } @media (max-width: 640px) { .lx-head h2 small { display: block; margin: 3px 0 0; } }
   .lx-section { margin-top: 16px; padding: 18px 20px 20px; } .lx-section .lx-styles { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .lx-section .lx-go, .lx-section .lx-reset { width: auto; padding: 9px 18px; margin-right: 8px; } .lx-section .lx-res { max-width: 640px; } .lx-head h2 small { font-family: var(--font); letter-spacing: 0; color: var(--muted); font-weight: 400; font-size: .8rem; }
   .lx-x { border: 0; background: none; color: var(--muted); font-size: 1.5rem; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 8px; }

@@ -36,7 +36,7 @@ from .ml_features import (
     competition_group,
 )
 from .models import MatchContext
-from . import kalman, player_ratings
+from . import ipl_models, kalman, player_ratings
 from .once import locked_cache
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -529,11 +529,13 @@ def venue_average(venue_name: str, city: str, fam: str, team_type: str, key: str
     store = loaded["store"]
     table = store.get("venue_recent", {}).get(group, {})
     keys = [key] if key else preset_venue_key(venue_name, city)
-    candidates = [table[k] for k in keys if k in table]
+    candidates = [(k, table[k]) for k in keys if k in table]
+    ipl = group == "t20|club" and ipl_models.ready()  # the IPL's averages keep up with its scoring (ipl_models.py)
     if candidates:
-        best = max(candidates, key=lambda c: (c.get("n", 0), c.get("last", "")))
-        return {"avg": best["avg"], "n": best["n"], "last": best.get("last")}
-    fallback = store.get("group_recent", {}).get(group)
+        name, best = max(candidates, key=lambda c: (c[1].get("n", 0), c[1].get("last", "")))
+        return {"avg": ipl_models.ground(name) if ipl else best["avg"], "n": best["n"], "last": best.get("last"),
+                **({"raised": True} if ipl else {"raw": best.get("raw_mean")})}
+    fallback = ipl_models.ground(None) if ipl else store.get("group_recent", {}).get(group)
     return {"avg": fallback, "n": 0, "last": None} if fallback else None
 
 
@@ -689,7 +691,8 @@ def predict_probability(rows: list[dict[str, Any]]) -> list[float]:
     loaded = _load()
     if not loaded:
         raise RuntimeError("ML model not available")
-    return _bundle_probability(loaded["bundle"], rows)
+    # IPL rows go to the IPL's own copy (ipl_models.py); T20 internationals and ODIs keep this one
+    return ipl_models.answer("win", loaded["bundle"], rows, add_derived, _bundle_probability)
 
 
 CHALLENGER_PATH = ROOT / "data" / "ml" / "challenger" / "win_model.joblib"  # a trial model, scored alongside (never shown)

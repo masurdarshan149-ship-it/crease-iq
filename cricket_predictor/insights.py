@@ -82,7 +82,8 @@ def edge(stats: dict[str, Any], fam: str) -> str:
     avg = stats["average"]
     if sr >= fast and (stats["outs"] == 0 or (avg or 0) >= 30):
         return "batter"
-    if (stats["outs"] >= 2 and ((avg or 99) < 20 or sr < slow)) or (stats["outs"] >= 1 and sr < slow and stats["balls"] >= 12):
+    # (138 off 63 balls, out 7 times: the batter scores fast and gets out, so nobody is on top)
+    if (stats["outs"] >= 2 and (((avg or 99) < 20 and sr < fast) or sr < slow)) or (stats["outs"] >= 1 and sr < slow and stats["balls"] >= 12):
         return "bowler"
     return "even"
 

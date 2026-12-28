@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import last_over, ml_model
+from . import ipl_models, last_over, ml_model
 from .ml_features import FORMAT_MAX_BALLS, add_chase_derived, app_lineup, app_lineup_known, crease_set, expected_set
 from .models import MatchContext
 from . import player_ratings
@@ -62,10 +62,16 @@ def is_available() -> bool:
 
 def _probabilities(rows: list[dict[str, Any]], held_out: bool = False) -> tuple[list[float], list[float]]:
     """Chasing side's chance for each row. held_out=True uses the copy that never saw 2025 on (accuracy figures, Replay)."""
+    held_out = held_out or _HELD_OUT.get()  # (held_out_for: re-scoring a match the live copy learned from)
+    # IPL rows go to the IPL's own copy (ipl_models.py); T20 internationals and ODIs keep the shared one
+    pairs = ipl_models.answer("chase", _load(), rows, add_chase_derived, lambda model, part: _score(model, part, held_out))
+    return [p for p, _ in pairs], [s for _, s in pairs]
+
+
+def _score(loaded: dict[str, Any], rows: list[dict[str, Any]], held_out: bool) -> list[tuple[float, float]]:
+    """(the model's chance, the simple model's chance) for each row, from one set of models."""
     import pandas as pd
 
-    loaded = _load()
-    held_out = held_out or _HELD_OUT.get()  # (held_out_for: re-scoring a match the live copy learned from)
     bundle = {**loaded, **loaded["held_out"]} if held_out and loaded.get("held_out") else loaded
     X = pd.DataFrame(rows)
     full = X[bundle["features"]]
@@ -77,12 +83,12 @@ def _probabilities(rows: list[dict[str, Any]], held_out: bool = False) -> tuple[
     else:  # runs still needed, beyond par for the balls left: see ml_model.FAR_PAR (these chances are the chasing side's)
         beyond = [0.0 if r["is_odi"] else r["target"] - r["runs"] - r["venue_avg"] * (1 - r["balls"] / 120) for r in rows]
         probs = [1 - ml_model.average_models(1 - t, 1 - p, b) for t, p, b in zip(gbm, lr, beyond)]
-    # the last six balls: the model only saw scores at the end of an over (see last_over.py)
+    # the last 12 balls: the model only saw scores at the end of an over (see last_over.py)
     probs = [last_over.mix(float(p), r["target"] - r["runs"], (300 if r["is_odi"] else 120) - r["balls"], r.get("wickets", 0), bool(r["is_odi"]))
              for p, r in zip(probs, rows)]
     simple = bundle["simple"].predict_proba(X[bundle["simple_features"]])[:, 1]
     clip = lambda p: float(min(0.995, max(0.005, p)))  # noqa: E731
-    return [clip(p) for p in probs], [clip(p) for p in simple]
+    return [(clip(p), clip(s)) for p, s in zip(probs, simple)]
 
 
 def balls_from_overs(overs: float, max_balls: int) -> int:
@@ -117,6 +123,12 @@ def _row(first: dict[str, Any], target: int, runs: int, wickets: int, balls: int
     return add_chase_derived(row)
 
 
+def out_of_reach(need: int, balls_left: int) -> bool:
+    """More than a six off every ball still needed. In the main app's data that came up 2,250 times (1,502 men's IPL, T20I and
+    ODI chases up to Nov 2026) and nobody ever won, so the page says 0%, not the 1% it keeps for a chase that can be won."""
+    return balls_left > 0 and need > 6 * balls_left
+
+
 def scenarios(context: MatchContext, target: int, runs: int, wickets: int, overs: float) -> dict[str, Any]:
     """'What they need': the chasing side's win chance after the next ball / next over, for different outcomes.
 
@@ -139,6 +151,8 @@ def scenarios(context: MatchContext, target: int, runs: int, wickets: int, overs
             return "fixed", 100.0
         if w >= 10 or b >= max_balls:
             return "fixed", 50.0 if r == target - 1 else 0.0
+        if out_of_reach(target - r, max_balls - b):
+            return "fixed", 0.0
         return "model", _row(first, target, r, w, b)
 
     cases: list[tuple[str, Any]] = []
@@ -207,7 +221,8 @@ def predict(context: MatchContext, target: int, runs: int, wickets: int, overs: 
     overall = (bundle.get("test_overall") or {}).get(bundle.get("chosen"), {})
     return {
         "status": "live",
-        "chase_pct": round(base * 100, 1),
+        "chase_pct": round(base * 100, 2),  # two decimals: the page rounds once, from the full number
+        **({"chase_pct": 0.0, "beyond": True} if out_of_reach(runs_needed, balls_left) else {}),
         "equation": equation,
         "simple_pct": round(simple[0] * 100, 1),
         "factors": {

@@ -96,7 +96,7 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
     const runs = +val("#c-runs-input") || 0, target = +val("#target-input") || 0, overs = val("#c-overs-input"), need = target - runs, left = Math.max(0, live.max - ballsOf(overs));
     say(".m2-l-runs", `${runs}/${val("#c-wickets-input") || 0}`); say(".m2-l-overs", `${overs} ov`); say(".m2-l-target b", String(target));
     c(".m2-l-need").innerHTML = need > 0 && left > 0 ? `Need <b>${need}</b> off <b>${left}</b> ball${left === 1 ? "" : "s"} <small>${(need / left * 6).toFixed(1)} an over${ballsOf(overs) ? ` · scoring at ${(runs / ballsOf(overs) * 6).toFixed(1)}` : ""}</small>` : "";
-    recent.innerHTML = !live.balls.length ? `<small>${left && need > 0 ? "Tap a button for every ball" : ""}</small>` : `<span class="sr-only">Last balls:</span>` + live.balls.slice(-9).map((b) => `<span class="${b === "W" ? "w" : b === "4" || b === "6" ? "b" : ""}">${{ 0: "•", wd: "Wd", nb: "Nb" }[b] || b}</span>`).join("");
+    recent.innerHTML = !live.balls.length ? `<small>${left && need > 0 ? "Tap a button for every ball" : ""}</small>` : `<span class="sr-only">Last balls:</span>` + live.balls.slice(-9).map((b) => `<span class="${window.ballInfo(b).wickets ? "w" : b === "4" || b === "6" ? "b" : ""}${window.ballInfo(b).label.length > 2 ? " long" : ""}">${window.ballInfo(b).label}</span>`).join("");
   };
   const waiting = (on) => card.classList.toggle("wait", on);
   const teamName = (sel) => { const s = $(sel); return s?.selectedOptions[0]?.textContent.trim() || ""; };
@@ -108,7 +108,7 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
     live.r = r; const on = r.status === "live", e = r.equation, ch = r.winner === r.chasing_team;
     if (on) live.max = e.balls_left + ballsOf(e.overs_text);
     card.classList.remove("none"); card.classList.toggle("over", !on); waiting(false); paintTeams(); paintScore(); c(".m2-l-new").hidden = on;
-    const p = Math.min(99, Math.max(1, Math.round(ch ? r.chase_pct : 100 - r.chase_pct))), chase = ch ? p : 100 - p;
+    const w = wholePct(r.chase_pct, on), chase = w.chase, p = ch ? chase : w.bat;
     say(".m2-l-who", on ? `${r.winner} ahead` : r.verdict); say(".m2-l-pct", on ? `${p}%` : "");
     const m = on && ($("#c-swing")?.textContent || "").match(/([▲▼]) ([\d.]+)/), sw2 = c(".m2-l-swing");
     say(".m2-l-swing", m ? `${m[1]} ${m[2]} for ${r.chasing_code}` : ""); sw2.classList.toggle("down", !!m && m[1] === "▼");
@@ -166,17 +166,19 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
     <button type="button" class="m2-b-edit">Change inputs</button><button type="button" class="m2-b-chase"></button></div>`);
   const sum = make("button", "m2-sum", "<span></span><i>Change</i>"); sum.type = "button"; form.prepend(sum); document.body.append(bar);
   const bq = (sel) => $(sel, bar), inRes = () => html.classList.contains("m2-res"), inPred = () => html.classList.contains("m2-pred");
-  const steps = () => [...form.querySelectorAll(".step")].filter((e) => !e.hidden && !e.classList.contains("m-off"));
+  const steps = () => [...form.querySelectorAll(".step")].filter((e) => !e.hidden), before = () => form.classList.contains("is-before");  // before = the match preview is the answer, no score yet
   const nameOf = (st) => st === steps()[0] ? HEAD.teams : st.contains($("#venue-input")) ? HEAD.venue : st.id === "first-step" ? HEAD.score : HEAD.xi;
   let first = null, pending = null, pendTimer = 0, dimTimer = 0;
+  const goText = () => (before() ? "Preview the match" : "Predict winner");
   const paintBar = () => {
     const v = steps(), i = Math.max(0, v.findIndex((e) => !e.classList.contains("m-closed"))), next = v[i + 1];
     bq(".m2-b-back").hidden = !i; bq(".m2-b-next").hidden = !next; if (next) bq(".m2-b-next").textContent = `Next: ${nameOf(next)}`;
+    if (!bar.classList.contains("busy")) bq(".m2-b-go").textContent = goText();
     const go = $('#flow-first [data-flow="start-chase"]'); bq(".m2-b-chase").hidden = !go; if (go) bq(".m2-b-chase").textContent = go.textContent.replace("→", "").trim();
   };
   const paintChance = () => {
     const b = bq(".m2-b-chance"); b.hidden = !first; if (!first) return;
-    const bat = first.batting_pct >= 50; b.children[0].textContent = bat ? first.batting_team : first.chasing_team; b.children[1].textContent = $("#first-hero .rh-pct") && !$("#result").hidden ? `${Math.round(bat ? first.batting_pct : 100 - first.batting_pct)}%` : "";
+    const bat = first.batting_pct >= 50; b.children[0].textContent = bat ? first.batting_team : first.chasing_team; b.children[1].textContent = $("#first-hero .rh-pct") && !$("#result").hidden ? `${wholePct(first.chasing_pct)[bat ? "bat" : "chase"]}%` : "";
   };
   const paintSum = () => {
     const balls = val("#overs-input"), runs = val("#runs-input"), before = !(+runs) && !(+val("#wickets-input")) && !(+balls);
@@ -189,7 +191,7 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
   };
   const hideRes = () => { if (!inRes()) return; html.classList.remove("m2-res"); paintBar(); top(); };
   const toSetup = () => { if (!inRes()) return; if (history.state?.m2r) history.back(); else hideRes(); };
-  const busy = (on) => { bar.classList.toggle("busy", on); bq(".m2-b-go").disabled = on; bq(".m2-b-go").textContent = on ? "Working…" : "Predict winner"; };
+  const busy = (on) => { bar.classList.toggle("busy", on); bq(".m2-b-go").disabled = on; bq(".m2-b-go").textContent = on ? "Working…" : goText(); };
   const want = (how) => { pending = how; clearTimeout(pendTimer); pendTimer = setTimeout(() => { pending = null; busy(false); }, 20000); };
   const dim = () => { if (!first) return; bar.classList.add("wait"); clearTimeout(dimTimer); dimTimer = setTimeout(() => bar.classList.remove("wait"), 2500); };
   document.addEventListener("crease:first-result", (e) => {
@@ -199,7 +201,7 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
   document.addEventListener("crease:result-cleared", () => { first = null; paintChance(); if (inRes()) { if (history.state?.m2r) history.replaceState(null, ""); hideRes(); } });
   document.addEventListener("crease:match-changed", dim);
   if (problem) new MutationObserver(() => { const m = bq("p"), t = problem.hidden ? "" : problem.textContent; m.hidden = !t; if (m.textContent !== t) m.textContent = t; if (t) { pending = null; busy(false); bar.classList.remove("wait"); first = null; paintChance(); } }).observe(problem, { attributes: true, childList: true });
-  form.addEventListener("submit", () => { if (inPred()) { want("tap"); busy(true); } }, true);
+  form.addEventListener("submit", () => { if (inPred() && !before()) { want("tap"); busy(true); } }, true);
   form.addEventListener("click", (e) => { if (pending === "open") pending = null; if (e.target.closest("[data-fball], [data-step], .quick-row button")) dim(); setTimeout(paintBar, 0); });
   document.addEventListener("click", (e) => {
     if (e.target.closest?.(".hist-open, .hu-open")) want("open");  // a saved prediction opens on its answer
@@ -208,9 +210,10 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
   const openAt = (d) => { const v = steps(), i = v.findIndex((e) => !e.classList.contains("m-closed")), t = v[i + d]; if (t) $(".step-head", t).click(); };
   bq(".m2-b-back").addEventListener("click", () => openAt(-1)); bq(".m2-b-next").addEventListener("click", () => openAt(1));
   // innings break with the score still at 0/0 after a full innings: ask for it, instead of predicting (and saving) a chase of 1
-  const noScore = () => !form.classList.contains("m-pre") && !(+val("#runs-input")) && !(+val("#wickets-input")) && +val("#overs-input") >= 20;
+  const noScore = () => !before() && !(+val("#runs-input")) && !(+val("#wickets-input")) && +val("#overs-input") >= 20;
   const ask = (t) => { const m = bq("p"); m.textContent = t; m.hidden = !t; };
   bq(".m2-b-go").addEventListener("click", () => {
+    if (before()) { ask(""); $("#preview-btn").click(); return; }
     if (!noScore()) { ask(""); $("#predict-btn").click(); return; }
     const st = $("#first-step"); if (st.classList.contains("m-closed")) $(".step-head", st).click();
     first = null; paintChance(); ask("Enter the first-innings score first."); $("#runs-input").focus({ preventScroll: true }); $("#runs-input").select();
@@ -303,6 +306,9 @@ if (matchMedia("(pointer: coarse)").matches) document.addEventListener("gestures
     if (xs.open) { if (!history.state?.m2x) xsGone(); } else if (sx?.open && !history.state?.m2q) sx.close();
   });
   if (history.state?.m2x || history.state?.m2q) history.replaceState(null, "");
+  // both teams are one line until one is opened (the app's own lines); leaving the step puts them back
+  xiStep.addEventListener("click", (e) => { const b = e.target.closest("[data-xi-bar]"); if (b && html.classList.contains("m2") && b.getAttribute("aria-expanded") === "true") showXI(b.dataset.xiBar); });
+  new MutationObserver(() => { if (html.classList.contains("m2") && xiStep.classList.contains("m-closed")) for (const b of xiStep.querySelectorAll('[data-xi-bar][aria-expanded="true"]')) b.click(); }).observe(xiStep, { attributes: true, attributeFilter: ["class"] });
   xtop.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.m2Side) showXI(b.dataset.m2Side, countOf(b.dataset.m2Side) === 11 ? xi.view : "pick"); else if (b.dataset.m2View) showXI(xi.side, b.dataset.m2View); else openXs();

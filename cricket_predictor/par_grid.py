@@ -16,7 +16,7 @@ import math
 import time
 from typing import Any
 
-from . import chase_model, ml_model
+from . import chase_fade, chase_model, ml_model
 from .ml_features import FORMAT_MAX_BALLS, add_derived, app_lineup, app_lineup_known, expected_set
 
 _CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -33,7 +33,8 @@ def _dew(prob_chase: float, shift: float) -> float:
 PAIRS = [("bat_xi_bat", "chase_xi_bat"), ("bat_xi_bowl_econ", "chase_xi_bowl_econ"), ("bat_xi_exp", "chase_xi_exp"),
          ("bat_xi_form_bat", "chase_xi_form_bat"), ("bat_xi_form_econ", "chase_xi_form_econ"),
          ("bat_xi_death_sr", "chase_xi_death_sr"), ("bat_xi_death_econ", "chase_xi_death_econ"),
-         ("prb_sr", "prc_sr"), ("prb_bpd", "prc_bpd"), ("prb_ec", "prc_ec"), ("prb_wk", "prc_wk")]  # player ratings
+         ("prb_sr", "prc_sr"), ("prb_bpd", "prc_bpd"), ("prb_ec", "prc_ec"), ("prb_wk", "prc_wk"),  # player ratings
+         *ml_model.V1_PAIRS]  # and the T20I model's own
 
 
 def _even(base: dict[str, Any]) -> dict[str, Any]:
@@ -124,11 +125,88 @@ def _crossings(cells: list[tuple[Any, list[int]]], row_of, predict, value_of) ->
     return out
 
 
-def first_innings(context: Any, wickets_shown: int = 9, dew: float = 0.0, even: bool = False) -> dict[str, Any] | None:
+def _in_order(found: dict[Any, float | None], last: int) -> dict[Any, float | None]:
+    """Par can't drop when a wicket falls or as the overs go by. The T20I models are a little uneven (1-3 runs the wrong
+    way in 2% of the women's table, 28 Dec 2026): neighbours in the wrong order share their average. last: the end of the
+    innings, which keeps its own number."""
+    for balls in {b for b, _ in found}:
+        groups: list[list[Any]] = []  # [sum, wickets]
+        for w in sorted(w for b, w in found if b == balls and found[(b, w)] is not None):
+            groups.append([found[(balls, w)], [w]])
+            while len(groups) > 1 and groups[-2][0] / len(groups[-2][1]) > groups[-1][0] / len(groups[-1][1]):
+                total, ws = groups.pop()
+                groups[-1][0] += total
+                groups[-1][1] += ws
+        for total, ws in groups:
+            for w in ws:
+                found[(balls, w)] = total / len(ws)
+    for w in {w for _, w in found}:
+        high = 0.0
+        for balls in sorted(b for b, k in found if k == w and b < last and found[(b, k)] is not None):
+            high = found[(balls, w)] = max(high, found[(balls, w)])
+    return found
+
+
+# The slowest starts real teams make: the share of the target (batting first: of the ground's average) on the board after
+# each tenth of the innings. About 1 innings in 30 is slower. The same curve fits T20s, ODIs and The Hundred, men and
+# women, both innings (about 9,000 innings, measured 28 Dec 2026).
+SLOW_START = (0.0, 0.03, 0.08, 0.14, 0.20, 0.27, 0.34, 0.41, 0.48, 0.55)
+ANY_SCORE = 0.55  # still above this on the slowest real score: "any score is ahead", shown as 0
+
+
+def slow_start(balls: int, max_balls: int, total: float) -> int:
+    at = min(9.0, 10 * balls / max_balls)
+    k = min(8, int(at))
+    return round(total * (SLOW_START[k] + (SLOW_START[k + 1] - SLOW_START[k]) * (at - k)))
+
+
+def _real_starts(found: dict[Any, float | None], max_balls: int, total: float, chance) -> tuple[dict[Any, float | None], dict[str, Any]]:
+    """Par never goes below the slowest scores real teams make. The model has hardly seen slower ones, so its 50/50
+    point there is a guess: a par chasing 176 was 1 run after 4 overs (28 Dec 2026). Where the batting side is still clearly
+    ahead on the slowest real score there is no par (0 = any score is ahead); otherwise par is that score. The win % is
+    not touched. chance([(cell, runs)]) gives the batting side's chance. Also returns that score for every point, and
+    "raw": the model's own 50/50 point where par was changed, for a side that really is slower (17/0 after 8 overs is not on par)."""
+    slow = {b: slow_start(b, max_balls, total) for b in sorted({b for b, _ in found if b < max_balls})}
+    low = sorted(key for key, x in found.items() if x is not None and key[0] in slow and x < slow[key[0]])
+    raw: dict[str, dict[str, int]] = {}
+    ahead = dict(zip(low, chance([(key, slow[key[0]]) for key in low]))) if low else {}
+    for balls, w in low:
+        raw.setdefault(str(balls), {})[str(w)] = round(found[(balls, w)])
+        free = ahead[(balls, w)] >= ANY_SCORE and all(found.get((balls, k)) in (0.0, None) for k in range(w))
+        found[(balls, w)] = 0.0 if free else float(slow[balls])
+    return found, {"slow": {str(b): s for b, s in slow.items()}, "raw": raw}
+
+
+def _at_the_end(base: dict[str, Any], fam: str, max_balls: int, par: float, wickets: int, dew: float, settle, predict) -> dict[str, int | None]:
+    """The 50/50 total once all the overs are gone, by wickets down. The win % shown then is the average of this model and
+    the chase model before its first ball (webapp.predict), so the total comes from that same average. settle(average):
+    the chasing side's chance as the app shows it."""
+    totals = list(range(int(par * 0.5), int(par * 1.9), 4))
+    fresh = {k: v for k, v in base.items() if k not in ("_chase_known",)}  # nobody is in yet
+    chase_p = [_dew(p, dew) for p in chase_model._probabilities([chase_model._row(fresh, r + 1, 0, 0, 0) for r in totals])[0]]
+    rows = []
+    for w in range(wickets + 1):
+        extra = _lineup(base, w, max_balls, fam)
+        rows += [{**_first_variant(base, r, w, max_balls, max_balls, fam), **extra} for r in totals]
+    first_p = [_dew(1 - p, dew) for p in predict(rows)]
+    out: dict[str, int | None] = {}
+    for w in range(wickets + 1):
+        mine = first_p[w * len(totals):(w + 1) * len(totals)]
+        x = _crossing(totals, [1 - settle((a + b) / 2 * 100) / 100 for a, b in zip(mine, chase_p)], want_high=True)
+        out[str(w)] = round(x) if x is not None else None
+    return out
+
+
+def first_innings(context: Any, wickets_shown: int = 9, dew: float = 0.0, even: bool = False, settle=lambda pct: pct) -> dict[str, Any] | None:
     built = ml_model.build_features(context)
     if built is None:
         return None
     base, _ = built
+    predict = ml_model.predict_probability
+    trial = ml_model._challenger_row(context, built) if ml_model.trial_applies(base) else None
+    if trial:  # men's T20 internationals: the win % on the page comes from the T20I model, so this table does too
+        base = {**base, **trial[1]}
+        predict = lambda rows: ml_model._bundle_probability(trial[0], rows)  # noqa: E731
     if even:
         base = _even(base)
     fam = context.format
@@ -148,14 +226,21 @@ def first_innings(context: Any, wickets_shown: int = 9, dew: float = 0.0, even: 
         row.update(extras[key])
         return row
 
-    found = _crossings(cells, row_of, ml_model.predict_probability, lambda key, p: 1 - _dew(1 - p, dew))
+    found = _crossings(cells, row_of, predict, lambda key, p: 1 - _dew(1 - p, dew))
     grid: dict[str, dict[str, int | None]] = {}
+    found, slow = _real_starts(_in_order(found, max_balls), max_balls, par, lambda cells: [
+        1 - _dew(1 - p, dew) for p in predict([
+            row_of(k, r) for k, r in cells])])
     for (balls, w), x in found.items():
         grid.setdefault(str(balls), {})[str(w)] = round(x) if x is not None else None
-    return {"kind": "first", "even": even, "format": fam, "max_balls": max_balls, "venue_par": round(par), "grid": grid}
+    if chase_model.is_available():
+        grid[str(max_balls)] = _at_the_end(base, fam, max_balls, par, wickets_shown, dew, settle, predict)
+    return {"kind": "first", "even": even, "format": fam, "max_balls": max_balls, "venue_par": round(par), "grid": grid, **slow}
 
 
-def chase(context: Any, target: int, wickets_shown: int = 9, dew: float = 0.0, even: bool = False) -> dict[str, Any] | None:
+def chase(context: Any, target: int, wickets_shown: int = 9, dew: float = 0.0, even: bool = False,
+          gap: float = 0.0) -> dict[str, Any] | None:
+    """gap: the innings-break average carried into the chase (chase_fade.py), so par matches the live number."""
     if not chase_model.is_available():
         return None
     built = ml_model.build_features(context)
@@ -178,11 +263,14 @@ def chase(context: Any, target: int, wickets_shown: int = 9, dew: float = 0.0, e
         return dew * max(0.0, 1 - balls / max_balls) ** 0.5  # fades through the chase, as in the app
 
     found = _crossings(cells, lambda key, runs: chase_model._row(first, target, runs, key[1], key[0]),
-                       lambda rows: chase_model._probabilities(rows)[0], lambda key, p: _dew(p, shift(key[0])))
+                       lambda rows: chase_model._probabilities(rows)[0], lambda key, p: chase_fade.carry(_dew(p, shift(key[0])) * 100, gap, key[0], max_balls) / 100)
     grid: dict[str, dict[str, int | None]] = {}
+    found, slow = _real_starts(_in_order(found, max_balls), max_balls, target, lambda cells: [
+        chase_fade.carry(_dew(p, shift(k[0])) * 100, gap, k[0], max_balls) / 100
+        for (k, _), p in zip(cells, chase_model._probabilities([chase_model._row(first, target, r, k[1], k[0]) for k, r in cells])[0])])
     for (balls, w), x in found.items():
         grid.setdefault(str(balls), {})[str(w)] = round(x) if x is not None else None
-    return {"kind": "chase", "even": even, "format": fam, "max_balls": max_balls, "target": target, "grid": grid}
+    return {"kind": "chase", "even": even, "format": fam, "max_balls": max_balls, "target": target, "grid": grid, **slow}
 
 
 _INFLIGHT: dict[str, Any] = {}

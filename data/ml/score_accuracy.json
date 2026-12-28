@@ -1,5 +1,5 @@
 {
- "trained_at": "2026-12-20 11:36",
+ "trained_at": "2026-12-28 09:54",
  "data_through": "2026-11-29",
  "test_period": "2025-01-01 to 2026-11-29",
  "test_innings": 1313,
@@ -10,8 +10,8 @@
     "within_10": 41.5,
     "within_20": 66.5,
     "states": 21951,
-    "coverage_80": 80.5,
-    "avg_width": 59.7
+    "coverage_80": 80.8,
+    "avg_width": 60.5
    },
    "current_rate": {
     "mae": 24.3,
@@ -28,12 +28,12 @@
   },
   "All ODI states": {
    "model": {
-    "mae": 32.0,
-    "within_10": 25.1,
+    "mae": 32.1,
+    "within_10": 25.0,
     "within_20": 44.2,
     "states": 9339,
-    "coverage_80": 79.7,
-    "avg_width": 111.7
+    "coverage_80": 79.8,
+    "avg_width": 112.8
    },
    "current_rate": {
     "mae": 49.7,
@@ -50,12 +50,12 @@
   },
   "T20 \u00b7 before the match": {
    "model": {
-    "mae": 31.6,
-    "within_10": 20.3,
-    "within_20": 39.3,
+    "mae": 31.7,
+    "within_10": 20.1,
+    "within_20": 38.3,
     "states": 1118,
-    "coverage_80": 75.8,
-    "avg_width": 97.9
+    "coverage_80": 77.3,
+    "avg_width": 100.2
    },
    "current_rate": {
     "mae": 35.7,
@@ -74,10 +74,10 @@
    "model": {
     "mae": 25.9,
     "within_10": 25.7,
-    "within_20": 47.5,
+    "within_20": 47.6,
     "states": 6702,
-    "coverage_80": 78.6,
-    "avg_width": 83.2
+    "coverage_80": 79.3,
+    "avg_width": 84.4
    },
    "current_rate": {
     "mae": 40.9,
@@ -94,12 +94,12 @@
   },
   "T20 \u00b7 overs 7\u201315": {
    "model": {
-    "mae": 15.8,
+    "mae": 15.7,
     "within_10": 40.6,
-    "within_20": 70.1,
+    "within_20": 70.3,
     "states": 9939,
-    "coverage_80": 80.6,
-    "avg_width": 53.5
+    "coverage_80": 80.8,
+    "avg_width": 54.2
    },
    "current_rate": {
     "mae": 18.7,
@@ -116,8 +116,8 @@
   },
   "T20 \u00b7 overs 16\u201319": {
    "model": {
-    "mae": 7.4,
-    "within_10": 74.6,
+    "mae": 7.3,
+    "within_10": 74.7,
     "within_20": 95.4,
     "states": 4192,
     "coverage_80": 84.4,
@@ -136,14 +136,36 @@
     "states": 4192
    }
   },
+  "ODI \u00b7 before the match": {
+   "model": {
+    "mae": 52.8,
+    "within_10": 10.8,
+    "within_20": 22.1,
+    "states": 195,
+    "coverage_80": 81.0,
+    "avg_width": 198.7
+   },
+   "current_rate": {
+    "mae": 53.9,
+    "within_10": 11.8,
+    "within_20": 22.1,
+    "states": 195
+   },
+   "venue_par": {
+    "mae": 53.9,
+    "within_10": 11.8,
+    "within_20": 22.1,
+    "states": 195
+   }
+  },
   "ODI \u00b7 overs 1\u201310": {
    "model": {
-    "mae": 48.9,
-    "within_10": 12.8,
+    "mae": 49.2,
+    "within_10": 12.7,
     "within_20": 24.1,
     "states": 1950,
-    "coverage_80": 80.6,
-    "avg_width": 176.5
+    "coverage_80": 81.2,
+    "avg_width": 179.2
    },
    "current_rate": {
     "mae": 86.8,
@@ -161,11 +183,11 @@
   "ODI \u00b7 overs 11\u201340": {
    "model": {
     "mae": 30.9,
-    "within_10": 21.5,
-    "within_20": 41.7,
+    "within_10": 21.8,
+    "within_20": 41.6,
     "states": 5743,
-    "coverage_80": 78.8,
-    "avg_width": 105.4
+    "coverage_80": 78.6,
+    "avg_width": 106.2
    },
    "current_rate": {
     "mae": 44.9,
@@ -183,11 +205,11 @@
   "ODI \u00b7 overs 41\u201349": {
    "model": {
     "mae": 11.1,
-    "within_10": 57.8,
-    "within_20": 84.1,
+    "within_10": 56.3,
+    "within_20": 84.4,
     "states": 1451,
-    "coverage_80": 82.0,
-    "avg_width": 38.1
+    "coverage_80": 82.4,
+    "avg_width": 38.3
    },
    "current_rate": {
     "mae": 18.4,
@@ -204,24 +226,24 @@
   }
  },
  "feature_importance": {
-  "balls_left_frac": 54.9,
-  "wickets": 14.1,
-  "venue_avg": 6.5,
-  "chase_xi_bowl_econ": 4.1,
-  "is_odi": 2.9,
+  "balls_left_frac": 56.2,
+  "wickets": 14.4,
+  "venue_avg": 6.2,
+  "chase_xi_bowl_econ": 3.8,
+  "is_odi": 3.1,
   "bat_next3": 2.7,
-  "runs": 2.6,
-  "elo_diff": 2.5,
-  "bat_xi_bat": 2.5,
-  "bat_xi_exp": 2.2,
-  "chase_xi_exp": 1.6,
-  "runs_vs_par": 1.2,
+  "runs": 2.7,
+  "bat_xi_bat": 2.3,
+  "elo_diff": 2.2,
+  "bat_xi_exp": 1.9,
+  "chase_xi_exp": 1.3,
+  "runs_vs_par": 1.1,
   "run_rate": 1.1,
   "bat_crease": 1.0,
-  "is_club": 0.1,
+  "is_club": 0.0,
   "is_ipl": 0.0
  },
- "widen": 1.14,
+ "widen": 1.16,
  "versions": [
   {
    "trained_at": "2026-11-07 18:00",
@@ -321,6 +343,33 @@
    "t20_mae": 18.1,
    "t20_crr_mae": 24.3,
    "t20_coverage": 80.5
+  },
+  {
+   "trained_at": "2026-12-26 18:23",
+   "label": "Forecast learns from every match (higher scoring since 2023)",
+   "data_through": "2026-11-29",
+   "test_innings": 1313,
+   "t20_mae": 18.1,
+   "t20_crr_mae": 24.3,
+   "t20_coverage": 80.5
+  },
+  {
+   "trained_at": "2026-12-28 09:39",
+   "label": "December matches, retired hurt no longer a wicket",
+   "data_through": "2026-11-29",
+   "test_innings": 1313,
+   "t20_mae": 18.1,
+   "t20_crr_mae": 24.3,
+   "t20_coverage": 80.5
+  },
+  {
+   "trained_at": "2026-12-28 09:54",
+   "label": "December matches, retired hurt no longer a wicket",
+   "data_through": "2026-11-29",
+   "test_innings": 1313,
+   "t20_mae": 18.1,
+   "t20_crr_mae": 24.3,
+   "t20_coverage": 80.8
   }
  ]
 }

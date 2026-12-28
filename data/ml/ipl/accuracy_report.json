@@ -1,0 +1,861 @@
+{
+ "toss": {
+  "All matches \u00b7 all years": {
+   "matches": 6751,
+   "toss_winner_won": 50.5,
+   "chose_to_bowl": 54.2,
+   "won_when_chose_bat": 48.4,
+   "won_when_chose_bowl": 52.2
+  },
+  "All matches \u00b7 since 2023": {
+   "matches": 2591,
+   "toss_winner_won": 50.8,
+   "chose_to_bowl": 58.2,
+   "won_when_chose_bat": 48.8,
+   "won_when_chose_bowl": 52.2
+  },
+  "IPL \u00b7 all years": {
+   "matches": 1201,
+   "toss_winner_won": 51.3,
+   "chose_to_bowl": 66.2,
+   "won_when_chose_bat": 45.6,
+   "won_when_chose_bowl": 54.2
+  },
+  "IPL \u00b7 since 2023": {
+   "matches": 281,
+   "toss_winner_won": 50.5,
+   "chose_to_bowl": 77.2,
+   "won_when_chose_bat": 45.3,
+   "won_when_chose_bowl": 52.1
+  },
+  "T20 internationals \u00b7 all years": {
+   "matches": 3338,
+   "toss_winner_won": 50.2,
+   "chose_to_bowl": 53.0,
+   "won_when_chose_bat": 49.2,
+   "won_when_chose_bowl": 51.1
+  },
+  "T20 internationals \u00b7 since 2023": {
+   "matches": 1872,
+   "toss_winner_won": 50.9,
+   "chose_to_bowl": 53.8,
+   "won_when_chose_bat": 49.1,
+   "won_when_chose_bowl": 52.5
+  },
+  "ODIs \u00b7 all years": {
+   "matches": 2212,
+   "toss_winner_won": 50.4,
+   "chose_to_bowl": 49.6,
+   "won_when_chose_bat": 48.4,
+   "won_when_chose_bowl": 52.5
+  },
+  "ODIs \u00b7 since 2023": {
+   "matches": 438,
+   "toss_winner_won": 50.5,
+   "chose_to_bowl": 64.8,
+   "won_when_chose_bat": 48.7,
+   "won_when_chose_bowl": 51.4
+  }
+ },
+ "trained_at": "2026-12-28 09:55",
+ "chosen": "ensemble_lr_lgbm",
+ "model_names": {
+  "original_formula": "Old formula",
+  "logistic_regression": "Logistic regression",
+  "lightgbm": "LightGBM",
+  "lightgbm_calibrated": "LightGBM (calibrated)",
+  "ensemble_lr_lgbm": "Ensemble (LR + LightGBM)"
+ },
+ "model_blurbs": {
+  "original_formula": "The original hand-tuned scoring formula. No learning from data.",
+  "logistic_regression": "A simple, smooth statistical model. Good at extrapolating to unusual scores.",
+  "lightgbm": "Gradient-boosted decision trees. Learns complex patterns, can flatten on rare inputs.",
+  "ensemble_lr_lgbm": "The average of logistic regression and LightGBM. Combines both strengths."
+ },
+ "shown_models": [
+  "original_formula",
+  "logistic_regression",
+  "lightgbm",
+  "ensemble_lr_lgbm"
+ ],
+ "data_through": "2026-11-29",
+ "test_period": "2025-01-01 to 2026-11-29",
+ "split": {
+  "train": {
+   "label": "before 2024-01-01",
+   "matches": 8531
+  },
+  "validation": {
+   "label": "2024",
+   "matches": 709
+  },
+  "test": {
+   "label": "2025-01-01 onward",
+   "matches": 1313
+  }
+ },
+ "test_match_counts": {
+  "All matches": 1313,
+  "IPL": 140,
+  "T20I \u00b7 full members": 167,
+  "T20I \u00b7 with associates": 811,
+  "ODI \u00b7 full members": 112,
+  "ODI \u00b7 with associates": 83
+ },
+ "overall": {
+  "original_formula": {
+   "accuracy": 0.5914,
+   "log_loss": 0.9518,
+   "brier": 0.3061,
+   "matches": 1313
+  },
+  "logistic_regression": {
+   "accuracy": 0.7401,
+   "log_loss": 0.5057,
+   "brier": 0.169,
+   "matches": 1313
+  },
+  "lightgbm": {
+   "accuracy": 0.7404,
+   "log_loss": 0.5001,
+   "brier": 0.1677,
+   "matches": 1313
+  },
+  "ensemble_lr_lgbm": {
+   "accuracy": 0.7427,
+   "log_loss": 0.4982,
+   "brier": 0.1665,
+   "matches": 1313
+  }
+ },
+ "stages": {
+  "pre_match": "Before the match",
+  "mid_innings": "During 1st innings",
+  "innings_break": "Innings break"
+ },
+ "by_competition": {
+  "All matches": {
+   "pre_match": {
+    "original_formula": {
+     "accuracy": 0.5194,
+     "log_loss": 1.4663,
+     "brier": 0.435,
+     "matches": 1313
+    },
+    "logistic_regression": {
+     "accuracy": 0.6885,
+     "log_loss": 0.5778,
+     "brier": 0.1975,
+     "matches": 1313
+    },
+    "lightgbm": {
+     "accuracy": 0.6824,
+     "log_loss": 0.5696,
+     "brier": 0.195,
+     "matches": 1313
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.6877,
+     "log_loss": 0.5697,
+     "brier": 0.1945,
+     "matches": 1313
+    }
+   },
+   "mid_innings": {
+    "original_formula": {
+     "accuracy": 0.5869,
+     "log_loss": 0.9481,
+     "brier": 0.3066,
+     "matches": 1312
+    },
+    "logistic_regression": {
+     "accuracy": 0.7403,
+     "log_loss": 0.5055,
+     "brier": 0.1689,
+     "matches": 1312
+    },
+    "lightgbm": {
+     "accuracy": 0.7416,
+     "log_loss": 0.4999,
+     "brier": 0.1676,
+     "matches": 1312
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7432,
+     "log_loss": 0.4981,
+     "brier": 0.1664,
+     "matches": 1312
+    }
+   },
+   "innings_break": {
+    "original_formula": {
+     "accuracy": 0.7635,
+     "log_loss": 0.4947,
+     "brier": 0.1627,
+     "matches": 1311
+    },
+    "logistic_regression": {
+     "accuracy": 0.7857,
+     "log_loss": 0.4462,
+     "brier": 0.1447,
+     "matches": 1311
+    },
+    "lightgbm": {
+     "accuracy": 0.775,
+     "log_loss": 0.4376,
+     "brier": 0.1437,
+     "matches": 1311
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7895,
+     "log_loss": 0.433,
+     "brier": 0.1415,
+     "matches": 1311
+    }
+   }
+  },
+  "IPL": {
+   "pre_match": {
+    "original_formula": {
+     "accuracy": 0.5714,
+     "log_loss": 1.3132,
+     "brier": 0.3882,
+     "matches": 140
+    },
+    "logistic_regression": {
+     "accuracy": 0.5286,
+     "log_loss": 0.6954,
+     "brier": 0.2509,
+     "matches": 140
+    },
+    "lightgbm": {
+     "accuracy": 0.5214,
+     "log_loss": 0.693,
+     "brier": 0.2495,
+     "matches": 140
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.5143,
+     "log_loss": 0.6971,
+     "brier": 0.252,
+     "matches": 140
+    }
+   },
+   "mid_innings": {
+    "original_formula": {
+     "accuracy": 0.6004,
+     "log_loss": 0.9913,
+     "brier": 0.3126,
+     "matches": 140
+    },
+    "logistic_regression": {
+     "accuracy": 0.6264,
+     "log_loss": 0.6504,
+     "brier": 0.2283,
+     "matches": 140
+    },
+    "lightgbm": {
+     "accuracy": 0.6001,
+     "log_loss": 0.657,
+     "brier": 0.2317,
+     "matches": 140
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.6216,
+     "log_loss": 0.6502,
+     "brier": 0.2288,
+     "matches": 140
+    }
+   },
+   "innings_break": {
+    "original_formula": {
+     "accuracy": 0.6929,
+     "log_loss": 0.5755,
+     "brier": 0.1956,
+     "matches": 140
+    },
+    "logistic_regression": {
+     "accuracy": 0.7214,
+     "log_loss": 0.5498,
+     "brier": 0.1852,
+     "matches": 140
+    },
+    "lightgbm": {
+     "accuracy": 0.6857,
+     "log_loss": 0.5715,
+     "brier": 0.194,
+     "matches": 140
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7143,
+     "log_loss": 0.5523,
+     "brier": 0.186,
+     "matches": 140
+    }
+   }
+  },
+  "T20I \u00b7 full members": {
+   "pre_match": {
+    "original_formula": {
+     "accuracy": 0.503,
+     "log_loss": 1.5147,
+     "brier": 0.4498,
+     "matches": 167
+    },
+    "logistic_regression": {
+     "accuracy": 0.7126,
+     "log_loss": 0.6157,
+     "brier": 0.2115,
+     "matches": 167
+    },
+    "lightgbm": {
+     "accuracy": 0.7066,
+     "log_loss": 0.619,
+     "brier": 0.2138,
+     "matches": 167
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7066,
+     "log_loss": 0.6098,
+     "brier": 0.2093,
+     "matches": 167
+    }
+   },
+   "mid_innings": {
+    "original_formula": {
+     "accuracy": 0.5626,
+     "log_loss": 1.024,
+     "brier": 0.3302,
+     "matches": 167
+    },
+    "logistic_regression": {
+     "accuracy": 0.7108,
+     "log_loss": 0.5573,
+     "brier": 0.1896,
+     "matches": 167
+    },
+    "lightgbm": {
+     "accuracy": 0.7189,
+     "log_loss": 0.5604,
+     "brier": 0.1889,
+     "matches": 167
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7209,
+     "log_loss": 0.5534,
+     "brier": 0.1871,
+     "matches": 167
+    }
+   },
+   "innings_break": {
+    "original_formula": {
+     "accuracy": 0.7365,
+     "log_loss": 0.5492,
+     "brier": 0.1823,
+     "matches": 167
+    },
+    "logistic_regression": {
+     "accuracy": 0.7605,
+     "log_loss": 0.4873,
+     "brier": 0.1625,
+     "matches": 167
+    },
+    "lightgbm": {
+     "accuracy": 0.7365,
+     "log_loss": 0.4855,
+     "brier": 0.1606,
+     "matches": 167
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7605,
+     "log_loss": 0.4766,
+     "brier": 0.158,
+     "matches": 167
+    }
+   }
+  },
+  "T20I \u00b7 with associates": {
+   "pre_match": {
+    "original_formula": {
+     "accuracy": 0.5203,
+     "log_loss": 1.4636,
+     "brier": 0.4342,
+     "matches": 811
+    },
+    "logistic_regression": {
+     "accuracy": 0.7386,
+     "log_loss": 0.5303,
+     "brier": 0.1766,
+     "matches": 811
+    },
+    "lightgbm": {
+     "accuracy": 0.7238,
+     "log_loss": 0.516,
+     "brier": 0.1722,
+     "matches": 811
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7374,
+     "log_loss": 0.519,
+     "brier": 0.1724,
+     "matches": 811
+    }
+   },
+   "mid_innings": {
+    "original_formula": {
+     "accuracy": 0.6004,
+     "log_loss": 0.891,
+     "brier": 0.2902,
+     "matches": 810
+    },
+    "logistic_regression": {
+     "accuracy": 0.7882,
+     "log_loss": 0.4415,
+     "brier": 0.1435,
+     "matches": 810
+    },
+    "lightgbm": {
+     "accuracy": 0.7927,
+     "log_loss": 0.4315,
+     "brier": 0.1407,
+     "matches": 810
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.793,
+     "log_loss": 0.4326,
+     "brier": 0.1403,
+     "matches": 810
+    }
+   },
+   "innings_break": {
+    "original_formula": {
+     "accuracy": 0.7899,
+     "log_loss": 0.4478,
+     "brier": 0.1455,
+     "matches": 809
+    },
+    "logistic_regression": {
+     "accuracy": 0.8133,
+     "log_loss": 0.3819,
+     "brier": 0.1241,
+     "matches": 809
+    },
+    "lightgbm": {
+     "accuracy": 0.8084,
+     "log_loss": 0.3775,
+     "brier": 0.1219,
+     "matches": 809
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.822,
+     "log_loss": 0.3752,
+     "brier": 0.1209,
+     "matches": 809
+    }
+   }
+  },
+  "ODI \u00b7 full members": {
+   "pre_match": {
+    "original_formula": {
+     "accuracy": 0.5179,
+     "log_loss": 1.4709,
+     "brier": 0.4364,
+     "matches": 112
+    },
+    "logistic_regression": {
+     "accuracy": 0.5625,
+     "log_loss": 0.6559,
+     "brier": 0.2331,
+     "matches": 112
+    },
+    "lightgbm": {
+     "accuracy": 0.5893,
+     "log_loss": 0.6667,
+     "brier": 0.2372,
+     "matches": 112
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.5893,
+     "log_loss": 0.658,
+     "brier": 0.2337,
+     "matches": 112
+    }
+   },
+   "mid_innings": {
+    "original_formula": {
+     "accuracy": 0.5563,
+     "log_loss": 1.0813,
+     "brier": 0.3437,
+     "matches": 112
+    },
+    "logistic_regression": {
+     "accuracy": 0.6386,
+     "log_loss": 0.6434,
+     "brier": 0.2216,
+     "matches": 112
+    },
+    "lightgbm": {
+     "accuracy": 0.6285,
+     "log_loss": 0.6401,
+     "brier": 0.2235,
+     "matches": 112
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.6237,
+     "log_loss": 0.6343,
+     "brier": 0.2207,
+     "matches": 112
+    }
+   },
+   "innings_break": {
+    "original_formula": {
+     "accuracy": 0.6964,
+     "log_loss": 0.5968,
+     "brier": 0.1975,
+     "matches": 112
+    },
+    "logistic_regression": {
+     "accuracy": 0.7411,
+     "log_loss": 0.6185,
+     "brier": 0.1868,
+     "matches": 112
+    },
+    "lightgbm": {
+     "accuracy": 0.7589,
+     "log_loss": 0.5505,
+     "brier": 0.1811,
+     "matches": 112
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7411,
+     "log_loss": 0.5554,
+     "brier": 0.1802,
+     "matches": 112
+    }
+   }
+  },
+  "ODI \u00b7 with associates": {
+   "pre_match": {
+    "original_formula": {
+     "accuracy": 0.4578,
+     "log_loss": 1.6477,
+     "brier": 0.4905,
+     "matches": 83
+    },
+    "logistic_regression": {
+     "accuracy": 0.5904,
+     "log_loss": 0.6619,
+     "brier": 0.2348,
+     "matches": 83
+    },
+    "lightgbm": {
+     "accuracy": 0.6265,
+     "log_loss": 0.655,
+     "brier": 0.2313,
+     "matches": 83
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.5904,
+     "log_loss": 0.6507,
+     "brier": 0.2298,
+     "matches": 83
+    }
+   },
+   "mid_innings": {
+    "original_formula": {
+     "accuracy": 0.5222,
+     "log_loss": 1.1,
+     "brier": 0.3581,
+     "matches": 83
+    },
+    "logistic_regression": {
+     "accuracy": 0.6619,
+     "log_loss": 0.595,
+     "brier": 0.2042,
+     "matches": 83
+    },
+    "lightgbm": {
+     "accuracy": 0.6806,
+     "log_loss": 0.5911,
+     "brier": 0.2038,
+     "matches": 83
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.6682,
+     "log_loss": 0.5852,
+     "brier": 0.2013,
+     "matches": 83
+    }
+   },
+   "innings_break": {
+    "original_formula": {
+     "accuracy": 0.7711,
+     "log_loss": 0.5681,
+     "brier": 0.1883,
+     "matches": 83
+    },
+    "logistic_regression": {
+     "accuracy": 0.7349,
+     "log_loss": 0.5828,
+     "brier": 0.1843,
+     "matches": 83
+    },
+    "lightgbm": {
+     "accuracy": 0.6988,
+     "log_loss": 0.5482,
+     "brier": 0.1875,
+     "matches": 83
+    },
+    "ensemble_lr_lgbm": {
+     "accuracy": 0.7229,
+     "log_loss": 0.5415,
+     "brier": 0.181,
+     "matches": 83
+    }
+   }
+  }
+ },
+ "t20_progress": {
+  "Before the match": {
+   "original_formula": {
+    "accuracy": 0.5242,
+    "log_loss": 1.4524,
+    "brier": 0.4308,
+    "matches": 1118
+   },
+   "logistic_regression": {
+    "accuracy": 0.7084,
+    "log_loss": 0.5637,
+    "brier": 0.1911,
+    "matches": 1118
+   },
+   "lightgbm": {
+    "accuracy": 0.6959,
+    "log_loss": 0.5536,
+    "brier": 0.1881,
+    "matches": 1118
+   },
+   "ensemble_lr_lgbm": {
+    "accuracy": 0.7048,
+    "log_loss": 0.5549,
+    "brier": 0.1879,
+    "matches": 1118
+   }
+  },
+  "Overs 1\u20136": {
+   "original_formula": {
+    "accuracy": 0.5246,
+    "log_loss": 1.3704,
+    "brier": 0.4166,
+    "matches": 1117
+   },
+   "logistic_regression": {
+    "accuracy": 0.7289,
+    "log_loss": 0.5306,
+    "brier": 0.1781,
+    "matches": 1117
+   },
+   "lightgbm": {
+    "accuracy": 0.7305,
+    "log_loss": 0.5237,
+    "brier": 0.1763,
+    "matches": 1117
+   },
+   "ensemble_lr_lgbm": {
+    "accuracy": 0.7368,
+    "log_loss": 0.5237,
+    "brier": 0.1756,
+    "matches": 1117
+   }
+  },
+  "Overs 7\u201315": {
+   "original_formula": {
+    "accuracy": 0.5774,
+    "log_loss": 0.8082,
+    "brier": 0.2776,
+    "matches": 1117
+   },
+   "logistic_regression": {
+    "accuracy": 0.7634,
+    "log_loss": 0.4743,
+    "brier": 0.1568,
+    "matches": 1117
+   },
+   "lightgbm": {
+    "accuracy": 0.7678,
+    "log_loss": 0.4677,
+    "brier": 0.1549,
+    "matches": 1117
+   },
+   "ensemble_lr_lgbm": {
+    "accuracy": 0.7682,
+    "log_loss": 0.4666,
+    "brier": 0.154,
+    "matches": 1117
+   }
+  },
+  "Overs 16\u201319": {
+   "original_formula": {
+    "accuracy": 0.7305,
+    "log_loss": 0.5226,
+    "brier": 0.1753,
+    "matches": 1075
+   },
+   "logistic_regression": {
+    "accuracy": 0.7771,
+    "log_loss": 0.4438,
+    "brier": 0.1463,
+    "matches": 1075
+   },
+   "lightgbm": {
+    "accuracy": 0.7703,
+    "log_loss": 0.4425,
+    "brier": 0.1458,
+    "matches": 1075
+   },
+   "ensemble_lr_lgbm": {
+    "accuracy": 0.7751,
+    "log_loss": 0.4388,
+    "brier": 0.1442,
+    "matches": 1075
+   }
+  },
+  "Innings break": {
+   "original_formula": {
+    "accuracy": 0.7697,
+    "log_loss": 0.479,
+    "brier": 0.1573,
+    "matches": 1116
+   },
+   "logistic_regression": {
+    "accuracy": 0.7939,
+    "log_loss": 0.4187,
+    "brier": 0.1375,
+    "matches": 1116
+   },
+   "lightgbm": {
+    "accuracy": 0.7823,
+    "log_loss": 0.418,
+    "brier": 0.1367,
+    "matches": 1116
+   },
+   "ensemble_lr_lgbm": {
+    "accuracy": 0.7993,
+    "log_loss": 0.4126,
+    "brier": 0.1347,
+    "matches": 1116
+   }
+  }
+ },
+ "calibration": [
+  {
+   "bucket": "0\u201310%",
+   "matches": 220,
+   "predicted": 4.6,
+   "actual": 3.2
+  },
+  {
+   "bucket": "10\u201320%",
+   "matches": 145,
+   "predicted": 14.2,
+   "actual": 9.7
+  },
+  {
+   "bucket": "20\u201330%",
+   "matches": 111,
+   "predicted": 25.3,
+   "actual": 27.0
+  },
+  {
+   "bucket": "30\u201340%",
+   "matches": 92,
+   "predicted": 35.0,
+   "actual": 40.2
+  },
+  {
+   "bucket": "40\u201350%",
+   "matches": 87,
+   "predicted": 44.9,
+   "actual": 42.5
+  },
+  {
+   "bucket": "50\u201360%",
+   "matches": 101,
+   "predicted": 54.9,
+   "actual": 50.5
+  },
+  {
+   "bucket": "60\u201370%",
+   "matches": 121,
+   "predicted": 65.3,
+   "actual": 63.6
+  },
+  {
+   "bucket": "70\u201380%",
+   "matches": 126,
+   "predicted": 75.3,
+   "actual": 77.0
+  },
+  {
+   "bucket": "80\u201390%",
+   "matches": 143,
+   "predicted": 85.4,
+   "actual": 86.0
+  },
+  {
+   "bucket": "90\u2013100%",
+   "matches": 165,
+   "predicted": 94.7,
+   "actual": 95.2
+  }
+ ],
+ "fit_check": {
+  "Training years (before 2024)": {
+   "logistic_regression": 0.6869,
+   "lightgbm": 0.7344,
+   "ensemble_lr_lgbm": 0.7137
+  },
+  "Tuning year (2024)": {
+   "logistic_regression": 0.7377,
+   "lightgbm": 0.7438,
+   "ensemble_lr_lgbm": 0.7454
+  },
+  "Unseen test (2025 onward)": {
+   "logistic_regression": 0.7401,
+   "lightgbm": 0.7404,
+   "ensemble_lr_lgbm": 0.7425
+  }
+ },
+ "feature_importance": {
+  "runs_vs_par": 28.3,
+  "kal_diff": 11.0,
+  "bat_xi_exp": 6.2,
+  "chase_xi_bat": 5.4,
+  "chase_xi_exp": 5.4,
+  "run_rate": 5.2,
+  "runs": 4.2,
+  "wickets": 4.0,
+  "venue_bf_rate": 3.6,
+  "kal_unc": 3.5,
+  "prc_sr": 3.3,
+  "bat_next3": 3.0,
+  "bat_xi_bat": 2.5,
+  "bat_crease": 1.8,
+  "home_diff": 1.7,
+  "prb_ec": 1.6,
+  "prb_sr": 1.4,
+  "bat_xi_bowl_econ": 1.3,
+  "chase_xi_bowl_econ": 1.3,
+  "prc_bpd": 1.1,
+  "prb_wk": 1.1,
+  "prc_ec": 1.0,
+  "venue_avg": 0.7,
+  "prb_bpd": 0.6,
+  "prc_wk": 0.5,
+  "is_ipl": 0.2,
+  "is_club": 0.1,
+  "is_odi": 0.0,
+  "balls_left_frac": 0.0
+ },
+ "best_iteration": 892
+}

@@ -1,0 +1,38 @@
+[
+ {
+  "trained_at": "2026-12-27 22:06",
+  "label": "IPL ground averages keep up with its scoring",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-11-29",
+  "test_matches": 1313,
+  "accuracy_all_states": 0.7436,
+  "accuracy_innings_break": 0.7872,
+  "accuracy_ipl_innings_break": 0.7143,
+  "log_loss": 0.4977,
+  "formula_accuracy_all_states": 0.5912
+ },
+ {
+  "trained_at": "2026-12-28 09:40",
+  "label": "December matches, retired hurt no longer a wicket",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-11-29",
+  "test_matches": 1313,
+  "accuracy_all_states": 0.7427,
+  "accuracy_innings_break": 0.7892,
+  "accuracy_ipl_innings_break": 0.7143,
+  "log_loss": 0.4982,
+  "formula_accuracy_all_states": 0.5914
+ },
+ {
+  "trained_at": "2026-12-28 09:55",
+  "label": "December matches, retired hurt no longer a wicket",
+  "model": "Ensemble (LR + LightGBM)",
+  "data_through": "2026-11-29",
+  "test_matches": 1313,
+  "accuracy_all_states": 0.7427,
+  "accuracy_innings_break": 0.7895,
+  "accuracy_ipl_innings_break": 0.7143,
+  "log_loss": 0.4982,
+  "formula_accuracy_all_states": 0.5914
+ }
+]

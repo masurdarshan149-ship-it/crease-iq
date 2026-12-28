@@ -194,7 +194,7 @@ def app_version() -> str | None:
 
 
 def versions() -> dict[str, Any]:
-    from . import chase_model, ml_model
+    from . import chase_model, ipl_models, ml_model
 
     info = ml_model.model_info() or {}
     chase = chase_model._load() or {}
@@ -207,6 +207,7 @@ def versions() -> dict[str, Any]:
         "app": app_version(),
         "win_model": {"trained_at": info.get("trained_at"), "chosen": info.get("chosen"), "file": file_hash(ml_model.MODEL_PATH)},
         "chase_model": {"trained_at": chase.get("trained_at"), "file": file_hash(DATA / "ml" / "chase_model.joblib")},
+        "ipl_models": {name: file_hash(path) for name, path in ipl_models.MODELS.items()} if ipl_models.ready() else None,
         "data": {"through": info.get("data_through"), "matches": store.get("built_from_matches"),
                  "store_file": file_hash(ml_model.STORE_PATH), "cricsheet_published": published},
     }
