@@ -731,7 +731,7 @@ def trust_level(model: str, stage: str, mode: str, fav_pct: float) -> dict[str, 
             "stage_text": TRUST_STAGE_LABEL.get(stage, ""), "test_from": t.get("test_from", "")[:4]}
 
 
-SETUP_KEYS = ("mode", "format", "batting", "chasing", "venue", "par", "pitch", "dew", "pitch_report", "batting_xi", "chasing_xi",
+SETUP_KEYS = ("mode", "format", "batting", "chasing", "venue", "par", "pitch", "dew", "pitch_report", "par_by_report", "batting_xi", "chasing_xi",
               "batting_impact", "chasing_impact", "batting_order_set", "chasing_order_set", "runs", "wickets", "overs", "target",
               "powerplay_runs", "late_wickets", "batting_crease", "chasing_crease", "first_wickets", "first_overs")
 # (Batch 18: the batters at the crease and how the first innings ended are saved too, so reopening a save gives the
@@ -2127,6 +2127,11 @@ def history(app: ModuleType) -> dict[str, Any]:
         summary["pitch"] = pitch_report.checks(items, lambda e: _usual_par(app, e))
     except Exception:  # noqa: BLE001 - an extra; History works without it
         logging.getLogger(__name__).warning("Pitch-call check failed", exc_info=True)
+    try:  # the text file of your pitch reports, the pars and what was really made
+        from . import pitch_log
+        pitch_log.update(app, items, lambda e: _usual_par(app, e), "main app, IPL and internationals")
+    except Exception:  # noqa: BLE001 - an extra; History works without it
+        logging.getLogger(__name__).warning("Pitch report record failed", exc_info=True)
     if not getattr(app, "PUBLIC", False):
         _SHOWN.update(app=app, items=items)
     return {"items": items, "summary": summary}

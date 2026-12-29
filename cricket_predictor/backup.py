@@ -56,11 +56,11 @@ def onedrive() -> Path | None:
 def personal_files() -> list[tuple[Path, str]]:
     """(the file, where it goes in the backup) for every personal file that exists."""
     main = [(ROOT / "prediction_history.json", "crease-iq/prediction_history.json")]
-    for name in ("squad_additions.json", "player_links.json", "archive_checks.json", "drops_log.json", "settings.json"):
+    for name in ("squad_additions.json", "player_links.json", "archive_checks.json", "drops_log.json", "settings.json", "pitch_reports.txt", "pitch_reports_full.json"):
         main.append((ROOT / "data" / name, f"crease-iq/data/{name}"))
     bbl = []
     for league in ("bbl", "wbbl"):
-        for name in ("prediction_history.json", "squad_overrides.json", "archive_checks.json", "drops_log.json", "settings.json"):
+        for name in ("prediction_history.json", "squad_overrides.json", "archive_checks.json", "drops_log.json", "settings.json", "pitch_reports.txt", "pitch_reports_full.json"):
             bbl.append((BBL_ROOT / "data" / league / name, f"big-bash/{league}/{name}"))
     return [(src, dest) for src, dest in main + bbl if src.is_file() and "key" not in src.name.lower()]
 

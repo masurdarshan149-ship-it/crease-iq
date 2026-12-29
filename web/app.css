@@ -4021,3 +4021,6 @@ html.m-phone .hist-more .link-btn { display: inline-flex; align-items: center; m
 
 /* teams and ground wait for the new list after IPL / International is switched; faded only when it takes a moment */
 .step.loading-teams { opacity: .5; transition: opacity .2s .3s; }
+
+/* what a pitch report means for the match */
+.pr-notes { margin: 8px 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }

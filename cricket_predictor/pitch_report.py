@@ -25,6 +25,8 @@ CUES: dict[str, list[tuple[str, float]]] = {
         ("lots of runs", 2), ("a lot of runs", 2), ("runs on offer", 2), ("comes on to the bat", 1.5),
         ("comes onto the bat", 1.5), ("nicely on to the bat", 1.5), ("value for shots", 1.5), ("hard surface", 1),
         ("even bounce", 1), ("good batting", 1.5), ("batting track", 1.5), ("batting surface", 1.5),
+        ("very good wicket", 2), ("very good pitch", 2), ("very good surface", 2), ("very good track", 2), ("very good deck", 2),
+        ("good wicket", 1.5), ("good pitch", 1.5), ("good surface", 1.5), ("good track", 1.5), ("good deck", 1.5),
     ],
     "green": [
         ("green", 2), ("grassy", 2), ("grass", 1.5), ("tinge", 1.5), ("tinge of grass", 2), ("bit of grass", 1.5),
@@ -45,6 +47,10 @@ CUES: dict[str, list[tuple[str, float]]] = {
         ("hard to score", 1.5), ("low scoring", 2), ("low-scoring", 2), ("not easy to bat", 1.5),
     ],
 }
+# "it is very hard": a hard pitch, ball comes on. Not "very hard to bat on", "hard work", "hard lengths". Counted once.
+HARD = re.compile(r"(?<![a-z])(?:very|really|pretty|quite|rock|nice and)\s+hard(?!\s*(?:to|for|work|lengths?|on|by|at|yards|luck|chase)(?![a-z]))")
+# praise for bowling, not batting
+GOOD_TO_BOWL = re.compile(r"(?:very )?good (?:wicket|pitch|surface|track|deck) (?:to bowl|for (?:the )?(?:bowl|seam|spin|quick|pace|fast))[a-z]*")
 BOWLING_GENERAL = ["bowler friendly", "bowler-friendly", "good for bowling", "bowlers will enjoy", "help for the bowlers",
                    "something for the bowlers", "bowling friendly", "bowling-friendly"]
 DEW_CUES: dict[str, list[str]] = {
@@ -76,8 +82,12 @@ PAR_PATTERNS = [
     re.compile(_N + r"\s*(?:\+|plus)?\s*(?:runs\s*)?(?:is|would be|will be|should be|could be|looks|looks like|as)\s+(?:a\s+|the\s+)?"
                r"(?:new\s+)?(?:par|good|competitive|decent|defendable|winning|above par|enough|par total|par score)(?![a-z])"),
     re.compile(r"average (?:first[- ]innings |1st[- ]innings )?(?:score|total)[^.\d]{0,50}?(\d{2,3})()"),
+    # "if you score 180-190, you will have a chance to win"
+    re.compile(r"if (?:you|they|we|a team|the side batting first) (?:can )?(?:score|scores|get|gets|make|makes|post|posts|reach|put up)\s+(?:around |about |roughly |somewhere around )?"
+               + _N + r"(?:(?!not |n't )[^.\d]){0,50}?(?:chance|win|in the game|competitive|defend|good|enough|happy)(?![a-z])"),
 ]
 PAR_RANGE = {"t20": (90, 280), "odi": (150, 450)}
+PAR_MOVE = 0.10  # the par the app uses goes halfway to the report's number, never further than this from the ground's par
 PAR_STEP = 0.05  # a stated par 5% or more off the ground's usual par says the pitch is better / worse for batting
 LABELS = {"balanced": "Balanced", "flat": "Flat / batting", "green": "Green / grassy", "dry": "Dry / turning",
           "slow": "Slow / low"}
@@ -122,6 +132,44 @@ def stated_par(text: str, fam: str = "t20") -> tuple[int, str] | None:
     return (best[1], best[2]) if best else None
 
 
+
+def par_to_use(stated: int | None, par: float | None) -> int | None:
+    """The app's own choice when a report gives a score: halfway between it and the ground's par, within PAR_MOVE.
+    A commentator's number already includes what the pitch looks like, so the pitch buttons don't scale it again."""
+    if not stated or not par:
+        return None
+    par = float(par)
+    return round(min(par * (1 + PAR_MOVE), max(par * (1 - PAR_MOVE), (stated + par) / 2)))
+
+
+RAIN = re.compile(r"(?<![a-z])(?:rain|showers?|drizzle)(?![a-z])")
+
+
+def notes(low: str, words: list[dict[str, Any]], pitch: str) -> list[str]:
+    """What the report means for the match, in plain words."""
+    out = []
+    helps = {k: [w for w in words if w["means"] == k and not w.get("ignored")] for k in CUES}
+    against = {k: [w for w in words if w["means"] == k and w.get("ignored")] for k in CUES}
+    if helps["green"]:
+        out.append("Fast bowlers should get some help, mostly with the new ball.")
+    elif against["green"]:
+        out.append("Not much help for the fast bowlers.")
+    if helps["dry"]:
+        out.append("Spinners should get some help.")
+    elif against["dry"]:
+        out.append("Not much help for the spinners.")
+    if helps["slow"]:
+        out.append("The ball may come on slowly, so scoring can be harder.")
+    if pitch in ("balanced", "flat") and helps["flat"]:
+        out.append("Good for batting once set.")
+    rain = next((m for m in RAIN.finditer(low) if not _negated(low, *m.span())), None)
+    if rain:
+        near = re.search(r"(\d{1,2})\s*(?:%|per ?cent)", re.split(r"[.;]", low[rain.end():rain.end() + 40])[0]) \
+            or re.search(r"(\d{1,2})\s*(?:%|per ?cent)[^.;]{0,20}$", low[max(0, rain.start() - 40):rain.start()])
+        out.append(f"Rain is possible{f' ({near.group(1)}%)' if near else ''}. A shorter match would change these numbers.")
+    return out
+
+
 def read(text: str, par: float | None = None, fam: str = "t20") -> dict[str, Any]:
     """Pick the pitch (balanced / flat / green / dry / slow) and dew call a pitch report points to, with the words used.
     par: the app's usual par for the ground (as the page shows it), so a par the report states can say flat or slow."""
@@ -131,6 +179,13 @@ def read(text: str, par: float | None = None, fam: str = "t20") -> dict[str, Any
     words: list[dict[str, Any]] = []
     # "will slow down later" is about the second innings (dew box), so it doesn't make the pitch itself slow
     taken: list[tuple[int, int]] = [s for p in DEW_CUES["slowing"] + WEATHER for s in _find(low, p, [])]
+    for m in GOOD_TO_BOWL.finditer(low):
+        taken.append(m.span()); scores["flat"] -= 1.0
+        words.append({"text": raw[m.start():m.end()], "means": "bowling", "at": m.start()})
+    hard = next((m for m in HARD.finditer(low) if not _negated(low, *m.span())), None)
+    if hard:
+        taken.append(hard.span()); scores["flat"] += 1.0
+        words.append({"text": raw[hard.start():hard.end()], "means": "flat", "at": hard.start()})
     cues = sorted(((k, p, w) for k, lst in CUES.items() for p, w in lst), key=lambda c: -len(c[1]))
     for key, phrase, weight in cues:
         for span in _find(low, phrase, taken):
@@ -188,6 +243,8 @@ def read(text: str, par: float | None = None, fam: str = "t20") -> dict[str, Any
     (top, best), (second, next_best) = ranked[0], ranked[1]
     if best < 1.5:
         pitch, why = "balanced", "Nothing clear about the pitch in this report." if raw else "No text to read."
+    elif {top, second} == {"green", "flat"} and next_best >= 3 and best - next_best <= 2.5:
+        pitch, why = "balanced", "Grass on it, but the report also calls it a good pitch to bat on."
     elif best - next_best < 1.0 and next_best >= 1.5 and {top, second} != {"dry", "slow"}:
         pitch, why = "balanced", f"Mixed signals: {LABELS[top].split(' /')[0].lower()} and {LABELS[second].split(' /')[0].lower()} both mentioned."
     else:
@@ -207,6 +264,7 @@ def read(text: str, par: float | None = None, fam: str = "t20") -> dict[str, Any
         "pitch": pitch, "pitch_label": LABELS[pitch], "dew": dew, "dew_label": DEW_LABELS[dew],
         "why": why, "words": words, "dew_words": dew_words,
         "scores": {k: round(v, 1) for k, v in scores.items()}, "text": raw,
+        "notes": notes(low, words, pitch), "par_use": par_to_use(got[0] if got else None, par),
         "stated_par": got[0] if got else None, "par_text": got[1] if got else None,
     }
 

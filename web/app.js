@@ -227,6 +227,7 @@
   state.pitch = "balanced"; state.dew = "none";
   const modelPar = () => Math.round(autoPar() * PITCH[state.pitch][1]);  // venue par, scaled by the pitch you chose
   const currentPar = () => state.par || modelPar();
+  const reportsPar = () => !!state.par && state.par === state.reportPar;  // chosen by the app from a pitch report, not typed by you
   // The pitch report, the pitch and dew buttons and a par taken from the report belong to one match: other teams, another
   // ground or format start again from Balanced / No effect (a Sydney report was still in use for the next match in Perth).
   // Swapping who bats first keeps them: same match.
@@ -569,7 +570,7 @@
   ["#fi-pp", "#fi-late"].forEach((id) => $(id)?.addEventListener("input", renderFiTyped));
   $("#fi-clear")?.addEventListener("click", () => { $("#fi-pp").value = ""; $("#fi-late").value = ""; renderFiTyped(); });
   const xiPayload = () => (freshConditions(), {
-    pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null,
+    pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null, par_by_report: reportsPar() || undefined,
     batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase"), ...fiTyped(),
     batting_xi: state.xi.bat, chasing_xi: state.xi.chase,
     batting_order_set: state.order.bat, chasing_order_set: state.order.chase, xi_confirmed: xiConfirmed(),
@@ -1772,12 +1773,12 @@
   }
   function syncPar() {
     const v = venue();
-    $("#par-chip").textContent = state.par ? `Your par ${state.par}` : `Par ${currentPar()}`;
+    $("#par-chip").textContent = state.par ? `${reportsPar() ? "Par" : "Your par"} ${state.par}` : `Par ${currentPar()}`;
     $("#par-chip").classList.toggle("mine", !!state.par);
     $("#par-auto").hidden = !state.par;
     const inp = $("#par-input");
     if (document.activeElement !== inp) inp.value = state.par || "";
-    $("#par-note").textContent = state.par ? `Your own par (model says ${modelPar()}): used by the win %, the chase and the projected score`
+    $("#par-note").textContent = reportsPar() ? `From the pitch report and the ground's own par (${autoPar()}): used by the win %, the chase and the projected score` : state.par ? `Your own par (model says ${modelPar()}): used by the win %, the chase and the projected score`
       : state.pitch !== "balanced" ? `${PITCH[state.pitch][0]} pitch: ${autoPar()} × ${PITCH[state.pitch][1]} (${String(v[`par_${state.format}_note`] ?? "").replace(/\d{4}-\d{2}-\d{2}/, (d) => fd(d))})`
       : String(v[`par_${state.format}_note`] ?? "").replace(/\d{4}-\d{2}-\d{2}/, (d) => fd(d));
     inp.placeholder = String(modelPar());
@@ -2097,7 +2098,7 @@
         ...(r.conditions?.pitch?.note ? [[ICONS.pitch, `${r.conditions.pitch.label} pitch (your input)`, r.conditions.pitch.note, null, `<span class="pill neutral">par unchanged</span>`]]
           : r.conditions?.pitch ? [[ICONS.pitch, `${r.conditions.pitch.label} pitch (your input)`, `Par ${r.conditions.pitch.par_from} → ${r.conditions.pitch.par}; its effect is inside "Score vs par"`, null,
           `<span class="pill neutral">par ${r.conditions.pitch.par - r.conditions.pitch.par_from >= 0 ? "+" : ""}${r.conditions.pitch.par - r.conditions.pitch.par_from}</span>`]] : []),
-        ...(state.par ? [[ICONS.score, "Your own par (your input)", `Par ${modelPar()} → ${state.par}; its effect is inside "Score vs par"`, null,
+        ...(state.par ? [[ICONS.score, reportsPar() ? "Par from the pitch report" : "Your own par (your input)", `Par ${modelPar()} → ${state.par}; its effect is inside "Score vs par"`, null,
           `<span class="pill neutral">par ${state.par - modelPar() >= 0 ? "+" : ""}${state.par - modelPar()}</span>`]] : []),
         ...(r.conditions?.dew ? [[ICONS.dew, `${r.conditions.dew.label} (your input)`, "Second-innings conditions you set", -r.conditions.dew.chase_pts]] : []),
       ].map(([icon, title, sub, pts, pill]) => `
@@ -2907,7 +2908,7 @@
       parts.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
       const sum = parts.reduce((s, p) => s + p[0], 0); const rest = (r.batting_pct - 50) - sum;
       const mine = [];
-      if (state.par) mine.push(`your own par of ${state.par} (the model's is ${modelPar()})`);
+      if (state.par) mine.push(`${reportsPar() ? "the par" : "your own par"} of ${state.par} (the model's is ${modelPar()})`);
       if (r.conditions?.pitch) mine.push(`a ${esc(r.conditions.pitch.label.toLowerCase())} pitch`);
       if (r.conditions?.dew) mine.push(esc(r.conditions.dew.label.toLowerCase()));
       const top = parts[0];
@@ -3524,7 +3525,7 @@
         [ICONS.score, "The equation", `Runs, balls and wickets alone give ${r.chasing_team} ${r.simple_pct}%`, null, `<span class="pill neutral">${r.simple_pct.toFixed(0)}%</span>`],
         [ICONS.rating, "Team ratings", `Elo ${r.bat_elo ?? "–"} (${r.batting_team}) vs ${r.chase_elo ?? "–"} (${r.chasing_team})`, r.factors.team_ratings],
         [ICONS.xi, "Playing XI records", `${pf.batting?.[0] ?? "?"}/${pf.batting?.[1] ?? "?"} and ${pf.chasing?.[0] ?? "?"}/${pf.chasing?.[1] ?? "?"} players found`, r.factors.playing_xi],
-        ...(state.par ? [[ICONS.score, "Your own par (your input)", `Par ${modelPar()} → ${state.par}; the target is judged against it`, null,
+        ...(state.par ? [[ICONS.score, reportsPar() ? "Par from the pitch report" : "Your own par (your input)", `Par ${modelPar()} → ${state.par}; the target is judged against it`, null,
           `<span class="pill neutral">par ${state.par - modelPar() >= 0 ? "+" : ""}${state.par - modelPar()}</span>`]] : []),
         ...(r.conditions?.dew ? [[ICONS.dew, `${r.conditions.dew.label} (your input)`, "Fades as the chase goes on", r.conditions.dew.chase_pts]] : []),
       ].map(([icon, title, sub, pts, pill]) => `<li><span class="factor-icon">${icon}</span><span class="factor-text"><strong>${title}</strong><span>${esc(sub)}</span></span>${pill || toward(pts)}</li>`).join("");
@@ -4716,7 +4717,7 @@
     const v = (s.venue && state.config.venues.find((x) => x.code === s.venue)) || state.config.venues.find((x) => x.name === h.venue);
     if (v) { state.venue = v.code; state.country = "all"; } else if (s.venue || h.venue) warn.push(`Ground ${h.venue || s.venue} isn't in the list now`);
     state.pitch = s.pitch || h.pitch || "balanced"; state.dew = s.dew || h.dew || "none";
-    state.par = s.par || null;
+    state.par = s.par || null; state.reportPar = s.par_by_report ? state.par : null;
     state.pitchReport = s.pitch_report ? String(s.pitch_report).slice(0, 600) : null;  // never a report left from another match
     showPitchReport(state.pitchReport);
     // the two typed first-innings details: put back exactly (0 stays 0), empty when the save had none
@@ -4828,7 +4829,7 @@
   let draftReady = false; let draftTimer = null;
   function currentSetup() {
     return { mode: state.mode, format: state.format, batting: state.batting, chasing: state.chasing, venue: state.venue,
-      par: state.par || null, pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null,
+      par: state.par || null, pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null, par_by_report: reportsPar() || undefined,
       batting_xi: state.xi.bat, chasing_xi: state.xi.chase, batting_order_set: state.order.bat, chasing_order_set: state.order.chase,
       batting_impact: state.impact.bat, chasing_impact: state.impact.chase,
       runs: state.runs, wickets: state.wickets, overs: Number(oversText(state.balls)),
@@ -6352,7 +6353,7 @@
     $$("[data-pitch]").forEach((b) => b.classList.toggle("active", b.dataset.pitch === state.pitch));
     $$("[data-dew]").forEach((b) => b.classList.toggle("active", b.dataset.dew === state.dew));
     const bits = [];
-    if (state.pitch !== "balanced") bits.push(state.par ? `${PITCH[state.pitch][0]} pitch (your own par is used instead)` : `${PITCH[state.pitch][0]} pitch: par ${autoPar()} → ${currentPar()}`);
+    if (state.pitch !== "balanced") bits.push(state.par ? `${PITCH[state.pitch][0]} pitch (${reportsPar() ? "the report's par" : "your own par"} is used instead)` : `${PITCH[state.pitch][0]} pitch: par ${autoPar()} → ${currentPar()}`);
     const pts = (v) => `${v > 0 ? "+" : ""}${v}`;
     if (state.dew === "heavy") bits.push(`Heavy dew: chasing side ${pts(DEW.heavy[1])} points at 50/50 (fading through the chase)`);
     if (state.dew === "light") bits.push(`Light dew: chasing side ${pts(DEW.light[1])} points at 50/50`);
@@ -6423,7 +6424,9 @@
     const box = $("#pitch-read"); if (!box) return;
     const status = (t) => { $("#pr-status").textContent = t; };
     const show = (r, before) => {
-      const pick = r.pitch !== state.pitch || r.dew !== state.dew;
+      const typed = state.par && !reportsPar(), par = typed ? state.par : r.par_use || null;  // the app chooses the par; one you typed always stays
+      const pick = r.pitch !== state.pitch || r.dew !== state.dew || par !== (state.par || null);
+      if (!typed) { state.par = par; state.reportPar = par; }
       state.pitchReport = (r.text || "").slice(0, 600);
       state.pitch = r.pitch; state.dew = r.dew;
       syncConditions(); syncPar();
@@ -6432,26 +6435,21 @@
       const words = r.words.length ? r.words.map(chip).join("") : `<span class="muted">no pitch words found</span>`;
       const dews = r.dew_words.length ? r.dew_words.map(chip).join("") : `<span class="muted">nothing about dew</span>`;
       $("#pr-out").innerHTML = `<p><b>${esc(r.pitch_label)}</b> pitch · <b>${esc(r.dew_label)}</b> in the 2nd innings${r.from_picture ? ` <small class="muted">· read from the picture</small>` : ""}</p>
-        <p class="muted small">${esc(r.why)} Change the buttons above if you see it differently.</p>
+        <p class="muted small">${esc(r.why)}</p>
+        ${(r.notes || []).length ? `<ul class="pr-notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
         <div class="pr-words"><span class="pr-lab">Pitch words</span>${words}</div>
         <div class="pr-words"><span class="pr-lab">Dew / later</span>${dews}</div>
-        ${r.stated_par ? `<p class="pr-par">The report's par: <b>${r.stated_par}</b> ${autoPar() ? `<small class="muted">(the app's usual par here: ${autoPar()})</small>` : ""}
-          ${state.par === r.stated_par ? `<small class="muted">· in use as your par</small>` : `<button type="button" class="chip-btn" id="pr-use-par" data-par="${r.stated_par}">Use ${r.stated_par} as your par</button>`}</p>` : ""}
+        ${r.stated_par ? `<p class="pr-par">Par used: <b>${currentPar()}</b> <small class="muted">${typed ? `the one you typed (the report says ${r.stated_par})` : r.par_use ? `the report says ${r.stated_par}, this ground's usual is ${autoPar()}` : `the report says ${r.stated_par}`}</small></p>` : ""}
         ${before && pick ? `<button type="button" class="chip-btn" id="pr-undo">Undo (back to ${esc(PITCH[before.pitch][0])}, ${esc(DEW[before.dew][0])})</button>` : ""}`;
       $("#pr-out").hidden = false;
-      $("#pr-use-par")?.addEventListener("click", (e) => {  // a typed par always wins over the pitch buttons' par change
-        const inp = $("#par-input"); inp.value = e.currentTarget.dataset.par; inp.dispatchEvent(new Event("change")); state.reportPar = Number(inp.value) || null;
-        e.currentTarget.replaceWith(Object.assign(document.createElement("small"), { className: "muted", textContent: "· in use as your par" }));
-        status("Your par is set from the report. \"Use model par\" puts it back.");
-      });
       $("#pr-undo")?.addEventListener("click", () => {
-        state.pitch = before.pitch; state.dew = before.dew; syncConditions(); syncPar();
+        state.pitch = before.pitch; state.dew = before.dew; state.par = before.par; state.reportPar = before.reportPar; syncConditions(); syncPar();
         if (state.stage === "chase") predictChase(false); else livePredict();
         $("#pr-undo").remove(); status("Put back.");
       });
     };
     const ask = async (url, body, what) => {
-      const before = { pitch: state.pitch, dew: state.dew };
+      const before = { pitch: state.pitch, dew: state.dew, par: state.par || null, reportPar: state.reportPar || null };
       status(what);
       try {
         const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

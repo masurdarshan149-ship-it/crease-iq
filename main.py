@@ -2803,12 +2803,12 @@ class PredictorHandler(BaseHTTPRequestHandler):
                 elif parsed.path == "/api/live-check" and not PUBLIC:  # get the match's data first (about 10 calls)
                     self._send_json(webapp.live_check(app, str(payload.get("id") or ""), fetch=True))
                 elif parsed.path == "/api/pitch-read":  # pitch report text -> pitch and dew buttons, with the words used
-                    from cricket_predictor import pitch_report
-                    self._send_json(pitch_report.read(str(payload.get("text") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")))
+                    from cricket_predictor import pitch_log, pitch_report
+                    self._send_json(pitch_log.keep(app, pitch_report.read(str(payload.get("text") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")), _num(payload.get("par"))))
                 elif parsed.path == "/api/pitch-read-image" and not PUBLIC:  # ... from a picture (Windows text recognition)
-                    from cricket_predictor import pitch_report
+                    from cricket_predictor import pitch_log, pitch_report
                     try:
-                        self._send_json(pitch_report.read_image(str(payload.get("image") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")))
+                        self._send_json(pitch_log.keep(app, pitch_report.read_image(str(payload.get("image") or ""), _num(payload.get("par")), str(payload.get("fam") or "t20")), _num(payload.get("par"))))
                     except ValueError as exc:
                         self._send_json({"error": str(exc)}, status=400)
                 elif parsed.path == "/api/saved-team" and not PUBLIC:  # the squad / XI you save for a team (until the next one)
