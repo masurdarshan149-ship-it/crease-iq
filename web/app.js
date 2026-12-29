@@ -829,388 +829,25 @@
     box.hidden = false;
   }
 
-  // ------------------------------------------------------------------ share card (feature 12)
-  // Drawn straight onto a canvas (no libraries, works offline): 1080 x 1350, the 4:5 size social apps like.
-  const CARD_W = 1080, CARD_H = 1350;
-  function rr(ctx, x, y, w, h, r) {
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
-  function fitFont(ctx, text, weight, size, family, maxW) {
-    let px = size;
-    do { ctx.font = `${weight} ${px}px ${family}`; px -= 2; } while (ctx.measureText(text).width > maxW && px > 14);
-  }
-  function wrapLines(ctx, text, maxW) {
-    const words = String(text).split(/\s+/); const lines = []; let line = "";
-    for (const w of words) {
-      const test = line ? `${line} ${w}` : w;
-      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
-    }
-    if (line) lines.push(line);
-    return lines;
-  }
-  function cardData(kind) {
-    const v = venue(); const modeLabel = state.mode === "ipl" ? "IPL" : "International";
-    const today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-    if (kind === "chase") {
-      const r = state.lastChase; if (!r) return null; const e = r.equation;
-      const live = r.status === "live";
-      const w = whole(r.chase_pct, live);
-      const pts = (x) => (x == null ? null : x);  // positive = chasing side
-      return {
-        kind, eyebrow: live ? `LIVE CHASE · ${r.verdict}` : "RESULT",
-        headline: live ? r.winner : r.verdict,
-        headCode: r.winner === r.chasing_team ? r.chasing_code : r.winner === r.batting_team ? r.batting_code : null,
-        sub: live ? `${Math.max(w.bat, w.chase)}% chance to win` : "",
-        left: { name: r.batting_team, code: r.batting_code, pct: w.bat, caption: "defending" },
-        right: { name: r.chasing_team, code: r.chasing_code, pct: w.chase, caption: "chasing" },
-        lines: live ? [`${r.chasing_team} ${e.runs}/${e.wickets} (${e.overs_text} ov) chasing ${e.target}`,
-          `Need ${e.runs_needed} off ${nOf(e.balls_left, "ball")} · RRR ${e.required_rate ?? "–"} · CRR ${e.current_rate ?? "–"} · ${nOf(e.wickets_in_hand, "wkt")} left`]
-          : [String($("#c-equation").textContent || "")],
-        worm: { tl: chase.timeline, code: r.chasing_code, name: r.chasing_team },
-        factors: live ? [
-          ["The equation", `Runs, balls and wickets alone give ${r.chasing_team}`, `${Math.round(r.simple_pct)}%`],
-          ["Team ratings", `Elo ${r.bat_elo ?? "–"} v ${r.chase_elo ?? "–"}`, pts(r.factors?.team_ratings)],
-          ["Playing XI records", "Career + recent form of both XIs", pts(r.factors?.playing_xi)],
-        ] : [],
-        positiveCode: r.chasing_code, negativeCode: r.batting_code,
-        model: `Live chase model (${r.model_label || "ensemble"})${r.test_accuracy ? ` · right ${(r.test_accuracy * 100).toFixed(1)}% of the time on unseen 2025–26 chases` : ""}`,
-        meta: `${modeLabel} · ${String(r.format || state.format).toUpperCase()} · ${v.name} · ${today}`,
-        file: `chase-${r.chasing_code || "team"}-v-${r.batting_code || "team"}`,
-      };
-    }
-    const r = state.lastFirst; if (!r) return null;
-    const d = r.details || {}; const f = d.factors || {}; const inp = r.input;
-    const balls = Math.round(Math.floor(inp.overs) * 6 + Math.round((inp.overs % 1) * 10));
-    const winPct = Math.max(whole(r.chasing_pct).bat, whole(r.chasing_pct).chase);
-    const lines = [balls ? `${r.batting_team} ${inp.runs}/${inp.wickets} after ${oversText(balls)} overs · par ${inp.par}` : `Before the match · par ${inp.par}`];
-    if (r.projection) lines.push(`Projected total ${r.projection.mid} (likely ${r.projection.low}–${r.projection.high})`);
-    const diff = inp.runs - (d.par ?? inp.par);
-    return {
-      kind, eyebrow: `${r.verdict}`.toUpperCase(), headline: r.winner,
-      headCode: r.winner === r.batting_team ? r.batting_code : r.chasing_code,
-      sub: `${winPct}% chance to win`,
-      left: { name: r.batting_team, code: r.batting_code, pct: whole(r.chasing_pct).bat, caption: "bats first" },
-      right: { name: r.chasing_team, code: r.chasing_code, pct: whole(r.chasing_pct).chase, caption: "chasing" },
-      lines,
-      worm: { tl: first.timeline, code: r.batting_code, name: r.batting_team },
-      factors: d.engine === "ml" ? [
-        ["Score vs par", `${inp.runs} v par ${d.par} at this stage (${diff >= 0 ? "+" : ""}${diff})`, f.score_vs_par],
-        ["Team ratings", `Elo ${d.bat_elo ?? "–"} v ${d.chase_elo ?? "–"}`, f.team_ratings],
-        ["Playing XI records", "Real career stats of both XIs", f.playing_xi],
-      ] : [["Original formula", "The ML model doesn't cover this case", null]],
-      positiveCode: r.batting_code, negativeCode: r.chasing_code,
-      model: d.engine === "ml" ? `${d.model_label} model${d.test_accuracy_innings_break ? ` · right ${(d.test_accuracy_innings_break * 100).toFixed(1)}% at the innings break on unseen 2025–26 matches` : ""}` : "Original formula",
-      meta: `${modeLabel} · ${inp.format.toUpperCase()} · ${v.name} · ${today}`,
-      file: `prediction-${r.batting_code || "team"}-v-${r.chasing_code || "team"}`,
-    };
-  }
-  // the InningsMind name (drawn lettering) and logo for the share pictures
+  // ------------------------------------------------------------------ save / share on the Predict page (feature 12)
+  // the InningsMind name as drawn lettering, for the share pictures
   const BRAND_NAME = { first: "M0 120L0 0L42 0L42 120ZM51 120L51 0L93.8 0L124.4 67.2L124.4 0L163 0L163 120L120.2 120L89.6 52.8L89.6 120ZM172 120L172 0L214.8 0L245.4 67.2L245.4 0L284 0L284 120L241.2 120L210.6 52.8L210.6 120ZM293 120L293 0L335 0L335 120ZM344 120L344 0L386.8 0L417.4 67.2L417.4 0L456 0L456 120L413.2 120L382.6 52.8L382.6 120ZM586.8 55.2A61 61 0 1 1 584.8 43.8L544.1 43.8A22.6 27 0 1 0 527.2 87L527.2 55.2ZM685 0L634.5 0A38.5 38.5 0 0 0 634.5 77.1L651.5 77.1A4.4 4.4 0 0 1 651.5 85.8L599 85.8L599 120L651.5 120A38.5 38.5 0 0 0 651.5 42.9L634.5 42.9A4.4 4.4 0 0 1 634.5 34.2L685 34.2Z", second: "M704 120L704 0L754.4 0L779 64.8L803.6 0L854 0L854 120L812 120L812 57.6L790.8 120L767.2 120L746 57.6L746 120ZM863 120L863 0L905 0L905 120ZM914 120L914 0L956.8 0L987.4 67.2L987.4 0L1026 0L1026 120L983.2 120L952.6 52.8L952.6 120ZM1035 120L1035 0L1087 0A60 60 0 0 1 1087 120ZM1074.9 87.6L1081.1 87.6A24.8 27.6 0 0 0 1081.1 32.4L1074.9 32.4Z", ratio: 1172 / 122 };
-  const loadPicture = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-  function drawBrandName(ctx, x, y, height) {  // x, y: top left corner
-    const k = height / 122;
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.transform(1, 0, -0.1944, 1, 23.3, 1);
-    ctx.fillStyle = "#fbf4e4"; ctx.fill(new Path2D(BRAND_NAME.first));
-    ctx.fillStyle = "#ff6a4d"; ctx.fill(new Path2D(BRAND_NAME.second), "evenodd");
-    ctx.restore();
-  }
-  async function drawCard(kind) {
-    const c = cardData(kind); if (!c) return null;
-    try { await document.fonts.ready; } catch { /* fonts API unavailable */ }
-    const cv = document.createElement("canvas"); cv.width = CARD_W; cv.height = CARD_H + 400;  // cropped to the content at the end
-    const ctx = cv.getContext("2d");
-    const css = getComputedStyle(document.documentElement);
-    const accent = css.getPropertyValue("--accent").trim() || "#5b1f73";
-    const SANS = '"Inter", "Segoe UI", sans-serif', CONDENSED = '"Big Shoulders Display", "Segoe UI", sans-serif';
-    const ink = "#1d1d1a", muted = "#74746a", line = "#e2e0d8";
-
-    // background + header: the home page's hero photo for this mode under an olive wash, then the wordmark
-    ctx.fillStyle = "#efeee9"; ctx.fillRect(0, 0, cv.width, cv.height);
-    const HEAD = 250;
-    const photo = (state.mode === "ipl" && PHOTOS["ipl:hero"]) || PHOTOS.hero;
-    const img = photo ? await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = photo; }) : null;
-    if (img) {
-      const scale = Math.max(CARD_W / img.naturalWidth, HEAD / img.naturalHeight);
-      const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, CARD_W, HEAD); ctx.clip();  // keep the photo inside the header
-      ctx.drawImage(img, (CARD_W - w) / 2, (HEAD - h) * 0.35, w, h);
-      ctx.restore();
-    }
-    const wash = ctx.createLinearGradient(0, 0, CARD_W, 0);
-    wash.addColorStop(0, "rgba(46,46,34,0.94)"); wash.addColorStop(0.55, "rgba(46,46,34,0.72)"); wash.addColorStop(1, "rgba(46,46,34,0.35)");
-    ctx.fillStyle = img ? wash : "#2e2e22"; ctx.fillRect(0, 0, CARD_W, HEAD);
-    const logo = await loadPicture("/static/icons/inningsmind-logo.png");
-    if (logo) ctx.drawImage(logo, 54, 58, 84, 84);
-    ctx.textBaseline = "alphabetic";
-    drawBrandName(ctx, 160, 74, 42);
-    ctx.fillStyle = "rgba(255,255,255,.82)"; fitFont(ctx, c.meta, 500, 26, SANS, CARD_W - 160 - 60); ctx.fillText(c.meta, 160, 158);
-    ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = `700 20px ${SANS}`;
-    ctx.fillText(c.kind === "chase" ? "LIVE CHASE PREDICTION" : "MATCH PREDICTION", 160, 200);
-    ctx.save(); ctx.translate(0, 30);  // everything below sits a little lower than before
-
-    // team badges
-    const badge = (cx, cy, code, name, caption) => {
-      const st = teamStyle(code || name);
-      const g = ctx.createLinearGradient(cx - 70, cy - 70, cx + 70, cy + 70); g.addColorStop(0, st.c1); g.addColorStop(1, st.c2);
-      ctx.save(); ctx.shadowColor = "rgba(20,24,40,.25)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      const lg = LOGO_IMG[st.code];
-      if (lg && lg.complete && lg.naturalWidth) {
-        ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(lg, cx - 70, cy - 70, 140, 140); ctx.restore();
-      } else { ctx.fillStyle = "#fff"; ctx.textAlign = "center"; fitFont(ctx, st.code, 700, 46, CONDENSED, 120); ctx.fillText(st.code, cx, cy + 16); }
-      ctx.textAlign = "center";
-      ctx.fillStyle = ink; fitFont(ctx, name, 700, 30, SANS, 380); ctx.fillText(name, cx, cy + 118);
-      ctx.fillStyle = muted; ctx.font = `500 22px ${SANS}`; ctx.fillText(caption, cx, cy + 150);
-      ctx.textAlign = "left";
-    };
-    badge(250, 350, c.left.code, c.left.name, c.left.caption);
-    badge(830, 350, c.right.code, c.right.name, c.right.caption);
-    ctx.fillStyle = muted; ctx.textAlign = "center"; ctx.font = `700 40px ${CONDENSED}`; ctx.fillText("v", 540, 366); ctx.textAlign = "left";
-
-    // verdict
-    ctx.textAlign = "center";
-    ctx.fillStyle = accent; fitFont(ctx, c.eyebrow, 700, 26, SANS, 900); ctx.fillText(c.eyebrow, 540, 572);
-    ctx.fillStyle = ink; fitFont(ctx, c.headline, 700, 76, CONDENSED, 960); ctx.fillText(c.headline, 540, 650);
-    if (c.sub) { ctx.fillStyle = muted; ctx.font = `600 30px ${SANS}`; ctx.fillText(c.sub, 540, 698); }
-    ctx.textAlign = "left";
-
-    // probability bar
-    const px = 90, pw = 900, py = 730, ph = 64;
-    const ls = teamStyle(c.left.code || c.left.name), rs = teamStyle(c.right.code || c.right.name);
-    const lw = Math.max(0, Math.min(pw, pw * c.left.pct / 100));
-    ctx.save(); rr(ctx, px, py, pw, ph, 32); ctx.clip();
-    let g = ctx.createLinearGradient(px, 0, px + lw, 0); g.addColorStop(0, ls.c1); g.addColorStop(1, ls.c2);
-    ctx.fillStyle = g; ctx.fillRect(px, py, lw, ph);
-    g = ctx.createLinearGradient(px + lw, 0, px + pw, 0); g.addColorStop(0, rs.c2); g.addColorStop(1, rs.c1);
-    ctx.fillStyle = g; ctx.fillRect(px + lw, py, pw - lw, ph);
-    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(px + lw - 2, py, 4, ph);
-    ctx.restore();
-    ctx.fillStyle = "#fff"; ctx.font = `700 34px ${CONDENSED}`;
-    if (c.left.pct >= 12) ctx.fillText(`${c.left.pct}%`, px + 24, py + 45);
-    ctx.textAlign = "right"; if (c.right.pct >= 12) ctx.fillText(`${c.right.pct}%`, px + pw - 24, py + 45); ctx.textAlign = "left";
-
-    // situation box
-    let y = 830;
-    ctx.fillStyle = "#fff"; rr(ctx, 60, y, 960, 40 + c.lines.length * 44, 22); ctx.fill();
-    ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke();
-    c.lines.forEach((t, i) => {
-      ctx.fillStyle = i === 0 ? ink : muted; fitFont(ctx, t, i === 0 ? 700 : 600, 30, SANS, 900);
-      ctx.fillText(t, 90, y + 56 + i * 44);
-    });
-    y += 40 + c.lines.length * 44 + 30;
-
-    // win-chance chart (if the innings was followed ball by ball)
-    const tl = c.worm.tl || [];
-    if (tl.length >= 2) {
-      const cx0 = 110, cw = 880, ch = 150, cy0 = y + 40;
-      // x axis: the overs followed so far (at least 5), so a short spell isn't squashed into a corner
-      const last = tl[tl.length - 1].balls; const mb = Math.min(maxBalls(), Math.max(30, Math.ceil(last / 6) * 6));
-      const ovStep = mb / 6 > 30 ? 10 : mb / 6 > 10 ? 5 : 1;
-      ctx.fillStyle = muted; ctx.font = `500 18px ${SANS}`; ctx.textAlign = "center";
-      for (let o = 0; o <= mb / 6; o += ovStep) ctx.fillText(String(o), cx0 + (o * 6 / mb) * cw, cy0 + ch + 28);
-      ctx.textAlign = "left";
-      ctx.fillStyle = muted; ctx.font = `700 22px ${SANS}`;
-      ctx.fillText(`WIN CHANCE THROUGH THE ${c.kind === "chase" ? "CHASE" : "INNINGS"} · ${c.worm.name.toUpperCase()}`, 60, y + 20);
-      const X = (b) => cx0 + (b / mb) * cw, Y = (pct) => cy0 + (1 - pct / 100) * ch;
-      ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
-      ctx.beginPath(); ctx.moveTo(cx0, Y(50)); ctx.lineTo(cx0 + cw, Y(50)); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = muted; ctx.font = `500 18px ${SANS}`; ctx.textAlign = "right";
-      [0, 50, 100].forEach((v) => ctx.fillText(`${v}%`, cx0 - 12, Y(v) + 6)); ctx.textAlign = "left";
-      const st = teamStyle(c.worm.code || c.worm.name);
-      const area = ctx.createLinearGradient(0, cy0, 0, cy0 + ch); area.addColorStop(0, `${st.c1}55`); area.addColorStop(1, `${st.c1}05`);
-      ctx.beginPath(); ctx.moveTo(X(tl[0].balls), Y(0)); tl.forEach((p) => ctx.lineTo(X(p.balls), Y(p.pct))); ctx.lineTo(X(tl[tl.length - 1].balls), Y(0)); ctx.closePath();
-      ctx.fillStyle = area; ctx.fill();
-      ctx.beginPath(); tl.forEach((p, i) => (i ? ctx.lineTo(X(p.balls), Y(p.pct)) : ctx.moveTo(X(p.balls), Y(p.pct))));
-      ctx.strokeStyle = st.c1; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.stroke();
-      tl.forEach((p, i) => {
-        if (i > 0 && p.wickets > tl[i - 1].wickets) { ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(X(p.balls), Y(p.pct), 8, 0, Math.PI * 2); ctx.fill(); }
-      });
-      y = cy0 + ch + 56;
-    }
-
-    // factors
-    if (c.factors.length) {
-      ctx.fillStyle = muted; ctx.font = `700 22px ${SANS}`; ctx.fillText("WHAT MOVED THE NEEDLE", 60, y + 10); y += 30;
-      const rowH = tl.length >= 2 ? 64 : 78;
-      c.factors.forEach(([title, subText, pts]) => {
-        ctx.fillStyle = "#fff"; rr(ctx, 60, y, 960, rowH - 10, 16); ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = ink; ctx.font = `700 26px ${SANS}`; ctx.fillText(title, 86, y + (rowH - 10) / 2 + 9);
-        const tw = ctx.measureText(title).width;
-        ctx.fillStyle = muted; fitFont(ctx, subText, 500, 22, SANS, 960 - tw - 260); ctx.fillText(subText, 86 + tw + 18, y + (rowH - 10) / 2 + 8);
-        let pill = "neutral", pc = ["#e9ebf0", "#e9ebf0"], tc = muted;
-        if (typeof pts === "string") { pill = pts; tc = ink; }
-        else if (pts != null && Math.abs(pts) >= 0.5) {
-          const s = teamStyle(pts > 0 ? c.positiveCode : c.negativeCode);
-          pill = `+${Math.abs(pts).toFixed(1)} ${s.code}`; pc = [s.c1, s.c2]; tc = "#fff";
-        }
-        ctx.font = `700 22px ${SANS}`; const pwid = ctx.measureText(pill).width + 32;
-        const pg = ctx.createLinearGradient(0, 0, pwid, 0); pg.addColorStop(0, pc[0]); pg.addColorStop(1, pc[1]);
-        ctx.fillStyle = pg; rr(ctx, 1020 - 22 - pwid, y + (rowH - 10) / 2 - 20, pwid, 40, 20); ctx.fill();
-        ctx.fillStyle = tc; ctx.fillText(pill, 1020 - 22 - pwid + 16, y + (rowH - 10) / 2 + 8);
-        y += rowH;
-      });
-    }
-
-    ctx.restore(); y += 30;
-    // footer: at the bottom of a 1080x1350 card, or lower if the content needs the room
-    const H = Math.max(CARD_H, y + 20 + 120);
-    ctx.fillStyle = "#efeee9"; ctx.fillRect(0, y + 10, CARD_W, cv.height - y - 10);
-    ctx.fillStyle = "#e4e2d8"; ctx.fillRect(0, H - 120, CARD_W, 120);
-    ctx.fillStyle = ink; ctx.font = `600 22px ${SANS}`;
-    const ml = wrapLines(ctx, c.model, 960).slice(0, 2);
-    ml.forEach((t, i) => ctx.fillText(t, 60, H - 76 + i * 30 - (ml.length - 1) * 12));
-    ctx.fillStyle = muted; ctx.font = `500 20px ${SANS}`;
-    ctx.fillText("A prediction from past data, not a guarantee.", 60, H - 24);
-    const out = document.createElement("canvas"); out.width = CARD_W; out.height = H;
-    out.getContext("2d").drawImage(cv, 0, 0);
-    return { canvas: out, data: c };
-  }
-  // Story size (1080 x 1920, for a WhatsApp status or a story): the match photo up top, the winner's crest inside a
-  // ring filled to the win chance (like the reveal in the app), the chance, both sides' bar, the score and the chart.
-  // The top and bottom ~200 px stay clear of the buttons those apps put over a story.
-  async function drawStory(kind) {
-    const c = cardData(kind); if (!c) return null;
-    try { await document.fonts.ready; } catch { /* fonts API unavailable */ }
-    const W = 1080, H = 1920;
-    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-    const ctx = cv.getContext("2d");
-    const SANS = '"Inter", "Segoe UI", sans-serif', CONDENSED = '"Big Shoulders Display", "Segoe UI", sans-serif';
-    const soft = "rgba(255,255,255,.72)", faint = "rgba(255,255,255,.45)", gold = "#d9b45a";
-    ctx.fillStyle = "#15150f"; ctx.fillRect(0, 0, W, H);
-    // the match photo, fading into the dark
-    const photo = (state.mode === "ipl" && PHOTOS["ipl:hero"]) || PHOTOS.hero;
-    const img = photo ? await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = photo; }) : null;
-    if (img) {
-      const ph = 1000; const scale = Math.max(W / img.naturalWidth, ph / img.naturalHeight);
-      const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-      ctx.save(); ctx.globalAlpha = 0.55; ctx.drawImage(img, (W - w) / 2, (ph - h) * 0.4, w, h); ctx.restore();
-      const fade = ctx.createLinearGradient(0, 0, 0, ph);
-      fade.addColorStop(0, "rgba(21,21,15,.55)"); fade.addColorStop(0.55, "rgba(21,21,15,.35)"); fade.addColorStop(1, "#15150f");
-      ctx.fillStyle = fade; ctx.fillRect(0, 0, W, ph);
-    }
-    // wordmark
-    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    const logo = await loadPicture("/static/icons/inningsmind-logo.png");
-    const nameH = 50, nameW = nameH * BRAND_NAME.ratio, logoW = logo ? 92 : 0, brandX = (W - nameW - (logo ? logoW + 22 : 0)) / 2;
-    if (logo) ctx.drawImage(logo, brandX, 194, logoW, logoW);
-    drawBrandName(ctx, brandX + (logo ? logoW + 22 : 0), 215, nameH);
-    ctx.textAlign = "center"; ctx.fillStyle = faint; ctx.font = `700 24px ${SANS}`;
-    ctx.fillText(c.kind === "chase" ? "LIVE CHASE PREDICTION" : "MATCH PREDICTION", W / 2, 318);
-    // the winner's crest in a ring filled to the chance
-    const winPct = Math.max(Number(c.left.pct) || 0, Number(c.right.pct) || 0);
-    const st = teamStyle(c.headCode || c.headline); const glow = brightOf(st);
-    const cx = W / 2, cy = 640, R = 200;
-    ctx.lineWidth = 22; ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-    ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 30; ctx.strokeStyle = glow;
-    ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.min(100, winPct)) / 100); ctx.stroke(); ctx.restore();
-    const g = ctx.createLinearGradient(cx - 160, cy - 160, cx + 160, cy + 160); g.addColorStop(0, st.c1); g.addColorStop(1, st.c2);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 160, 0, Math.PI * 2); ctx.fill();
-    const lg = c.headCode ? LOGO_IMG[st.code] : null;
-    if (lg && lg.complete && lg.naturalWidth) {
-      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, 160, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(lg, cx - 160, cy - 160, 320, 320); ctx.restore();
-    } else { ctx.fillStyle = "#fff"; fitFont(ctx, st.code, 700, 110, CONDENSED, 260); ctx.fillText(st.code, cx, cy + 38); }
-    // the chance, the winner, the verdict
-    ctx.fillStyle = "#fff"; ctx.font = `800 170px ${CONDENSED}`; ctx.fillText(`${Math.round(winPct)}%`, cx, 1010);
-    ctx.fillStyle = "#fff"; fitFont(ctx, c.headline, 800, 84, CONDENSED, 960); ctx.fillText(c.headline, cx, 1110);
-    ctx.fillStyle = gold; fitFont(ctx, c.eyebrow, 700, 28, SANS, 960); ctx.fillText(c.eyebrow, cx, 1162);
-    // both sides
-    const ls = teamStyle(c.left.code || c.left.name), rs = teamStyle(c.right.code || c.right.name);
-    const bx = 90, bw = 900, by = 1220, bh = 56;
-    const lw = Math.max(0, Math.min(bw, (bw * Number(c.left.pct)) / 100));
-    ctx.save(); rr(ctx, bx, by, bw, bh, 28); ctx.clip();
-    let bg = ctx.createLinearGradient(bx, 0, bx + lw, 0); bg.addColorStop(0, ls.c1); bg.addColorStop(1, ls.c2);
-    ctx.fillStyle = bg; ctx.fillRect(bx, by, lw, bh);
-    bg = ctx.createLinearGradient(bx + lw, 0, bx + bw, 0); bg.addColorStop(0, rs.c2); bg.addColorStop(1, rs.c1);
-    ctx.fillStyle = bg; ctx.fillRect(bx + lw, by, bw - lw, bh);
-    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(bx + lw - 2, by, 4, bh); ctx.restore();
-    ctx.font = `700 30px ${CONDENSED}`; ctx.fillStyle = "#fff";
-    ctx.textAlign = "left"; if (Number(c.left.pct) >= 12) ctx.fillText(`${c.left.pct}%`, bx + 22, by + 39);
-    ctx.textAlign = "right"; if (Number(c.right.pct) >= 12) ctx.fillText(`${c.right.pct}%`, bx + bw - 22, by + 39);
-    ctx.font = `600 26px ${SANS}`; ctx.fillStyle = soft;
-    ctx.textAlign = "left"; fitFont(ctx, c.left.name, 600, 26, SANS, 420); ctx.fillText(c.left.name, bx, by + bh + 40);
-    ctx.textAlign = "right"; fitFont(ctx, c.right.name, 600, 26, SANS, 420); ctx.fillText(c.right.name, bx + bw, by + bh + 40);
-    // the score / situation
-    ctx.textAlign = "center"; let y = 1400;
-    c.lines.slice(0, 2).forEach((t, i) => { ctx.fillStyle = i === 0 ? "#fff" : soft; fitFont(ctx, t, i === 0 ? 700 : 500, 32, SANS, 940); ctx.fillText(t, cx, y); y += 48; });
-    // the win-chance chart, if the innings was followed ball by ball
-    const tl = c.worm.tl || [];
-    if (tl.length >= 2) {
-      const x0 = 110, w0 = 860, h0 = 150, y0 = y + 20;
-      const last = tl[tl.length - 1].balls; const mb = Math.min(maxBalls(), Math.max(30, Math.ceil(last / 6) * 6));
-      const X = (b) => x0 + (b / mb) * w0, Y = (p) => y0 + (1 - p / 100) * h0;
-      ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
-      ctx.beginPath(); ctx.moveTo(x0, Y(50)); ctx.lineTo(x0 + w0, Y(50)); ctx.stroke(); ctx.setLineDash([]);
-      const ws = teamStyle(c.worm.code || c.worm.name); const wg = brightOf(ws);
-      ctx.beginPath(); tl.forEach((p, i) => (i ? ctx.lineTo(X(p.balls), Y(p.pct)) : ctx.moveTo(X(p.balls), Y(p.pct))));
-      ctx.strokeStyle = wg; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.save(); ctx.shadowColor = wg; ctx.shadowBlur = 14; ctx.stroke(); ctx.restore();
-      tl.forEach((p, i) => { if (i > 0 && p.wickets > tl[i - 1].wickets) { ctx.fillStyle = "#e5483a"; ctx.beginPath(); ctx.arc(X(p.balls), Y(p.pct), 8, 0, Math.PI * 2); ctx.fill(); } });
-      ctx.fillStyle = faint; ctx.font = `600 20px ${SANS}`;
-      ctx.fillText(`Win chance through the ${c.kind === "chase" ? "chase" : "innings"} · ${c.worm.name}`, cx, y0 + h0 + 40);
-    }
-    // footer (above the bottom ~200 px that story apps cover)
-    ctx.fillStyle = soft; fitFont(ctx, c.meta, 500, 24, SANS, 940); ctx.fillText(c.meta, cx, 1690);
-    ctx.fillStyle = faint; ctx.font = `500 22px ${SANS}`; ctx.fillText("A prediction from past data, not a guarantee.", cx, 1728);
-    ctx.textAlign = "left";
-    return { canvas: cv, data: { ...c, file: `${c.file}-story` } };
-  }
-  const toBlob = (cv) => new Promise((res) => cv.toBlob(res, "image/png"));
-  function downloadBlob(blob, name) {
-    const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
+  // The same match poster as in History (share.js), made from the answer on screen (29 Dec 2026).
   async function shareAction(kind, action, btn) {
     btn.disabled = true;
     try {
-      const card = action === "story" ? await drawStory(kind) : await drawCard(kind);
-      if (!card) { toast("Make a prediction first."); return; }
-      const name = `${card.data.file}-${new Date().toISOString().slice(0, 10)}.png`;
-      const blob = await toBlob(card.canvas);
-      if (action === "png") { downloadBlob(blob, name); toast("Image saved to your downloads"); return; }
-      if (action === "story") {  // share straight to a status / story where the phone can; otherwise save it
-        const file = new File([blob], name, { type: "image/png" });
-        let shared = false;
-        try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "InningsMind" }); shared = true; } }
-        catch (err) { if (err && err.name === "AbortError") return; }
-        if (!shared) { downloadBlob(blob, name); toast("Story image saved to your downloads"); }
-        return;
-      }
-      if (action === "share") {
-        const file = new File([blob], name, { type: "image/png" });
-        try { await navigator.share({ files: [file], title: "InningsMind", text: `${card.data.headline}: ${card.data.sub || card.data.eyebrow}` }); }
-        catch (err) { if (err && err.name !== "AbortError") { downloadBlob(blob, name); toast("Sharing isn't available here, so the image was downloaded instead."); } }
-        return;
-      }
-      // PDF: print just the card; the browser's print dialog offers "Save as PDF"
-      const url = card.canvas.toDataURL("image/png");
-      const frame = document.createElement("iframe");
-      frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
-      document.body.appendChild(frame);
-      const doc = frame.contentDocument;
-      doc.open();
-      doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(card.data.file)}</title><style>@page{size:A4 portrait;margin:12mm}html,body{margin:0;background:#fff}img{display:block;width:100%;max-height:270mm;object-fit:contain;margin:0 auto}</style></head><body><img alt="Prediction card" src="${url}"></body></html>`);
-      doc.close();
-      const img = doc.querySelector("img");
-      const go = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
-      if (img.complete) go(); else img.onload = go;
-      toast("Choose \u201cSave as PDF\u201d in the print dialog");
+      const r = kind === "chase" ? state.lastChase : state.lastFirst; if (!r) { toast("Make a prediction first."); return; }
+      const made = sharePredict(kind);
+      if (action === "png" || action === "pdf") {
+        const d = await made; if (!d) return;
+        await sharePoster.save(d, action); toast(action === "pdf" ? "PDF saved to your downloads" : "Image saved to your downloads");
+      } else { btn.disabled = false; await sharePoster.open(made, btn, action === "story", `${r.batting_team} v ${r.chasing_team}`); }  // the window: WhatsApp, Telegram, copy; story: the tall picture first
     } catch (err) {
-      toast(`Couldn't make the image (${err.message || err}).`);
+      toast(`Couldn't make the picture (${err.message || err}).`);
     } finally { btn.disabled = false; }
   }
   function bindShare() {
-    const canShareFiles = (() => {
-      try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(["x"])], "t.png", { type: "image/png" })] }); } catch { return false; }
-    })();
-    $$(".share-row").forEach((row) => {
-      const kind = row.dataset.shareKind;
-      row.querySelectorAll("[data-share]").forEach((b) => {
-        if (b.dataset.share === "share") b.hidden = !canShareFiles;
-        b.addEventListener("click", () => shareAction(kind, b.dataset.share, b));
-      });
-    });
+    $$(".share-row").forEach((row) => row.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", () => shareAction(row.dataset.shareKind, b.dataset.share, b))));
   }
 
 
@@ -5663,14 +5300,14 @@
   const shareable = (h) => !h.is_practice && ["right", "wrong", "waiting", "unmatched", "no_result"].includes(h.outcome?.status);  // never a call made after the result
   const shareButton = (h) => (shareable(h) ? `<button type="button" class="hist-share" data-sharecard="${esc(shareKey(h))}" title="Share this prediction as a picture">${SHARE_ICON}Share</button>` : "");
   const shareAbout = () => { const n = $("#hero-data")?.textContent || ""; return `${SHARE_BRAND.name} learns from ${/\d/.test(n) ? `${n} ` : ""}past matches, then works out who is more likely to win.`; };
-  const shareOvers = (o) => (/ball/.test(String(o)) ? String(o) : `${o} overs`);
+  const shareOvers = (o) => (/ball/.test(String(o)) ? String(o) : `${String(o).replace(/\.0$/, "")} overs`);
   // the record as this page counts it: one call per match
-  function shareRecordNow() {
-    const c = (histData?.items || []).filter((h) => h.counted !== false && ["right", "wrong"].includes(h.outcome.status));
+  function shareRecordNow(items = histData?.items || []) {
+    const c = items.filter((h) => h.counted !== false && ["right", "wrong"].includes(h.outcome.status));
     return { c, n: c.length, right: c.filter((h) => h.outcome.status === "right").length };
   }
   const shareTeam = (name) => { const s = teamStyle(name); return { name, code: s.code, c1: s.c1, c2: s.c2, logo: logoOf(s.code) || "" }; };
-  function shareCard(h, d) {
+  function shareCard(h, d, items) {
     const st = h.outcome.status, bat = h.batting_first_team, chase = h.chasing_team, pick = h.predicted_winner, other = pick === bat ? chase : bat, pct = savedPct(h);
     const before = h.stage === "pre_match" || savedBeforeBall(h), inChase = h.type === "chase", over = ["right", "wrong", "no_result"].includes(st);
     const [r0, w0] = String(h.first_innings_score ?? "").split("/"), runs = Number(r0) || 0, wk = w0 ?? h.wickets, ovs = Number(wk) === 10 ? "" : h.overs || "";  // all out: the save has no count of the balls bowled
@@ -5687,28 +5324,60 @@
     const live = inChase && !over && Date.now() - new Date(String(h.timestamp).replace(" ", "T")) < 6 * 36e5, target = Number(h.target) || runs + 1;
     const result = won ? said.find((t) => t.startsWith(`${won} won`)) || `${won} won` : over ? said.find((t) => /tie|no result|abandon/i.test(t)) || "No result, or a tie"
       : inChase ? `${chase} chasing ${target}` : before ? "Called before the first ball" : h.stage === "innings_break" ? `${chase} need ${target} to win` : `${bat} batting first`;
-    const called = h.auto ? "Checked on a past match: the app saw the first innings, never the result."
+    const words = h.auto ? "Checked on a past match: the app saw the first innings, never the result."
       : before ? "Called before the match, from both teams and the ground."
+      : inChase && cs && !Number(cs[3]) ? "Called at the start of the chase."
       : inChase ? `Called during the chase${cs ? `, at ${cs[1]}/${cs[2]} after ${shareOvers(cs[3])}` : ""}.`
       : h.stage === "innings_break" ? `Called at the innings break, after ${bat} made ${runs}.` : `Called during the first innings, with ${bat} ${score(runs, wk)}${ovs ? ` after ${shareOvers(ovs)}` : ""}.`;
+    const called = h.trust === "toss-up" && !h.auto ? `${words.replace(/, from both teams and the ground/, "").replace(/\.$/, "")}. Calls like this are close to a coin toss.` : words;  // the app's own Toss-up, in plain words
     const facts = [], fc = d?.forecast, mid = fc && fc.team === bat && (!fc.again || h.auto) ? fc.mid : fc ? null : h.forecast?.before?.mid;
     const made = same ? inn[0].runs : h.stage === "innings_break" || inChase ? runs : 0;
     if (cs && !over) { const need = target - Number(cs[1]); if (need > 0) facts.push(["Still needed", String(need), `runs, target ${target}`]); }
     if (mid && (made || before)) facts.push([before && !over ? "Score it expects" : "Score it expected", String(Math.round(mid)), made ? `${bat} made ${made}` : `if ${bat} bat first`]);
+    if (h.expects && !made && !before) facts.push(["Score it expects", String(Math.round(h.expects)), `${bat}, by the end`]);
     if (!before && h.pre_call) facts.push(["Before the match", `${h.pre_call.team === chase ? Math.round(h.pre_call.pct) : 100 - Math.round(100 - h.pre_call.pct)}%`, `${h.pre_call.team} to win`]);
     const day = h.match_date || d?.date || String(h.timestamp).slice(0, 10), place = d?.venue || h.venue || "", vn = (state.config?.venues || []).find((v) => v.name === h.venue);
     const city = place.includes(",") ? place.split(",").pop().trim() : vn?.city || place, sc = (t) => scoreOf[t] || ["", ""];
-    const { n, right } = shareRecordNow();
+    const { n, right } = shareRecordNow(items);
     return { type: "match", brand: SHARE_BRAND, kind: h.mode === "ipl" ? "IPL" : String(h.format).toUpperCase() === "ODI" ? "One-day International" : "T20 International", when: [fd(day), city].filter(Boolean).join(" · "), said: "THE APP SAID", pct, called, facts, result, about: shareAbout(),
       state: { right: "right", wrong: "wrong", no_result: "none" }[st] || (live ? "live" : "wait"), record: n >= 10 ? { right, n } : null,
       pick: { ...shareTeam(pick), score: sc(pick)[0], overs: sc(pick)[1] }, other: { ...shareTeam(other), line: sc(other)[0] + (sc(other)[1] ? ` (${sc(other)[1]})` : "") },
       title: `${bat} v ${chase} · ${fd(day)}`,
       alt: `Prediction card: ${pick} ${pct}% to win, ${other} ${100 - pct}%. ${result}.`, file: `${pick} v ${other} ${day}`.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
   }
+  const shareDetails = async (h) => { if (!["right", "wrong", "no_result"].includes(h.outcome.status)) return null; try { return await api("/api/history/details", { key: h.match_key, ts: h.timestamp, auto: !!h.auto }); } catch { return null; } };  // the card's own facts are enough
+  // the saved predictions, for the record and the call before the match: a busy server never holds the picture up for long
+  let shareSeen = null;
+  async function shareItems() {
+    const got = api("/api/history", PUBLIC ? {} : undefined).then((r) => (shareSeen = r.items || [])).catch(() => null), old = shareSeen || histData?.items;
+    return await Promise.race([got, new Promise((res) => setTimeout(res, old ? 2500 : 9000))]) || old || [];
+  }
+  // The Predict page's answer as a poster: read like a save of this moment, so it says what its History card would say.
+  // The record and the call before the match come from History. No poster once the result is known, except of a call saved before it.
+  async function sharePredict(kind) {
+    const inChase = kind === "chase", r = inChase ? state.lastChase : state.lastFirst;  // as it is now: a ball tapped later doesn't change this picture
+    const p2 = (n) => String(n).padStart(2, "0"), t = new Date(), today = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
+    const items = await shareItems();
+    const eq = r.equation || {}, inp = r.input || {}, over = inChase && r.status !== "live", first = inChase ? Number(eq.target) - 1 : Number(inp.runs);
+    const mine = items.filter((h) => !h.auto && !h.is_practice && h.mode === state.mode && h.batting_first_team === r.batting_team && h.chasing_team === r.chasing_team && String(h.format).toLowerCase() === state.format
+      && Math.abs(t - new Date(String(h.timestamp).replace(" ", "T"))) < 36 * 36e5);
+    const game = mine.length ? mine.filter((h) => shareKey(h) === shareKey(mine[0])) : [];
+    if (over || r.after_result) {
+      // its own poster from History, when that is this very match: the same first-innings score, and no other winner than on this page
+      const same = game.filter((x) => savedBeforeBall(x) || Number(String(x.first_innings_score).split("/")[0]) === first), h = same.length ? mainSave(same) : null, won = h?.outcome.winner;
+      if (h && ["right", "wrong", "no_result"].includes(h.outcome.status) && shareable(h) && (!over || !won || !r.winner || won === r.winner)) return shareCard(h, await shareDetails(h), items);
+      toast(over ? "This match is over. Its poster is on its card in History, if a prediction was saved before the end." : "The result of this match is already in, so this can't go out as a prediction."); return null;
+    }
+    const balls = Math.round(Math.floor(inp.overs || 0) * 6 + Math.round(((inp.overs || 0) % 1) * 10)), stage = inChase ? "chase" : !balls ? "pre_match" : balls >= maxBalls() || Number(inp.wickets) >= 10 ? "innings_break" : "mid_innings";
+    const was = game.find((h) => h.pre_call), told = game.find((h) => h.forecast?.before?.mid), mid = r.projection?.mid;
+    return shareCard({ type: inChase ? "chase" : "first", stage, mode: state.mode, format: state.format, venue: venue()?.name, timestamp: `${today} ${p2(t.getHours())}:${p2(t.getMinutes())}:${p2(t.getSeconds())}`, match_date: game[0]?.match_date || today,
+      batting_first_team: r.batting_team, chasing_team: r.chasing_team, predicted_winner: r.winner === r.batting_team ? r.batting_team : r.chasing_team, chasing_win_probability: inChase ? r.chase_pct : r.chasing_pct,
+      first_innings_score: first, wickets: inChase ? null : inp.wickets, overs: inChase ? "" : inp.overs, chase_score: inChase ? `${eq.runs}/${eq.wickets} (${eq.overs_text})` : "", target: eq.target, trust: r.trust?.level,
+      forecast: stage === "pre_match" ? { before: { mid } } : told?.forecast, expects: stage === "mid_innings" ? mid : null, pre_call: was?.pre_call, outcome: { status: "waiting" } }, null, items);
+  }
   async function shareMatch(btn) {
     const g = (histData?.items || []).filter((x) => shareKey(x) === btn.dataset.sharecard); if (!g.length || btn.getAttribute("aria-busy")) return;
-    const h = mainSave(g); let d = null; btn.setAttribute("aria-busy", "true");
-    if (["right", "wrong", "no_result"].includes(h.outcome.status)) { try { d = await api("/api/history/details", { key: h.match_key, ts: h.timestamp, auto: !!h.auto }); } catch { /* the card's own facts are enough */ } }
+    const h = mainSave(g); btn.setAttribute("aria-busy", "true"); const d = await shareDetails(h);
     btn.removeAttribute("aria-busy"); sharePoster.open(shareCard(h, d), btn);
   }
   function shareRecordCard() {

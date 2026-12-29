@@ -1,6 +1,6 @@
 // Share a prediction (28 Dec 2026): the match poster, the record card and the share window (WhatsApp, Telegram, save, copy).
 // Only the picture is sent, never any text with it.
-// app.js hands over the facts of one History card (window.shareMatch) or of the record (window.shareRecord); nothing is worked
+// app.js hands over the facts of one History card, of the Predict page's answer or of the record; nothing is worked
 // out here. The size of each colour on the poster is that team's chance. The same file is in all four apps.
 (() => {
   "use strict";
@@ -42,7 +42,7 @@
       go(0, []);
       for (const L of cuts) {
         let z = size * [1, .66, .47][n - 1]; const wd = widest(L, z); if (wd > max) z *= max / wd; z = Math.min(z, high / (CAP + (n - 1) * GAP)); if (n === 1 && z >= size * .8) return { L, z };
-        if (!best || z * n > best.z * best.L.length * 1.08 || (best.z < min && z > best.z)) best = { L, z };
+        if (!best || z * n > best.z * best.L.length * 1.08 || (best.z < min && z > best.z) || (n === best.L.length && z >= best.z * .99 && widest(L, 100) < widest(best.L, 100))) best = { L, z };  // as big either way: the evener split
       }
     }
     return best;
@@ -173,13 +173,24 @@
     txt(c, d.made[0], 56, y + 113, { w: 700, s: 26, max: 480 }); txt(c, d.made[1], 56, y + 145, { w: 500, s: 22, col: MUTE, max: 480 }); credit(c, W - 56, y + 116); c.restore();
   }
 
-  async function draw(d, tall) {
+  async function draw(d, tall, k = 1) {  // k: 2 for print
     const teams = d.type === "record" ? d.last.map((q) => q.team) : [d.pick, d.other];
     await Promise.all([load("logo", d.brand.logo), load("mark", "/static/icons/creator/masur-mark.svg"), load("glow", "/static/icons/creator/masur-glow.svg"), ...teams.map((t) => load(`t:${t.name}`, t.logo))]);
     try { await Promise.all([`600 20px ${SANS}`, `500 20px ${SANS}`, `700 20px ${SANS}`, `800 20px ${COND}`, `900 20px ${COND}`, '400 20px "Masur Display"'].map((f) => document.fonts.load(f, "DARSHAN MASUR 84%"))); } catch { /* the plain fonts */ }
-    const cv = document.createElement("canvas"); cv.width = W; cv.height = tall ? 1920 : 1350; (d.type === "record" ? recordCard : poster)(cv.getContext("2d"), d, tall); return cv;
+    const cv = document.createElement("canvas"), c = cv.getContext("2d"); cv.width = W * k; cv.height = (tall ? 1920 : 1350) * k; c.scale(k, k); (d.type === "record" ? recordCard : poster)(c, d, tall); return cv;
   }
-  const toBlob = (cv) => new Promise((res) => cv.toBlob(res, "image/png"));
+  const toBlob = (cv, type = "image/png", q) => new Promise((res) => cv.toBlob(res, type, q));
+  // A PDF whose one page is the poster and nothing else. Made here, not in the print window, which adds the date, the address and white edges.
+  async function pdf(d) {
+    const cv = await draw(d, false, 2), jpg = new Uint8Array(await (await toBlob(cv, "image/jpeg", .93)).arrayBuffer()), w = 540, h = w * cv.height / cv.width, put = `q ${w} 0 0 ${h} 0 0 cm /P Do Q`;
+    const name = `<FEFF${[...d.title].map((q) => [...Array(q.length)].map((_, i) => q.charCodeAt(i).toString(16).padStart(4, "0")).join("")).join("").toUpperCase()}>`;
+    const parts = [], at = []; let n = 0; const enc = new TextEncoder(), add = (x) => { const u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); n += u.length; };
+    const obj = (head, body) => { at.push(n); add(`${at.length} 0 obj\n${head}\n`); if (body) { add("stream\n"); add(body); add("\nendstream\n"); } add("endobj\n"); };
+    add("%PDF-1.4\n"); obj("<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</DisplayDocTitle true>>>>"); obj("<</Type/Pages/Kids[3 0 R]/Count 1>>"); obj(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</P 4 0 R>>>>/Contents 5 0 R>>`);
+    obj(`<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`, jpg); obj(`<</Length ${put.length}>>`, put); obj(`<</Title ${name}>>`);
+    const xref = n; add(`xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<</Size ${at.length + 1}/Root 1 0 R/Info 6 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: "application/pdf" });
+  }
 
   // ---- the share window
   const I = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="ln">${p}</svg>`;
@@ -216,7 +227,7 @@
     });
     return m;
   }
-  function close() { const m = el(); m.hidden = true; document.documentElement.classList.remove("shr-on"); S.seq++; Object.values(S.pics).forEach((p) => URL.revokeObjectURL(p.url)); S.pics = {}; S.from?.focus?.({ preventScroll: true }); S.from = null; }
+  function close() { const m = el(); m.hidden = true; S.wait = null; document.documentElement.classList.remove("shr-on"); S.seq++; Object.values(S.pics).forEach((p) => URL.revokeObjectURL(p.url)); S.pics = {}; S.from?.focus?.({ preventScroll: true }); S.from = null; }
   const tip = (html) => { document.getElementById("shr-tip").innerHTML = html; };
   function tipNow() {
     if (phone()) tip(canSend() ? "Your phone's share list opens with the picture. Pick the app there." : "The picture is saved to your phone. Add it in WhatsApp or Telegram from your photos.");
@@ -226,6 +237,7 @@
     const m = el(), seq = ++S.seq, key = S.tall ? "tall" : "chat", d = S.d, hold = document.getElementById("shr-pic");
     m.querySelectorAll("[data-shr-size]").forEach((b) => { const on = b.dataset.shrSize === key; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     m.querySelectorAll("[data-shr]").forEach((b) => { b.disabled = !S.pics[key]; });
+    if (!d) { hold.innerHTML = `<p>Making the picture…</p>`; return; }  // its facts are still on their way
     if (!S.pics[key]) {
       hold.innerHTML = `<p>Making the picture…</p>`;
       try { const blob = await toBlob(await draw(d, S.tall)); if (seq !== S.seq) return; S.pics[key] = { blob, url: URL.createObjectURL(blob) }; }
@@ -233,14 +245,24 @@
     }
     hold.innerHTML = `<img src="${S.pics[key].url}" class="${key}" alt="${esc(d.alt)}">`; m.querySelectorAll("[data-shr]").forEach((b) => { b.disabled = false; });
   }
-  function open(d, from) {
-    const m = el(); S.d = d; S.tall = false; S.pics = {}; S.from = from || document.activeElement;
-    document.getElementById("shr-t").textContent = d.type === "record" ? "Share the record" : "Share this prediction";
-    document.getElementById("shr-sub").textContent = d.title.replace(/·.*$/, (t) => t.replace(/ /g, "\u00a0")); const last = m.querySelector('[data-shr="last"]'), native = phone() && canSend();
+  // d: the facts, or a promise of them (null: nothing to share, the window closes again); title: what to say meanwhile
+  async function open(d, from, tall = false, title = "") {
+    const m = el(), later = typeof d?.then === "function"; S.wait = later ? d : null; S.d = later ? null : d; S.tall = tall; S.pics = {}; S.from = from || document.activeElement;
+    const name = (q) => { document.getElementById("shr-t").textContent = q.type === "record" ? "Share the record" : "Share this prediction"; document.getElementById("shr-sub").textContent = q.title.replace(/·.*$/, (t) => t.replace(/ /g, "\u00a0")); };
+    name(later ? { title } : d); const last = m.querySelector('[data-shr="last"]'), native = phone() && canSend();
     last.innerHTML = native ? `<i>${ICON.more}</i>More` : `<i>${ICON.copy}</i><span>Copy image</span>`; last.dataset.do = native ? "more" : "copy"; tipNow();
-    m.hidden = false; document.documentElement.classList.add("shr-on"); m.querySelector(".shr").scrollTop = 0; m.querySelector(".shr-x").focus({ preventScroll: true }); return show();
+    m.hidden = false; document.documentElement.classList.add("shr-on"); m.querySelector(".shr").scrollTop = 0; m.querySelector(".shr-x").focus({ preventScroll: true });
+    if (later) {
+      show(); let got; try { got = await d; } catch (err) { if (S.wait === d) close(); throw err; }
+      if (S.wait !== d) return; if (!got) { close(); return; }  // closed meanwhile, or nothing to share
+      S.wait = null; S.d = got; name(got);
+    }
+    return show();
   }
-  function save(p) { const a = document.createElement("a"); a.href = p.url; a.download = fileOf(p).name; document.body.append(a); a.click(); a.remove(); }
+  function down(url, name) { const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); }
+  const save = (p) => down(p.url, fileOf(p).name);
+  // straight to the downloads, without the window (the Predict page's buttons)
+  async function saveNow(d, type) { const url = URL.createObjectURL(type === "pdf" ? await pdf(d) : await toBlob(await draw(d, false))); down(url, `${d.file}.${type}`); setTimeout(() => URL.revokeObjectURL(url), 9000); }
   async function copy(p) { await navigator.clipboard.write([new ClipboardItem({ "image/png": p.blob })]); }
   // a web link can't carry a picture into WhatsApp or Telegram: so it goes through the phone's share list, or the clipboard
   const APPS = { wa: ["WhatsApp", "https://web.whatsapp.com/"], tg: ["Telegram", "https://web.telegram.org/"] };
@@ -258,5 +280,5 @@
     window.open(url, "_blank", "noopener");
     tip(copied ? `The picture is copied. In ${name}, pick the chat and press <b>Ctrl + V</b>.` : `The picture was saved. In ${name}, pick the chat and add it from your downloads.`);
   }
-  window.sharePoster = { open, draw };
+  window.sharePoster = { open, draw, save: saveNow };
 })();

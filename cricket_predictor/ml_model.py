@@ -10,6 +10,7 @@ original formula.
 
 from __future__ import annotations
 
+import functools
 import difflib
 import json
 import os
@@ -539,6 +540,7 @@ def venue_average(venue_name: str, city: str, fam: str, team_type: str, key: str
     return {"avg": fallback, "n": 0, "last": None} if fallback else None
 
 
+@functools.lru_cache(maxsize=4096)  # (History asks a quarter of a million times)
 def _team_key(name: str) -> str:
     return _TEAM_LOOKUP.get(normalize_name(name), name)
 

@@ -59,3 +59,6 @@ html.shr-on { overflow: hidden; }
   .shr-tip { order: 6; }
 }
 @media (prefers-reduced-motion: reduce) { .shr-scrim { animation: none; } .hist-share { transition: none; } }
+/* the Predict page's row under a result: Share first, in the same green */
+.chip-btn.share-main { padding: 6px 16px 6px 13px; border-color: transparent; background: #2f6f3a; color: #fff; font-weight: 700; }
+.chip-btn.share-main:hover { border-color: transparent; background: #28602f; color: #fff; }

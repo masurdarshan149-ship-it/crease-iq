@@ -409,8 +409,27 @@ def _scorecards() -> dict[str, Any]:
         return {}
 
 
+_CARD_TEXT: dict[str, Any] = {"file": None, "cards": {}}  # the saved file, read once until it changes (28 Dec 2026)
+
+
+def _card(match_id: str) -> dict[str, Any] | None:
+    """One saved scorecard, as the caller's own copy. History asks for hundreds at a time, and reading the whole file
+    for each made that page wait a second; so each card's text is kept until the file is written again."""
+    try:
+        st = SCORECARD_PATH.stat()
+    except OSError:
+        return None
+    file = (str(SCORECARD_PATH), st.st_mtime_ns, st.st_size, st.st_ino)
+    have = _CARD_TEXT  # (one lookup: another thread may put a newer one in its place)
+    if have["file"] != file:
+        have = {"file": file, "cards": {k: json.dumps(v) for k, v in _scorecards().items()}}
+        globals()["_CARD_TEXT"] = have
+    text = have["cards"].get(str(match_id))
+    return json.loads(text) if text else None
+
+
 def scorecard(match_id: str) -> dict[str, Any] | None:
-    card = _scorecards().get(str(match_id))
+    card = _card(match_id)
     if not card:
         return None
     card["winner"] = card_winner(card)
@@ -500,7 +519,7 @@ def fetch_scorecard(match_id: str) -> dict[str, Any]:
 def saved_check(match_id: str, stamp: str | None) -> dict[str, Any] | None:
     """The model's innings-break check for a match, as worked out by the current model (`stamp` = when it was trained;
     None = whichever model worked it out)."""
-    card = _scorecards().get(str(match_id)) or {}
+    card = _card(match_id) or {}
     chk = card.get("check")
     if not chk or (stamp is not None and chk.get("stamp") != stamp):
         return None
