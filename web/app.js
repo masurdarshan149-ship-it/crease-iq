@@ -330,7 +330,9 @@
   async function setMode(mode) {
     const seq = ++modeSeq, waiting = [$("#predict-btn"), $("#preview-btn")].filter(Boolean);
     clearTimeout(ins.timer); ins.seq += 1;  // drop matchups still loading for the old teams
-    waiting.forEach((b) => { b.disabled = true; });  // until the new teams arrive: no asking about the old ones in the new mode
+    const steps = ["#batting-select", "#venue-input"].map((s) => $(s)?.closest(".step")).filter(Boolean);  // teams and ground: a pick from the old list would be thrown away
+    const lock = (on) => { waiting.forEach((b) => { b.disabled = on; }); steps.forEach((s) => { s.inert = on; s.classList.toggle("loading-teams", on); }); };
+    lock(true);  // until the new teams arrive: no asking about, or picking, the old ones in the new mode
     state.mode = mode; store.set("mode", mode);
     document.documentElement.dataset.mode = mode;
     $$(".mode-switch button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
@@ -342,7 +344,7 @@
       const config = await api(`/api/config?mode=${mode}`);
       if (seq !== modeSeq) return;  // switched again meanwhile
       state.config = config;
-    } catch (err) { if (seq === modeSeq) showError(`Could not load teams: ${err.message}`); return; } finally { if (seq === modeSeq) waiting.forEach((b) => { b.disabled = false; }); }
+    } catch (err) { if (seq === modeSeq) showError(`Could not load teams: ${err.message}`); return; } finally { if (seq === modeSeq) lock(false); }
     const d = state.config.defaults;
     state.batting = d.batting; state.chasing = d.chasing; state.venue = d.venue; state.par = null; state.country = "all";
     freshConditions(true);

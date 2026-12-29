@@ -108,31 +108,23 @@
     const [big, small] = sides(d.pick, d.other), on = inkOn(big), oc = inkOn(small), soft = on === "#ffffff" ? "rgba(255,255,255,.88)" : on;
     c.fillStyle = CREAM; c.fillRect(0, 0, W, H); header(c, d.brand, d.kind, d.when, top - 108);
     const s = Math.max(tall ? .12 : .14, Math.min(.5, (100 - d.pct) / 100)), cut = top + tot * s, sl = Math.max(12, Math.min(46, tot * s - 124));
-    // the smaller side (in a close match it also holds the two facts, so the pick keeps its room)
+    // the smaller side
     c.fillStyle = small; c.fillRect(0, top, W, tot);
     const area = () => { c.beginPath(); c.moveTo(0, cut + sl); c.lineTo(W, cut - sl); c.lineTo(W, bot); c.lineTo(0, bot); c.closePath(); };
     const g = c.createLinearGradient(0, cut, 0, bot); g.addColorStop(0, big); g.addColorStop(1, mix(big, "#000000", .24)); c.fillStyle = g; area(); c.fill();
-    const facts = d.facts.slice(0, 2), band = tot * s - sl, up = facts.length > 0 && band >= 335, use = up ? band - 104 : band;
-    const k = Math.max(1, Math.min(1.75, use / 190)), mid = top + Math.max(66, up ? use / 2 + 6 : (tot * s) / 2 - sl * .3), cr = 52 * k;
+    const use = tot * s - sl;
+    const k = Math.max(1, Math.min(1.75, use / 190)), mid = top + Math.max(66, (tot * s) / 2 - sl * .3), cr = 52 * k;
     crest(c, d.other, 62 + cr, mid, cr, "#ffffff");
     const nx = 62 + cr * 2 + 26, pw = txt(c, `${100 - d.pct}%`, 1024, mid + 35 * k, { w: 900, s: 90 * k, f: COND, col: oc, al: "right" }), room = 1024 - pw - 34 - nx, line = d.other.line;
     const nm = lines(c, d.other.name, room, 60 * Math.min(k, 1.5), 30, Math.max(56, use - (line ? 86 : 44))), nh = nm.z * (CAP + (nm.L.length - 1) * GAP), nt = mid - (nh + (line ? 42 : 0)) / 2;
     nm.L.forEach((q, i) => txt(c, q, nx, nt + nm.z * (CAP + i * GAP), { w: 900, s: nm.z, f: COND, col: oc }));
     if (line) txt(c, line, nx + 1, nt + nh + 38, { w: 600, s: 27, col: oc, max: room });
-    const factRow = (y, col, faint, tint) => facts.forEach(([l, v, sub], i) => {
-      const x = i ? 547 : 48, w = facts.length === 1 ? 984 : 485; box(c, x, y, w, 92, 20, tint);
-      txt(c, l, x + 24, y + 34, { w: 600, s: 21, col: faint, max: w - 48 }); const q = txt(c, v, x + 24, y + 78, { w: 800, s: 42, f: COND, col, max: w - 190 }); txt(c, sub, x + 24 + q + 13, y + 76, { w: 500, s: 23, col: faint, max: w - 62 - q });
-    });
-    const tintOf = (q) => (q === "#ffffff" ? "rgba(255,255,255,.13)" : "rgba(0,0,0,.09)");
-    if (up) factRow(top + band - 108, oc, oc, tintOf(oc));
     // the bigger side
     c.save(); area(); c.clip(); c.globalAlpha = .08; crest(c, d.pick, 826, (cut + bot) / 2 + 30, 390); c.restore();
-    const ty = bot - 162, fy = ty - (facts.length && !up ? 110 : 0), say = fy - 26;  // ticket, facts and words sit on the bottom edge
-    txt(c, d.called, 56, say, { w: 500, s: 27, col: soft, max: 968 });
-    txt(c, "The bigger the colour, the better the chance.", 56, say - 38, { w: 700, s: 31, col: on, max: 968 });
-    const t0 = cut + sl * .55, end = say - 38 - 58, free = end - t0;
+    const ty = bot - 162;  // the result sits on the bottom edge; nothing else but the team and its chance (the user's wish, 29 Dec 2026)
+    const t0 = cut + sl * .55, end = ty - 44, free = end - t0;
     if (free >= 400) {  // name above, number below
-      const r = Math.min(80, 60 + free / 30), cy = t0 + 34 + r, under = cy + r + 34, size = Math.min(tall ? 470 : 360, (end + 6 - under) / CAP);
+      const r = Math.min(80, 60 + free / 30), cy = t0 + 34 + r, under = cy + r + 34, size = Math.min(tall ? 450 : 430, (end + 6 - under) / CAP);
       crest(c, d.pick, 56 + r, cy, r, "#ffffff"); const x = 56 + 2 * r + 30, hh = 2 * r - 36, h = lines(c, d.pick.name, 1024 - x, 142, 60, hh), ph = h.z * (CAP + (h.L.length - 1) * GAP), y0 = cy - (ph + 36) / 2;
       txt(c, d.said, x + 3, y0 + 19, { w: 700, s: 26, ls: 2.6, col: soft }); bigName(c, d.pick.name, x, y0 + 36, 1024 - x, 142, on, 60, hh);
       const base = under + size * CAP + Math.max(0, (end + 6 - under - size * CAP) / 2);
@@ -144,7 +136,7 @@
       const n = lines(c, d.pick.name, max, 128, 40, hh), ph = n.z * (CAP + (n.L.length - 1) * GAP), y = cy - (ph + 78) / 2;
       txt(c, d.said, x + 2, y + 17, { w: 700, s: 23, ls: 2, col: soft, max }); bigName(c, d.pick.name, x, y + 34, max, 128, on, 40, hh); txt(c, "to win", x + 2, y + 34 + ph + 40, { w: 700, s: 33, col: on });
     }
-    if (!up) factRow(fy, on, soft, tintOf(on));  // two facts, then the result as a ticket
+    // the result as a ticket
     const [col, word, m] = { right: [GREEN, "RIGHT CALL", "right"], wrong: [RED, "WRONG THIS TIME", "wrong"], live: [OLIVE, "STILL PLAYING", "wait"], none: [MUTE, "NO WINNER", "none"] }[d.state] || [OLIVE, "RESULT TO COME", "wait"];
     box(c, 48, ty, 984, 130, 24, "#ffffff"); c.save(); area(); c.clip(); c.fillStyle = mix(big, "#000000", .24 * (ty + 65 - cut) / (bot - cut)); [48, 1032].forEach((x) => { c.beginPath(); c.arc(x, ty + 65, 19, 0, 7); c.fill(); }); c.restore();
     mark(c, 140, ty + 65, 37, m, col, "#ffffff");

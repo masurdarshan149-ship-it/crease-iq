@@ -4018,3 +4018,6 @@ html.m-phone .hist-more .link-btn { display: inline-flex; align-items: center; m
 /* Match mode is dark in every theme: see-through whites sit on each app's own colour */
 .mm .ball-more { flex: none; width: 100%; max-width: 760px; background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.16); } .mm .bm-row > span, .mm .bm-ball small { color: inherit; opacity: .72; }
 .mm .bm-ball { background: rgba(255,255,255,.07); color: inherit; border-color: rgba(255,255,255,.18); font-weight: 700; } .mm .bm-ball:hover { border-color: var(--gold); } .mm .bm-ball.wk { color: #ef8d83; border-color: rgba(239,141,131,.5); }
+
+/* teams and ground wait for the new list after IPL / International is switched; faded only when it takes a moment */
+.step.loading-teams { opacity: .5; transition: opacity .2s .3s; }
