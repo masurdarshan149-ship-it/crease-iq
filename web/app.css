@@ -4038,5 +4038,5 @@ html.m-phone .hist-more .link-btn { display: inline-flex; align-items: center; m
 .result-empty .work-ring { width: 44px; height: 44px; border-width: 4px; color: var(--accent); }
 .result-empty .work-sign p { margin: 0; }
 
-/* the chase ground's grass (match-view.css) */
+/* the ones, twos and threes in the over-by-over chart (match-view.css) */
 .cg { --cg-tint: #6f7f3f; } html[data-theme="dark"] .cg { --cg-tint: #a3b066; }
