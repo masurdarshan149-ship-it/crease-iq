@@ -43,8 +43,10 @@ def _named_winner(actual: dict[str, Any]) -> str | None:
     return live_results.card_winner({"status": str(actual.get("note") or "").split(" · ")[0]}) or None
 
 
-def find_result(entry: dict[str, Any], results: list[dict[str, Any]]) -> dict[str, Any] | None:
-    made = _d(entry.get("timestamp"))
+def find_result(entry: dict[str, Any], results: list[dict[str, Any]],
+                when: tuple[date, set[date]] | None = None) -> dict[str, Any] | None:
+    """when: the save's own match day and the days that were another match (own_days)."""
+    made, other = when or (_d(entry.get("timestamp")), set())
     if not made:
         return None
     teams = {ml_model._team_key(entry.get("batting_first_team", "")), ml_model._team_key(entry.get("chasing_team", ""))}
@@ -53,6 +55,7 @@ def find_result(entry: dict[str, Any], results: list[dict[str, Any]]) -> dict[st
         r for r in results
         if {r["team1"], r["team2"]} == teams and (not fmt or r["format"] == fmt)
         and made - timedelta(days=WINDOW_BEFORE) <= (_d(r["date"]) or date.min) <= made + timedelta(days=WINDOW_AFTER)
+        and _d(r["date"]) not in other
     ]
     if not candidates:
         return None
@@ -69,9 +72,10 @@ def _live() -> list[dict[str, Any]]:
         return []
 
 
-def find_live(entry: dict[str, Any], live: list[dict[str, Any]]) -> dict[str, Any] | None:
+def find_live(entry: dict[str, Any], live: list[dict[str, Any]],
+              when: tuple[date, set[date]] | None = None) -> dict[str, Any] | None:
     """Same rule as find_result (same two teams and format, played 1 day before to 4 days after the prediction)."""
-    made = _d(entry.get("timestamp"))
+    made, other = when or (_d(entry.get("timestamp")), set())
     if not made or not live:
         return None
     key = ml_model._team_key
@@ -79,7 +83,8 @@ def find_live(entry: dict[str, Any], live: list[dict[str, Any]]) -> dict[str, An
     fmt = str(entry.get("format", "")).lower()
     cands = [m for m in live
              if {key(m["team1"]), key(m["team2"])} == teams and (not fmt or m.get("format") == fmt)
-             and made - timedelta(days=WINDOW_BEFORE) <= (_d(m.get("date")) or date.min) <= made + timedelta(days=WINDOW_AFTER)]
+             and made - timedelta(days=WINDOW_BEFORE) <= (_d(m.get("date")) or date.min) <= made + timedelta(days=WINDOW_AFTER)
+             and _d(m.get("date")) not in other]
     return min(cands, key=lambda m: abs(((_d(m["date"]) or made) - made).days)) if cands else None
 
 
@@ -110,13 +115,50 @@ def _only_the_total(e: dict[str, Any], hit: dict[str, Any], items: list[dict[str
     return bool(ends) and key(str(hit.get("winner") or "")) not in {key(w) for w in ends}
 
 
+def _innings(e: dict[str, Any]) -> tuple[str, int] | None:
+    """The finished first innings a save knows: who batted and the total (none before the innings break)."""
+    runs = _runs(e.get("first_innings_score"))
+    if not runs or e.get("stage") not in ("innings_break", "chase"):
+        return None
+    return ml_model._team_key(str(e.get("batting_first_team") or "")), runs
+
+
+OWN_DAYS_FROM = "2026-12-29"  # older saves keep the cards they always had (the user's rule: old records never change)
+
+
+def own_days(items: list[dict[str, Any]]) -> dict[int, tuple[date, set[date]]]:
+    """For each of your saves, by id(): the day its match was played as far as your saves can tell, and the earlier days
+    on which the same teams played another match. Two matches of a series on back-to-back evenings were one card, with the
+    first one's result on both: the first one's chase went on past midnight, so it was dated the next day (30 Dec 2026)."""
+    kin: dict[str, list[dict[str, Any]]] = {}
+    for e in items:
+        if not e.get("auto") and _d(e.get("timestamp")) and str(e["timestamp"])[:10] >= OWN_DAYS_FROM:
+            kin.setdefault(f"{_teams(e)}|{str(e.get('format') or '').upper()}", []).append(e)
+    out: dict[int, tuple[date, set[date]]] = {}
+    for saves in kin.values():
+        day = {id(e): _d(e.get("timestamp")) for e in saves}
+        ends = {id(e): _innings(e) for e in saves}
+        night = {id(e): made - timedelta(days=1) for e in saves if (made := day[id(e)]) and ends[id(e)]
+                 and str(e.get("timestamp"))[11:16] < "08:00"
+                 and any(day[id(x)] == made - timedelta(days=1) and ends[id(x)] == ends[id(e)] for x in saves)}
+        day.update(night)
+        for e in saves:
+            mine = day[id(e)]
+            played = {day[id(x)] for x in saves if day[id(x)] < mine and ends[id(x)]}
+            again = {day[id(x)] for x in saves if ends[id(e)] and ends[id(x)] == ends[id(e)]}  # the same innings: that match, looked at again
+            out[id(e)] = (mine, played - again)
+    return out
+
+
 def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], live: list[dict[str, Any]],
                    late: dict[int, dict[str, Any]] | None = None) -> dict[int, tuple[str, str]]:
     """Which real match each entry belongs to, as (key, match day), keyed by id(entry).
     1. A save linked to a real match (the downloaded data, or CricketData's recent results) belongs to that match,
        so two matches between the same teams on back-to-back days stay apart. A model check is its own match.
     2. A save not linked yet (waiting for data, or a practice prediction) joins saves of the same two teams and format
-       made the same day, or showing the same first-innings score within 2 days (same score = same match)."""
+       made the same day, or showing the same first-innings score within 2 days (same score = same match). A chase that
+       runs past midnight stays with its own evening, and the next evening's match is never joined to it (own_days)."""
+    days = own_days(items)
     out: dict[int, tuple[str, str]] = {}
     loose: list[dict[str, Any]] = []
     for e in items:
@@ -125,7 +167,7 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
         if e.get("auto"):
             day = str(e.get("timestamp") or "")[:10]
         else:
-            hit = find_result(e, results) or find_live(e, live)
+            hit = find_result(e, results, days.get(id(e))) or find_live(e, live, days.get(id(e)))
             day = hit.get("date") if hit else None
         if day:
             out[id(e)] = (f"m|{base}|{day}", day)
@@ -137,11 +179,12 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
     for e in list(loose):
         base = f"{_teams(e)}|{str(e.get('format') or '').upper()}"
         runs, made = _runs(e.get("first_innings_score")), _d(e.get("timestamp"))
-        if runs is None or not made:
+        if runs is None or not made or (not runs and id(e) in days):  # (0: saved before the match, so no score to go by)
             continue
         for other, (key, day) in known:
             played = _d(day)
             if (key.startswith(f"m|{base}|") and _runs(other.get("first_innings_score")) == runs and played
+                    and played not in days.get(id(e), (None, ()))[1]
                     and timedelta(days=-1) <= made - played <= timedelta(days=45)):
                 out[id(e)] = (key, day)
                 loose.remove(e)
@@ -149,7 +192,7 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
     # still not linked: look for the real match in the downloaded files (same teams, batting side and total)
     for e in list(loose):
         hit = _late_match(e) if _runs(e.get("first_innings_score")) is not None else None
-        if hit and not _only_the_total(e, hit, items):
+        if hit and _d(hit["date"]) not in days.get(id(e), (None, ()))[1] and not _only_the_total(e, hit, items):
             base = f"{_teams(e)}|{str(e.get('format') or '').upper()}"
             out[id(e)] = (f"m|{base}|{hit['date']}", hit["date"])
             if late is not None:
@@ -158,15 +201,16 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
     groups: list[dict[str, Any]] = []
     for e in sorted(loose, key=lambda x: str(x.get("timestamp") or "")):
         base = f"{_teams(e)}|{str(e.get('format') or '').upper()}"
-        made, score = _d(e.get("timestamp")), e.get("first_innings_score")
+        made, elsewhere = days.get(id(e)) or (_d(e.get("timestamp")), set())
+        score = e.get("first_innings_score")
 
         def same(x: dict[str, Any]) -> bool:
-            other = _d(x.get("timestamp"))
-            if not made or not other:
+            other = days[id(x)][0] if id(x) in days else _d(x.get("timestamp"))
+            if not made or not other or other in elsewhere:
                 return False
             if made == other:
                 return True
-            return score is not None and x.get("first_innings_score") == score and abs((made - other).days) <= 2
+            return score is not None and (score or id(e) not in days) and x.get("first_innings_score") == score and abs((made - other).days) <= 2
 
         home = next((g for g in groups if g["base"] == base and any(same(x) for x in g["saves"])), None)
         if home is None:
@@ -175,7 +219,8 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
         home["saves"].append(e)
     for g in groups:
         first = str(g["saves"][0].get("timestamp") or "")[:10]
-        last = str(g["saves"][-1].get("timestamp") or "")[:10]
+        end = g["saves"][-1]
+        last = str(days[id(end)][0]) if id(end) in days else str(end.get("timestamp") or "")[:10]
         for e in g["saves"]:
             out[id(e)] = (f"s|{g['base']}|{first}", last)
     return out
@@ -275,6 +320,7 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
     live = _live()
     late: dict[int, dict[str, Any]] = {}
     keys = assign_matches(items, results, live, late)
+    days = own_days(items)
 
     def key_of(entry: dict[str, Any]) -> str:
         return keys[id(entry)][0] if id(entry) in keys else match_key(entry)
@@ -308,7 +354,7 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
                             "detail": (manual.get("note") or "Result entered by you") if own
                             else (str(manual.get("note")).split(" · ")[0] + " · result of this match" if from_check else "Result you entered for this match")}
         else:
-            found = find_result(e, results)
+            found = find_result(e, results, days.get(id(entry)))
             if found:
                 winner = found.get("winner")
                 if not winner:
@@ -326,7 +372,7 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
                     status = "no_result" if e.get("predicted_winner") == "Tie" else "right" if ml_model._team_key(e.get("predicted_winner", "")) == ml_model._team_key(winner) else "wrong"
                     detail = f"{winner} won · played {hit['date']}"
                 e["outcome"] = {"status": status, "winner": winner, "source": "data", "detail": detail}
-            elif (live_hit := find_live(e, live)) is not None:  # not in Cricsheet yet: CricketData's recent results
+            elif (live_hit := find_live(e, live, days.get(id(entry)))) is not None:  # not in Cricsheet yet: CricketData's recent results
                 winner = live_hit.get("winner")
                 if not winner:
                     status = "no_result"

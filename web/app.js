@@ -220,6 +220,8 @@
     }
     return state.config.venues.find((v) => v.code === state.venue) || state.config.venues[0];
   };
+  // a saved ground: from the list, or one you typed yourself that isn't in it (kept as you typed it)
+  const savedGround = (code) => state.config.venues.find((x) => x.code === code) || (/^custom:\s*\S/.test(code || "") ? { code } : undefined);
   const autoPar = () => venue()[`par_${state.format}`];
   // conditions you set from the pitch report (same numbers as the server)
   const PITCH = { balanced: ["Balanced", 1.0], flat: ["Flat / batting", 1.08], green: ["Green / grassy", 0.94], dry: ["Dry / turning", 0.93], slow: ["Slow / low", 0.91] };
@@ -296,16 +298,26 @@
     markTabs();
   }
   let routedOnce = false, routeSeq = 0;
+  // a busy computer can take seconds to prepare the slide: after 0.3 s the page opens without it, so a tap never seems lost
+  function openSoon(slide, show) {
+    let ready = false;
+    const started = () => { ready = true; }, over = () => {};
+    slide.updateCallbackDone.then(started, over); slide.ready.catch(over);
+    setTimeout(() => { if (!ready) { show(); slide.skipTransition(); } }, 300);
+    return slide.finished.catch(over);
+  }
   function route() {
     // online copy: no Data page, and no Replay (its match archive isn't uploaded and wouldn't fit the free plan's memory)
     if (PUBLIC && (location.hash === "#data" || location.hash === "#replay")) { location.hash = "#home"; return; }
     const tab = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
     const prev = VIEWS.find((v) => !$(`#view-${v}`).hidden);
     const seq = ++routeSeq;
+    let shown = false;
     const show = () => {
       // a page transition waits for the next frame: if another page was opened meanwhile (two quick taps), that one
       // has already been shown, and this older switch must not cover it
-      if (seq !== routeSeq) return;
+      if (seq !== routeSeq || shown) return;
+      shown = true;
       VIEWS.forEach((v) => { $(`#view-${v}`).hidden = v !== tab; });
       $("#insights").hidden = tab !== "predict";
       markTabs();
@@ -319,11 +331,11 @@
     };
     // moving to another page: the new one slides in from the side you're heading (the bars stay put), where the
     // browser supports page transitions; otherwise (or with reduced motion) it switches at once as before
-    const slide = routedOnce && prev && prev !== tab && document.startViewTransition && !NO_MOTION;
+    const slide = routedOnce && prev && prev !== tab && document.startViewTransition && canMove();
     routedOnce = true;
     if (!slide) { show(); return; }
     document.documentElement.dataset.navDir = VIEWS.indexOf(tab) >= VIEWS.indexOf(prev) ? "fwd" : "back";
-    document.startViewTransition(show);
+    openSoon(document.startViewTransition(show), show);
   }
 
   // ------------------------------------------------------------------ mode
@@ -971,6 +983,8 @@
   // the computer's "reduce animations" setting, unless Full was chosen (index.html sets html.full-motion before this runs)
   const SYSTEM_STILL = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } })();
   const NO_MOTION = SYSTEM_STILL && !document.documentElement.classList.contains("full-motion");
+  // things move only when nobody asked for stillness: not the computer's "reduce animations", nor the app's own Off
+  const canMove = () => !NO_MOTION && !document.documentElement.classList.contains("motion-off");
   // Cooler laptop: endless animations (drifting glows, sheens, bobbing cards) pause after 20 s without mouse, touch
   // or keys, and while this window isn't the one you're using; they carry on the moment you're back. Large blurred
   // shapes under frosted glass made the graphics chip redraw the blur ~60 times a second on an idle page (fans up).
@@ -1236,11 +1250,11 @@
   const HERO_PCT = { first: null, chase: null };
   const REVEAL_NEXT = { first: false, chase: false };
   function tweenNumber(el, from, to, ms, suffix = "%") {
-    if (NO_MOTION) { el.textContent = `${to}${suffix}`; return; }
+    if (!canMove()) { el._tween = 0; el.textContent = `${to}${suffix}`; return; }
     const t0 = performance.now(); el._tween = t0;
     const tick = (t) => {
       if (el._tween !== t0) return;  // a newer number took over
-      const k = Math.min(1, (t - t0) / ms); const v = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      const k = Math.min(1, Math.max(0, (t - t0) / ms)); const v = from + (to - from) * (1 - Math.pow(1 - k, 3));
       el.textContent = `${Math.round(v)}${suffix}`; if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -1250,7 +1264,7 @@
     const trust = $(kind === "first" ? "#r-trust" : "#c-trust");
     const level = trust && !trust.hidden ? (trust.classList.contains("strong") ? "strong" : trust.classList.contains("tossup") ? "tossup" : "lean") : "lean";
     const pctEl = hero.querySelector(".rh-pct");
-    if (NO_MOTION) { pctEl.textContent = `${to}%`; badge?.style.setProperty("--ring", to); return; }
+    if (!canMove()) { pctEl._tween = 0; pctEl.textContent = `${to}%`; badge?.style.setProperty("--ring", to); return; }
     hero.classList.remove("revealing", "lvl-strong", "lvl-lean", "lvl-tossup");
     if (badge) { badge.classList.add("ring-reset"); badge.style.setProperty("--ring", 0); }
     void hero.offsetWidth;  // restart the animations
@@ -1341,6 +1355,24 @@
     for (const kind of Object.keys(RTABS)) { const root = $(RTABS[kind].root); if (root) root.classList.toggle("simple", simpleView); paintStrip(kind); }
   }
   function setStrip(kind, field, val) { STRIP[kind][field] = val; paintStrip(kind); }
+  // a whole number that changed counts from the old value to the new one. The strip is redrawn several times per
+  // answer, so the count carries on in the new element. Words and dashes just appear.
+  const ROLL = new Map();
+  document.addEventListener("crease:result-cleared", () => ROLL.clear());  // another match: nothing to count from
+  function rollTo(el, key, value) {
+    const text = String(value), to = /^\d+$/.test(text) ? Number(text) : null, o = ROLL.get(key);
+    if (to == null) { ROLL.delete(key); el.textContent = text; return; }
+    if (!o || !canMove() || !el.offsetParent) { ROLL.set(key, { el, now: to, to }); el.textContent = text; return; }
+    o.el = el; el.textContent = o.now;
+    if (o.to === to) return;  // already there, or on its way
+    const from = o.now, t0 = performance.now(), tick = o.tick = (t) => {
+      if (ROLL.get(key) !== o || o.tick !== tick) return;  // a newer number took over
+      const k = Math.min(1, Math.max(0, (t - t0) / 450));
+      o.now = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); o.el.textContent = o.now;
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    o.to = to; requestAnimationFrame(tick);
+  }
   function paintStrip(kind) {
     const el = $(`#${kind}-strip`); if (!el) return;
     const s = STRIP[kind]; const chips = [];
@@ -1348,21 +1380,22 @@
     if (s.par) {
       const ok = s.par.diff >= -2;
       chips.push(`<button type="button" class="rchip ${ok ? "ok" : "bad"}" data-go-tab="par"><small>${s.par.goal} · ${s.par.wk} down · ${s.par.even ? "even teams" : "these teams"}</small>
-        <b>${parTxt(s.par.now)}</b><em>${s.par.now === 0 ? "ahead on any score" : Math.abs(s.par.diff) <= 2 ? "on par" : `${sign(s.par.diff)} ${s.par.diff > 0 ? "ahead" : "behind"}`}</em></button>`);
+        <b data-roll="par">${parTxt(s.par.now)}</b><em>${s.par.now === 0 ? "ahead on any score" : Math.abs(s.par.diff) <= 2 ? "on par" : `${sign(s.par.diff)} ${s.par.diff > 0 ? "ahead" : "behind"}`}</em></button>`);
     }
     if (s.mom) {
       chips.push(`<button type="button" class="rchip ${s.mom.swing > 3 ? "ok" : s.mom.swing < -3 ? "bad" : ""}" data-go-tab="par"><small>Momentum · last ${s.mom.span}</small>
         <b>${esc(s.mom.lead || "Even")}</b><em>${esc(s.mom.bat)} ${sign(s.mom.swing)} vs par</em></button>`);
     }
-    if (kind === "first" && s.proj) chips.push(`<button type="button" class="rchip" data-go-tab="proj"><small>Projected total</small><b>${s.proj.mid}</b><em>${s.proj.low}–${s.proj.high}</em></button>`);
+    if (kind === "first" && s.proj) chips.push(`<button type="button" class="rchip" data-go-tab="proj"><small>Projected total</small><b data-roll="proj">${s.proj.mid}</b><em>${s.proj.low}–${s.proj.high}</em></button>`);
     if (kind === "chase" && s.need) {
       const n = s.need;
       chips.push(`<button type="button" class="rchip ${n.r50 === 0 ? "ok" : n.r50 == null ? "bad" : ""}" data-go-tab="next"><small>${esc(n.span)} for 50/50</small>
-        <b>${n.r50 == null ? "–" : n.r50 === 0 ? "any" : n.r50}</b><em>${n.r50 == null ? "long shot" : n.r50 === 0 ? "ahead even on a maiden" : "runs, no wicket"}</em></button>`);
+        <b data-roll="need">${n.r50 == null ? "–" : n.r50 === 0 ? "any" : n.r50}</b><em>${n.r50 == null ? "long shot" : n.r50 === 0 ? "ahead even on a maiden" : "runs, no wicket"}</em></button>`);
     }
     el.innerHTML = `<div class="rchips">${chips.join("") || `<span class="muted small">Key numbers appear here as the match goes on.</span>`}</div>
       <div class="seg-tabs small rview"><button type="button" data-view-mode="simple" class="${simpleView ? "active" : ""}">Simple</button><button type="button" data-view-mode="detailed" class="${simpleView ? "" : "active"}">Detailed</button></div>
       ${simpleView ? `<button type="button" class="rmore" data-view-mode="detailed">See the full analysis <span>par by wickets · players · ${kind === "first" ? "projection" : "next over"} · why</span><i aria-hidden="true">→</i></button>` : ""}`;
+    el.querySelectorAll("[data-roll]").forEach((b) => rollTo(b, `${kind}:${b.dataset.roll}`, b.textContent));
     markEmptyTabs(kind);
   }
   // the main section of each tab: when it is hidden the tab is dimmed and explains why (it stays clickable)
@@ -2125,7 +2158,7 @@
     $("#r-proj").hidden = !p;
     if (!p) { setStrip("first", "proj", null); return; }
     setStrip("first", "proj", { mid: p.mid, low: p.low, high: p.high });
-    $("#p-mid").textContent = p.mid;
+    rollTo($("#p-mid"), "p-mid", p.mid);
     $("#p-range").textContent = `likely ${p.low}–${p.high}`;
     $("#p-note").innerHTML = `At the current rate: <b>${p.current_rate}</b> · par here: <b>${p.par}</b>`
       + (p.typical_error ? `<br>Usually within about ±${Math.round(p.typical_error)} runs at this stage` : "");
@@ -2133,12 +2166,13 @@
     const pos = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
     const step = hi - lo > 160 ? 50 : hi - lo > 80 ? 25 : 10;
     const ticks = []; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
-    $("#p-scale").innerHTML = `<div class="axis"></div>
-      <div class="band" style="left:${pos(p.low)};width:calc(${pos(p.high)} - ${pos(p.low)})"></div>
-      <div class="mark crr" style="left:${pos(p.current_rate)}" title="At the current rate: ${p.current_rate}"></div>
-      <div class="mark par" style="left:${pos(p.par)}" title="Par here: ${p.par}"></div>
-      <div class="mark mid" style="left:${pos(p.mid)}" title="Projected: ${p.mid}"></div>
-      ${ticks.map((t) => `<span class="tick" style="left:${pos(t)}">${t}</span>`).join("")}`;
+    const scale = $("#p-scale");  // the same marks are kept, so they glide to their new places after each ball
+    if (!scale.querySelector(".proj-band")) scale.innerHTML = `<div class="axis"></div><div class="proj-band"></div><div class="mark crr"></div><div class="mark par"></div><div class="mark mid"></div><div class="ticks"></div>`;
+    const band = scale.querySelector(".proj-band"); band.style.left = pos(p.low); band.style.width = `calc(${pos(p.high)} - ${pos(p.low)})`;
+    for (const [name, v, words] of [["crr", p.current_rate, "At the current rate"], ["par", p.par, "Par here"], ["mid", p.mid, "Projected"]]) {
+      const m = scale.querySelector(`.mark.${name}`); m.style.left = pos(v); m.title = `${words}: ${v}`;
+    }
+    scale.querySelector(".ticks").innerHTML = ticks.map((t) => `<span class="tick" style="left:${pos(t)}">${t}</span>`).join("");
   }
 
   function bindPredict() {
@@ -2507,17 +2541,17 @@
         ${team} have <b>${runs}</b>: <b class="${diff >= 0 ? "ahead" : "behind"}">${Math.abs(diff) <= 2 ? "right on it" : `${Math.abs(diff)} ${diff > 0 ? "ahead" : "behind"}`}</b>.
         ${up != null ? `One more wicket and it becomes <b>${up}</b>` : ""}${up != null && down != null ? "; " : ""}${down != null ? `with ${wk - 1} down it would be <b>${down === 0 ? "any score" : down}</b>` : ""}${up != null || down != null ? "." : ""}`;
     }
-    // table: a row every 2 overs (T20) / 5 overs (ODI), plus the current over; wickets 0–8
+    // table: a row every 2 overs (T20) / 5 overs (ODI), plus the ball you are at (its whole row is for that ball); wickets 0–8
     const fam = d.format; const every = fam === "odi" ? 30 : 12;
-    const rowsB = Object.keys(d.grid).map(Number).filter((b) => (b === d.max_balls || b % every === 0 || b === Math.floor(balls / 6) * 6)).sort((a, b) => a - b);
+    const curRow = !brk && wk < 10 && balls >= parStart(d) && balls < d.max_balls ? balls : -1;
+    const rowsB = Object.keys(d.grid).map(Number).filter((b) => (b === d.max_balls || b % every === 0 || b === curRow)).concat(curRow > 0 && !d.grid[String(curRow)] ? [curRow] : []).sort((a, b) => a - b);
     const narrow = window.matchMedia("(max-width: 560px)").matches;  // phone: the 5 columns around the current wickets
     const lo = narrow ? Math.max(0, Math.min(wk, 9) - 2 - Math.max(0, Math.min(wk, 9) + 2 - 9)) : 0;
     const cols = narrow ? (brk ? [0, 2, 4, 6, 8] : [lo, lo + 1, lo + 2, lo + 3, lo + 4]) : [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    const curRow = brk ? -1 : Math.floor(balls / 6) * 6;
     const cell = (v) => (v == null ? "–" : v === 0 ? "any" : v);
     box.querySelector(".pg-table").innerHTML = `<thead><tr><th class="rowh">Overs ↓ · wickets →</th>${cols.map((w) => `<th class="${w === wk && !brk ? "cur" : ""}">${w}</th>`).join("")}</tr></thead><tbody>`
-      + rowsB.map((b) => b === d.max_balls && d.kind === "chase" ? `<tr><th class="rowh">${b / 6}</th><td class="end" colspan="${cols.length}">${d.target} wins it</td></tr>` : `<tr class="${b === curRow ? "cur" : ""}"><th class="rowh">${b / 6}</th>${cols.map((w) => {
-        const v = d.grid[String(b)]?.[String(w)]; const here = b === curRow && w === wk && wk < 10 && balls < maxBalls();
+      + rowsB.map((b) => b === d.max_balls && d.kind === "chase" ? `<tr><th class="rowh">${b / 6}</th><td class="end" colspan="${cols.length}">${d.target} wins it</td></tr>` : `<tr class="${b === curRow ? "cur" : ""}"><th class="rowh">${b === curRow ? overText(b) : b / 6}</th>${cols.map((w) => {
+        const v = b === curRow ? parAt(d, b, w, runs) : d.grid[String(b)]?.[String(w)]; const here = b === curRow && w === wk && wk < 10 && balls < maxBalls();
         if (here && now != null) {
           const df = parGap(d, balls, now, runs); const ok = df >= -2;
           return `<td class="here ${ok ? "ok" : "bad"}" title="You are here: ${runs}/${wk} after ${ovs(balls)}, par ${parTxt(now)}"><b>${runs}</b><small>${now === 0 ? "any is ahead" : `par ${now} · ${Math.abs(df) <= 2 ? "on par" : `${df > 0 ? "+" : "−"}${Math.abs(df)}`}`}</small></td>`;
@@ -3156,7 +3190,7 @@
   // a wicket flashes the result card red and a six gold (the SIX! pop also throws gold sparks); phones give a short
   // buzz for a four, a six or a wicket. Nothing moves with reduced motion.
   function ballFx(kind, stage) {
-    if (NO_MOTION || !["4", "6", "W"].includes(kind)) return;
+    if (!canMove() || !["4", "6", "W"].includes(kind)) return;
     try {  // (browsers only allow a buzz right after a real tap)
       if (document.documentElement.classList.contains("m-phone") && navigator.userActivation?.isActive !== false) navigator.vibrate?.(kind === "W" ? [35, 50, 35] : kind === "6" ? 30 : 12);
     } catch { /* no vibration */ }
@@ -4714,7 +4748,7 @@
       if (s[key]) state.impact[side] = { in: s[key].in || "", out: s[key].out || "" };
       else if (newer) state.impact[side] = { in: "", out: "" };
     }
-    const v = (s.venue && state.config.venues.find((x) => x.code === s.venue)) || state.config.venues.find((x) => x.name === h.venue);
+    const v = savedGround(s.venue) || state.config.venues.find((x) => x.name === h.venue);
     if (v) { state.venue = v.code; state.country = "all"; } else if (s.venue || h.venue) warn.push(`Ground ${h.venue || s.venue} isn't in the list now`);
     state.pitch = s.pitch || h.pitch || "balanced"; state.dew = s.dew || h.dew || "none";
     state.par = s.par || null; state.reportPar = s.par_by_report ? state.par : null;

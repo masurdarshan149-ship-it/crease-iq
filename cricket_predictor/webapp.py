@@ -2087,7 +2087,10 @@ def match_details(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
     if auto and not main.get("why") and not str(main.get("match_id") or "").startswith("cs:"):
         why, why_note = _check_why(app, main)
         main = {**main, "why": why}
-    hit, fetch = tracking.find_live(main, tracking._live()), None
+    when = None
+    if not main.get("auto") and str(main.get("match_key") or "").startswith(("m|", "s|")):  # its own evening, not the match next to it
+        when = tracking._d(main["match_date"]), set()
+    hit, fetch = tracking.find_live(main, tracking._live(), when) if not when or main["match_key"].startswith("m|") else None, None
     if hit and not getattr(app, "PUBLIC", False) and live_results.status().get("enabled") and not live_results.scorecard(hit["id"]):
         fetch = {"id": hit["id"], "cost": live_results.SCORECARD_COST}
     out = match_story.tell(main, group, bool(fetch), str((hit or {}).get("margin") or "") if (hit or {}).get("result") == "won" else "",

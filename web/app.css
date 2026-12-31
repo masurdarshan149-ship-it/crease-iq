@@ -586,9 +586,10 @@ table.need-grid td.mark { outline: 2px solid var(--text); outline-offset: -2px; 
 .proj-note { margin: 0; max-width: 260px; text-align: right; }
 .proj-scale { position: relative; height: 46px; margin: 14px 4px 4px; }
 .proj-scale .axis { position: absolute; left: 0; right: 0; top: 18px; height: 6px; border-radius: 99px; background: var(--ink-2); }
-.proj-scale .band { position: absolute; top: 12px; height: 18px; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); opacity: .28;
+.proj-scale .proj-band { position: absolute; top: 12px; height: 18px; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); opacity: .28;
   animation: grow .8s ease both; transform-origin: center; transition: left .6s, width .6s; }
 .proj-scale .mark { position: absolute; top: 6px; width: 3px; height: 30px; border-radius: 2px; transform: translateX(-50%); transition: left .6s; }
+html.no-motion .proj-scale .proj-band, html.no-motion .proj-scale .mark { transition: none; }
 .proj-scale .mark.mid { background: var(--accent); width: 4px; }
 .proj-scale .mark.par { background: #22a55a; }
 .proj-scale .mark.crr { background: #9aa3b2; border: 0; height: 30px; background-image: repeating-linear-gradient(180deg, #9aa3b2 0 4px, transparent 4px 7px); }
@@ -596,7 +597,7 @@ table.need-grid td.mark { outline: 2px solid var(--text); outline-offset: -2px; 
 .proj-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
 .proj-legend span { display: flex; align-items: center; gap: 5px; }
 .lg { display: inline-block; width: 14px; height: 8px; border-radius: 4px; }
-.lg.band { background: var(--accent); opacity: .35; } .lg.par { background: #22a55a; width: 4px; height: 12px; } .lg.crr { background: #9aa3b2; width: 4px; height: 12px; }
+.lg.proj-band { background: var(--accent); opacity: .35; } .lg.par { background: #22a55a; width: 4px; height: 12px; } .lg.crr { background: #9aa3b2; width: 4px; height: 12px; }
 .equation { font-size: 0.98rem; margin: 2px 0 0; color: var(--muted); }
 .equation b { color: var(--text); font-family: var(--num); font-weight: 500; font-size: 1.12rem; }
 .worm { position: relative; height: 180px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
