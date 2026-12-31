@@ -1231,7 +1231,7 @@
     return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
   }
   function initHeroCards() {
-    window.matchView?.init({ teamStyle, badgeHTML, rollTo, canMove });
+    window.matchView?.init({ teamStyle, badgeHTML, logoOf, rollTo, canMove });
     for (const [kind, root, nodes] of [["first", "#result", ["#r-verdict", "#result .r-winner", "#r-situation"]],
                                       ["chase", "#chase-result", ["#c-verdict", "#chase-result .r-winner", "#c-equation"]]]) {
       const r = $(root); if (!r || r.querySelector(".rhero")) continue;
@@ -3203,6 +3203,7 @@
       const ball = ballInfo(kind);
       chase.runs += ball.runs; chase.wickets += ball.wickets; chase.balls += ball.balls;
       celebrate(ball.fx, $("#chase-step .ball-pad")); ballFx(ball.fx, "chase");
+      if (ball.balls) window.matchView?.hit(ball.runs, ball.wickets, chase.balls);
       if (kind.length > 1 && !["wd", "nb"].includes(kind)) toast(`Added: ${ball.words.toLowerCase()}`);
     }
     tapAnim($(`#chase-step [data-ball="${kind}"]`));

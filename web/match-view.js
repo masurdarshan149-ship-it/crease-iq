@@ -1,10 +1,11 @@
-// The two pictures of a match (31 Dec 2026), the same file in all four apps:
+// The pictures of a match (31 Dec 2026), the same file in all four apps:
 //  face   - the result card is both teams' colours, and the line between them moves with the win chance
-//  ground - the chase drawn as a cricket ground: every ball stands on the boundary, what they still need is in the middle
+//  ground - the chase drawn as a cricket ground: every ball is hit out to its place on the boundary, what they still need
+//           is in the middle; when the chase ends, the winner's banners unroll on the result card
 // app.js gives it the answer (renderResult, renderChase); it works nothing out about the match itself.
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
-  let app = null;  // { teamStyle, badgeHTML, rollTo, canMove }
+  let app = null;  // { teamStyle, badgeHTML, logoOf, rollTo, canMove }
 
   // ---- colours
   const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -102,20 +103,75 @@
     const end = Math.min(to, from + max * 0.9995); return `M${at(r, from, max)}A${r} ${r} 0 ${end - from > max / 2 ? 1 : 0} 1 ${at(r, end, max)}`;
   };
   const kindOf = (p) => (p.out ? "cg-out" : p.runs >= 6 ? "cg-six" : p.runs >= 4 ? "cg-four" : p.runs ? "cg-run" : "cg-dot");
+  // ---- the shot: a ball just scored is hit out to its own line, and the fielders react. Nine of them stand clear of the
+  // over numbers (0, 90, 180, 270 degrees in a T20, every 72 in a one-day match)
+  const MEN = [[22, 116], [50, 101], [108, 118], [127, 102], [162, 114], [200, 118], [234, 101], [252, 118], [310, 104]]
+    .map(([deg, r]) => [200 + r * Math.sin(deg * Math.PI / 180), 200 - r * Math.cos(deg * Math.PI / 180)]);
+  const xy = (r, ball, max) => at(r, ball, max).split(" ").map(Number);
+  const nearest = (p, k) => MEN.map(([x, y], i) => [Math.hypot(x - p[0], y - p[1]), i]).sort((a, b) => a[0] - b[0]).slice(0, k).map((m) => m[1]);
+  const put = ([x, y], more = "") => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${more}`;
+  function calm(play) { $(".cg-fx", play).innerHTML = ""; play.querySelectorAll(".cg-man").forEach((m) => m.getAnimations?.().forEach((a) => a.cancel())); }
+  function runTo(play, i, to, there, back) {
+    const step = put([to[0] - MEN[i][0], to[1] - MEN[i][1]]), home = put([0, 0]);
+    play.querySelectorAll(".cg-man")[i].animate([{ transform: home }, { transform: step, offset: there }, { transform: step, offset: back }, { transform: home }], { duration: 1700, easing: "ease-in-out" });
+  }
+  function shot(box, p, max) {  // the time in ms until the ball gets there, when its line may grow
+    const play = $(".cg-play", box); calm(play);
+    const see = box.getBoundingClientRect(); if (!app.canMove() || !play.animate || see.bottom < 0 || see.top > innerHeight) return 0;
+    const fx = $(".cg-fx", play), mid = (p.from + p.to) / 2, kind = kindOf(p), ease = "cubic-bezier(.15, .6, .5, 1)";
+    const add = (tag, attrs) => { const el = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) el.setAttribute(k, attrs[k]); fx.append(el); return el; };
+    const say = (word) => { const c = $(".cg-call", box); c.className = `cg-call ${kind}`; c.textContent = word; c.getAnimations().forEach((a) => a.cancel());
+      c.animate([{ opacity: 0, transform: "translate(-50%, 10px) scale(.85)" }, { opacity: 1, transform: "translate(-50%, 0)", offset: .18 }, { opacity: 1, transform: "translate(-50%, 0)", offset: .75 }, { opacity: 0, transform: "translate(-50%, -6px)" }],
+        { duration: 1200, delay: kind === "cg-six" ? 420 : 200, easing: "ease-out", fill: "backwards" }); };
+    if (kind === "cg-out") {  // however it fell: they all run together, and the rope turns red
+      const spot = xy(107, mid, max); MEN.forEach((_, i) => { const a = i / MEN.length * 2 * Math.PI; runTo(play, i, [spot[0] + 11 * Math.cos(a), spot[1] + 11 * Math.sin(a)], .38, .72); });
+      add("path", { class: "cg-rope cg-out", pathLength: 1, d: arc(R - 7, mid, mid + max, max) })
+        .animate([{ strokeDasharray: "0 2", opacity: 1 }, { strokeDasharray: "1 2", opacity: 1, offset: .55 }, { strokeDasharray: "1 2", opacity: 0 }], { duration: 1100, easing: "ease-out" });
+      say("OUT"); return 250;
+    }
+    const six = kind === "cg-six", four = kind === "cg-four", from = xy(58, mid, max), ms = six ? 900 : four ? 560 : 600;
+    const to = xy(six ? R + 12 : four ? R - 8 : kind === "cg-dot" ? 84 : p.runs === 1 ? 100 : 114, mid, max);
+    if (kind !== "cg-dot") add("path", { class: `cg-trail ${kind}`, pathLength: 1, d: `M${from}L${to}` })
+      .animate([{ strokeDasharray: "0 2", opacity: .8 }, { strokeDasharray: "1 2", opacity: .8, offset: .6 }, { strokeDasharray: "1 2", opacity: 0 }], { duration: ms * 1.65, easing: "ease-out" });
+    if (six) add("ellipse", { class: "cg-shade", rx: 5, ry: 3.4 }).animate([{ transform: put(from), opacity: 1 }, { transform: put(to), opacity: 1 }], { duration: ms });
+    const ball = add("circle", { class: "cg-shot", r: 4.6 }), way = (k) => [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+    if (kind === "cg-dot") { ball.animate([{ transform: put(from), opacity: 1 }, { transform: put(to), opacity: 1, offset: .7 }, { transform: put(to), opacity: 0 }], { duration: 520, easing: "ease-out" }); return 120; }
+    if (six) ball.animate(Array.from({ length: 17 }, (_, i) => { const k = i / 16, high = Math.sin(k * Math.PI), [x, y] = way(k); return { transform: put([x, y - high * 38], ` scale(${(1 + high * 1.4).toFixed(2)})`), opacity: 1 }; }), { duration: ms });
+    else ball.animate([{ transform: put(from), opacity: 1 }, { transform: put(to), opacity: 1 }], { duration: ms, easing: ease });
+    if (four) nearest(to, 2).forEach((i, k) => runTo(play, i, xy(R - 17 - k * 6, mid + max * (k ? .022 : -.017), max), .42, .62));  // too late, both of them
+    else if (!six) {
+      runTo(play, nearest(to, 1)[0], to, .36, .58);
+      ball.animate([{ transform: put(to), opacity: 1 }, { transform: put(from), opacity: 1, offset: .9 }, { transform: put(from), opacity: 0 }], { duration: 420, delay: ms + 40 });
+    }
+    if (six || four) {
+      const wide = max * (six ? .052 : .036);
+      add("path", { class: `cg-rope ${kind}`, d: arc(R - 7, mid - wide, mid + wide, max) }).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: ms - 60 });
+      if (p.runs === 4 || p.runs === 6) say(six ? "SIX" : "FOUR");
+    }
+    return ms - 40;
+  }
+
+  function hit(runs, out, balls) {  // a ball button was tapped: the ball goes at once, its line grows when the new answer is in
+    const box = $("#c-ground"); if (!box || !app || !box._max || box.classList.contains("cg-done")) return;
+    box._hit = { balls, lands: performance.now() + shot(box, { from: balls - 1, to: balls, runs, out }, box._max) };
+  }
   function ground(r, timeline) {
     const root = $("#chase-result"); if (!root || !app || !r?.equation) return;
     let box = $("#c-ground");
     if (!box) {
       box = document.createElement("section"); box.id = "c-ground"; box.className = "cg";
-      box.innerHTML = `<div class="cg-ring"><svg viewBox="2 2 396 396" role="img"></svg><div class="cg-mid" aria-hidden="true"><small class="cg-top"></small><b class="cg-need"></b><small class="cg-off"></small><span class="cg-score"></span></div></div><p class="cg-key" aria-hidden="true"></p>`;
+      box.innerHTML = `<div class="cg-ring"><svg viewBox="2 2 396 396" role="img"></svg><svg class="cg-play" viewBox="2 2 396 396" aria-hidden="true"><g class="cg-men">${MEN.map(([x, y]) => `<circle class="cg-man" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`).join("")}</g><g class="cg-fx"></g></svg><div class="cg-call" aria-hidden="true"></div><div class="cg-mid" aria-hidden="true"><small class="cg-top"></small><b class="cg-need"></b><small class="cg-off"></small><span class="cg-score"></span></div></div><p class="cg-key" aria-hidden="true"></p>`;
       $(".prob", root).after(box);
     }
     const e = r.equation, now = { balls: e.balls, runs: e.runs, wickets: e.wickets }, max = e.balls + e.balls_left || 120, live = r.status === "live";
     const list = pieces(timeline, now), byBall = max % 6 !== 0 || max === 100, over = (b) => (byBall ? `ball ${b}` : `${Math.floor(b / 6)}.${b % 6}`);
     const width = Math.min(5, (2 * Math.PI * R / max) * 0.72).toFixed(2);
     const key = `${r.batting_code}|${r.chasing_code}|${max}|${now.runs + e.runs_needed}`, last = list.at(-1);
-    const grew = box._key === key && last && last.to - last.from === 1 && now.balls === box._balls + 1;
-    box._key = key; box._balls = now.balls;
+    const grew = box._key === key && last && last.to - last.from === 1 && now.balls > box._balls;
+    if (box._key !== key || now.balls < box._balls) calm($(".cg-play", box));  // undone, or another chase
+    box._key = key; box._balls = now.balls; box._max = max;
+    box.style.setProperty("--cg-side", hex(pair(app.teamStyle(r.batting_code), app.teamStyle(r.chasing_code))[0]));  // the side in the field
+    if (grew) box.style.setProperty("--cg-wait", `${box._hit?.balls === now.balls ? Math.max(0, Math.round(box._hit.lands - performance.now())) : shot(box, last, max)}ms`);
     let svg = `<circle class="cg-field" cx="200" cy="200" r="${R - 7}"/><circle class="cg-inner" cx="200" cy="200" r="88"/>`, tags = "", band = false, before = -99, step = 0;
     const peak = (p) => (p.to - p.from === 1 ? (p.out ? Math.max(20, tall(p.runs)) : tall(p.runs)) : tall(p.runs / (p.to - p.from)));
     for (const p of list) {
@@ -147,6 +203,37 @@
     const has = new Set(list.filter((p) => p.to - p.from === 1).map(kindOf)), put = (c, t) => `<span><i class="${c}"></i>${t}</span>`;
     $(".cg-key", box).innerHTML = [has.has("cg-dot") && put("cg-dot", "Dot"), has.has("cg-run") && put("cg-run", "1–3"), has.has("cg-four") && put("cg-four", "4 or 5"), has.has("cg-six") && put("cg-six", "6 or more"), list.some((p) => p.out) && put("cg-out", "Wicket"),
       band && put("cg-typed", "Overs typed in one go"), live && put("cg-asked", "Needed from every ball")].filter(Boolean).join("");
+    finish(r, timeline);
   }
-  window.matchView = { init: (tools) => { app = tools; }, face, ground, colours: (a, b) => pair(a, b).map(shades) };
+
+  // ---- C: the winner's banners. When a chase ends they unroll where the two faces were (web/winner-banner.js)
+  const TRIM = { "#f2b705#d97904": "#1c4f94", "#004ba0#2f8ff0": "#c9a24a", "#3a225d#7b55c7": "#c9a24a" };  // Chennai, Mumbai, Kolkata: the other colour on their real kit
+  const dye = (h) => (lum(rgb(h)) < 0.032 ? hex(grade(h)) : h);  // never black
+  function lower(face) { const wall = $(".ff-wall", face); if (wall) { wall._eye?.disconnect(); wall._size?.disconnect(); window.winnerBanner?.drop(wall); wall.remove(); } face.classList.remove("ff-hung"); }
+  function finish(r, timeline) {
+    const hero = $("#chase-hero"), face = hero && $(".ff-face", hero); if (!face) return;
+    const over = r.status !== "live", won = !over || r.status === "tied" ? null : r.status === "won" ? r.chasing_code : r.batting_code;
+    let call = $(".ff-call", hero); const words = $(".rh-glass", hero);
+    // the call at the innings break, when this chase was followed from its first ball
+    const brk = over ? (timeline || []).find((p) => p.balls === 0) : null, side = brk ? Math.round(brk.pct) : 50;
+    const pick = !won || !brk || side === 50 ? null : side > 50 ? r.chasing_code : r.batting_code;
+    if (pick && words) {
+      if (!call) { call = document.createElement("p"); words.append(call); }
+      call.className = `ff-call ${pick === won ? "ff-right" : "ff-wrong"}`;
+      call.textContent = `At the innings break: ${pick === r.chasing_code ? r.chasing_team : r.batting_team} ${side > 50 ? side : 100 - side}%, ${pick === won ? "right" : "wrong"}`;
+    } else call?.remove();
+    if (!won || !window.winnerBanner) { lower(face); return; }
+    const e = r.equation, key = `${won}|${r.batting_code}|${r.chasing_code}|${e.runs + e.runs_needed}|${e.runs}/${e.wickets}/${e.balls}`;
+    if ($(".ff-wall", face)?.dataset.key === key) return;  // already up
+    lower(face);
+    const wall = document.createElement("div"); wall.className = "ff-wall"; wall.dataset.key = key; wall.setAttribute("aria-hidden", "true"); face.append(wall); face.classList.add("ff-hung");
+    const s = app.teamStyle(won), team = { code: s.code, logo: app.logoOf?.(s.code), c1: dye(s.c1), c2: dye(TRIM[s.c1 + s.c2] || s.c2) };
+    const hang = (move) => window.winnerBanner.show(wall, team, move).then(() => {
+      let wide = wall.clientWidth;
+      if (window.ResizeObserver && wall.isConnected) { wall._size = new ResizeObserver(() => { if (wall.clientWidth && wall.clientWidth !== wide) { wide = wall.clientWidth; window.winnerBanner.still(wall); } }); wall._size.observe(wall); }
+    });
+    if (!window.IntersectionObserver || !app.canMove()) { hang(false); return; }
+    wall._eye = new IntersectionObserver((seen) => { if (seen.some((v) => v.isIntersecting)) { wall._eye.disconnect(); hang(true); } }, { threshold: .4 }); wall._eye.observe(wall);  // it waits until you look
+  }
+  window.matchView = { init: (tools) => { app = tools; }, face, ground, hit, colours: (a, b) => pair(a, b).map(shades) };
 })();

@@ -32,7 +32,12 @@ html .ff-side .ff-crest .team-badge.lg { width: 60px; height: 60px; margin: 0; b
 .rhero.ff .rh-glass .r-winner span:last-child { text-shadow: none; }
 :is(#first-hero, #chase-hero).rhero.ff .rh-glass :is(.muted, .equation) { margin: 0; color: var(--muted) !important; text-align: left; } .rhero.ff .rh-glass .equation b { color: var(--text); }
 .rhero.ff.revealing .ff-face { animation: rise-in .5s var(--ease-out) both; }
-@media (max-width: 560px) { .ff-face { height: 212px; border-radius: 18px; } .ff-side { top: 14px; } .ff-side.ff-a, .ff-pct.ff-a { left: 14px; } .ff-side.ff-b, .ff-pct.ff-b { right: 14px; } .ff-pct { font-size: 4rem; } html .ff-side .ff-crest .team-badge.lg { width: 54px; height: 54px; } }
+/* the winner's banners, over the two faces once a chase is won: the card grows to give them room */
+.ff-face.ff-hung { height: 336px; } .ff-wall { position: absolute; inset: 0; z-index: 4; background: linear-gradient(#efe7d3, #dccfb2); } .ff-wall canvas { display: block; }
+html[data-theme="dark"] .ff-wall { filter: brightness(.86); }
+.rhero.ff .rh-glass .ff-call { display: table; margin: 10px 0 0; padding: 4px 13px; border-radius: 16px; font: 600 .92rem/1.4 var(--font); } .ff-call.ff-right { background: #dcebdd; color: #22572b; } .ff-call.ff-wrong { background: #f7dfdc; color: #8d1d17; }
+html[data-theme="dark"] .ff-call.ff-right { background: #29402c; color: #c3e4c7; } html[data-theme="dark"] .ff-call.ff-wrong { background: #4a2926; color: #f4c1ba; }
+@media (max-width: 560px) { .rhero.ff .rh-glass .ff-call { font-size: .8rem; } .ff-face.ff-hung { height: 306px; } .ff-face:not(.ff-hung) { height: 212px; border-radius: 18px; } .ff-side { top: 14px; } .ff-side.ff-a, .ff-pct.ff-a { left: 14px; } .ff-side.ff-b, .ff-pct.ff-b { right: 14px; } .ff-pct { font-size: 4rem; } html .ff-side .ff-crest .team-badge.lg { width: 54px; height: 54px; } }
 
 /* ---- B: the chase as a cricket ground. --cg-tint is the outfield's colour: grass in the main app, the league's own colour elsewhere */
 .cg { --cg-ink: var(--cg-tint, var(--accent)); margin: 14px 0; padding: 6px 0 12px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
@@ -41,7 +46,15 @@ html .ff-side .ff-crest .team-badge.lg { width: 60px; height: 60px; margin: 0; b
 .cg-inner { fill: color-mix(in oklab, var(--cg-ink) 9%, var(--surface)); stroke: color-mix(in oklab, var(--cg-ink) 42%, var(--surface)); stroke-width: 1.5; stroke-dasharray: 5 6; }
 .cg { --k-dot: color-mix(in oklab, var(--muted) 45%, var(--surface)); --k-run: color-mix(in oklab, var(--cg-ink) 62%, var(--surface)); --k-four: var(--cg-four, #c9962a); --k-six: var(--cg-six, #2f7d3b); --k-w: var(--cg-w, #c2362c); }
 .cg-ball { fill: none; stroke-linecap: round; stroke: var(--k-dot); } .cg-ball.cg-run { stroke: var(--k-run); } .cg-ball.cg-four { stroke: var(--k-four); } .cg-ball.cg-six { stroke: var(--k-six); } .cg-ball.cg-out { stroke: var(--k-w); }
-.cg-ball.cg-new { stroke-dasharray: 1; animation: cg-grow .5s var(--ease-out) both; } @keyframes cg-grow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.cg-ball.cg-new { stroke-dasharray: 1; animation: cg-grow .5s var(--ease-out) var(--cg-wait, 0s) both; } @keyframes cg-grow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* the shot: the fielders and the ball are a picture of their own over the ground, so drawing the ground again never stops them */
+.cg-ring .cg-play { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+.cg-man { fill: var(--cg-side, var(--muted)); stroke: #fff; stroke-width: 1.5; } .cg-men { transition: opacity .6s 1.6s; } .cg-done .cg-men { opacity: 0; }
+.cg-shot { fill: #b3261e; stroke: #fff; stroke-width: 1.1; opacity: 0; } .cg-shade { fill: rgba(0, 0, 0, .3); stroke: none; opacity: 0; }
+.cg-trail, .cg-rope { fill: none; stroke-linecap: round; opacity: 0; stroke: var(--k-run); } .cg-trail { stroke-width: 2.2; } .cg-rope { stroke-width: 5; }
+:is(.cg-trail, .cg-rope).cg-four { stroke: var(--k-four); } :is(.cg-trail, .cg-rope).cg-six { stroke: var(--k-six); } .cg-rope.cg-out { stroke: var(--k-w); stroke-width: 4; }
+.cg-call { position: absolute; z-index: 1; left: 50%; top: 19%; padding: 3px 13px 4px; border-radius: 9px; opacity: 0; pointer-events: none; color: #fff; font: 800 1.6rem/1.05 var(--display); white-space: nowrap; }
+.cg-call.cg-four { background: #8f640c; } .cg-call.cg-six { background: #2a6f35; } .cg-call.cg-out { background: #b3261e; }
 .cg-band { stroke: none; fill: color-mix(in oklab, var(--cg-ink) 46%, var(--surface)); }
 .cg-rest { fill: none; stroke: color-mix(in oklab, var(--muted) 30%, var(--surface)); stroke-width: 4; } .cg-rate { fill: none; stroke: var(--k-four); stroke-width: 2.4; stroke-dasharray: 3 5; }
 .cg text { text-anchor: middle; font-family: var(--font); } .cg-tick { font-size: 12.5px; font-weight: 600; fill: var(--muted); } .cg-w { font-size: 14px; font-weight: 800; fill: var(--k-w); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
@@ -54,5 +67,5 @@ html .ff-side .ff-crest .team-badge.lg { width: 60px; height: 60px; margin: 0; b
 html[data-theme="dark"] .cg { --k-four: var(--cg-four, #dcae4b); --k-six: var(--cg-six, #6fb878); --k-w: var(--cg-w, #ee7f73); }
 @media (max-width: 400px) { .cg-mid b { font-size: 3.1rem; } }
 
-html:is(.no-motion, .motion-off) :is(.ff-face, .ff-pct, .cg-ball.cg-new) { transition: none; animation: none !important; }
-@media (prefers-reduced-motion: reduce) { html:not(.full-motion) :is(.ff-face, .ff-pct, .cg-ball.cg-new) { transition: none; animation: none !important; } }
+html:is(.no-motion, .motion-off) :is(.ff-face, .ff-pct, .cg-men, .cg-ball.cg-new) { transition: none; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { html:not(.full-motion) :is(.ff-face, .ff-pct, .cg-men, .cg-ball.cg-new) { transition: none; animation: none !important; } }
