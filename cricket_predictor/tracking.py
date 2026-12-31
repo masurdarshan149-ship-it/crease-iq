@@ -163,8 +163,10 @@ def assign_matches(items: list[dict[str, Any]], results: list[dict[str, Any]], l
     loose: list[dict[str, Any]] = []
     for e in items:
         base = f"{_teams(e)}|{str(e.get('format') or '').upper()}"
-        day = None
-        if e.get("auto"):
+        day = str(e.get("match_day") or "")  # a save put with its real match by hand stays there
+        if day:
+            pass
+        elif e.get("auto"):
             day = str(e.get("timestamp") or "")[:10]
         else:
             hit = find_result(e, results, days.get(id(e))) or find_live(e, live, days.get(id(e)))
@@ -432,14 +434,14 @@ def enrich(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
     # match has no other save. History still shows every save.
     # (a model check saved from Replay for a match you also predicted never beats your own save)
     latest_per: dict[str, dict[str, Any]] = {}
-    # a call made after the result was in comes last and never counts (mark_late)
-    rank = lambda x: (not x.get("after_result") and x["outcome"]["status"] not in NOT_COUNTED, not x.get("auto"), main_rank(x), str(x.get("timestamp", "")))  # noqa: E731
+    # a call made after the result was in comes last and never counts (mark_late), nor does one moved to its match by hand
+    rank = lambda x: (not x.get("after_result") and not x.get("match_day") and x["outcome"]["status"] not in NOT_COUNTED, not x.get("auto"), main_rank(x), str(x.get("timestamp", "")))  # noqa: E731
     for e in out:
         k = e["match_key"]
         if k not in latest_per or rank(e) > rank(latest_per[k]):
             latest_per[k] = e
     for e in out:
-        e["counted"] = any(v is e for v in latest_per.values()) and not e.get("is_practice") and not e.get("after_result") and e["outcome"]["status"] not in NOT_COUNTED
+        e["counted"] = any(v is e for v in latest_per.values()) and not e.get("is_practice") and not e.get("after_result") and not e.get("match_day") and e["outcome"]["status"] not in NOT_COUNTED
     full = out
     out = [e for e in full if e["counted"]]
 

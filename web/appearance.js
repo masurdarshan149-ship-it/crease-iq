@@ -108,7 +108,7 @@
   /* Performance: no backdrop blur, flat shadows, no decorative animation or transitions (numbers still update) */
   html.lx-performance { --blur-k: 0 !important; --glow-k: 0 !important; --shadow: 0 1px 0 var(--line) !important; --shadow-lg: 0 1px 0 var(--line) !important; }
   html.lx-performance *, html.lx-performance *::before, html.lx-performance *::after, html.lx-contrast *, html.lx-contrast *::before, html.lx-contrast *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; text-shadow: none !important; }
-  html.lx-still *:not(.prob-fill):not(.loading):not([class*="spin"]), html.lx-still *::before, html.lx-still *::after { animation: none !important; transition: none !important; }
+  html.lx-still *:not(.prob-fill):not(.ff-face):not(.loading):not([class*="spin"]), html.lx-still *::before, html.lx-still *::after { animation: none !important; transition: none !important; }
   html.lx-performance .hero2, html.lx-performance .rhero { filter: none !important; }
   /* High contrast */
   html.lx-contrast:not([data-theme=dark]) { --page: #ffffff; --surface: #ffffff; --surface-solid: #fff; --card: #fff; --card-glass: #fff; --text: #000; --muted: #2e2e28; --line: #8d8c80; --line-strong: #4a4a40; --accent: #2f2f20; }

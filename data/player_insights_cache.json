@@ -585,7 +585,7 @@
           "outs": 0,
           "strike_rate": 140.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 40,
           "balls": 18,
           "outs": 2,
@@ -2223,10 +2223,10 @@
           "strike_rate": 150.0
         },
         "Kuldeep Yadav": {
-          "runs": 116,
-          "balls": 50,
+          "runs": 100,
+          "balls": 36,
           "outs": 4,
-          "strike_rate": 232.0
+          "strike_rate": 277.78
         },
         "Anrich Nortje": {
           "runs": 56,
@@ -2251,6 +2251,12 @@
           "balls": 12,
           "outs": 0,
           "strike_rate": 250.0
+        },
+        "Kartik Yadav": {
+          "runs": 16,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 114.29
         },
         "Mitchell Starc": {
           "runs": 16,
@@ -2378,13 +2384,13 @@
           "outs": 2,
           "strike_rate": 225.0
         },
-        "Nahid Rana": {
-          "runs": 98,
-          "balls": 36,
-          "outs": 2,
-          "strike_rate": 272.22
+        "Nitish Rana": {
+          "runs": 86,
+          "balls": 30,
+          "outs": 0,
+          "strike_rate": 286.67
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 48,
           "balls": 30,
           "outs": 0,
@@ -2509,6 +2515,12 @@
           "balls": 12,
           "outs": 0,
           "strike_rate": 183.33
+        },
+        "Nahid Rana": {
+          "runs": 12,
+          "balls": 6,
+          "outs": 2,
+          "strike_rate": 200.0
         },
         "Shubman Gill": {
           "runs": 16,
@@ -2880,7 +2892,7 @@
           "outs": 2,
           "strike_rate": 155.56
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 12,
           "balls": 12,
           "outs": 0,
@@ -3030,17 +3042,23 @@
           "outs": 1,
           "strike_rate": 0.0
         },
-        "Kuldeep Yadav": {
-          "runs": 19,
-          "balls": 12,
+        "Kartik Yadav": {
+          "runs": 10,
+          "balls": 5,
           "outs": 0,
-          "strike_rate": 158.33
+          "strike_rate": 200.0
         },
         "Raj Limbani": {
           "runs": 6,
           "balls": 4,
           "outs": 0,
           "strike_rate": 150.0
+        },
+        "Kuldeep Yadav": {
+          "runs": 9,
+          "balls": 7,
+          "outs": 0,
+          "strike_rate": 128.57
         },
         "Divyansh Joshi": {
           "runs": 6,
@@ -4060,7 +4078,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 4,
           "balls": 4,
           "outs": 0,
@@ -5101,80 +5119,9 @@
           "opposition": "Baroda",
           "format": "T20",
           "team_type": "club"
-        },
-        {
-          "date": "2012-04-11",
-          "score": 0,
-          "balls": 2,
-          "venue": "Wankhede Stadium, Mumbai",
-          "opposition": "Mumbai Indians",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2012-04-11",
-          "score": 0,
-          "balls": 2,
-          "venue": "Wankhede Stadium, Mumbai",
-          "opposition": "Mumbai Indians",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2011-05-09",
-          "score": 1,
-          "balls": 2,
-          "venue": "Sawai Mansingh Stadium, Jaipur",
-          "opposition": "Chennai Super Kings",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2011-05-09",
-          "score": 1,
-          "balls": 2,
-          "venue": "Sawai Mansingh Stadium, Jaipur",
-          "opposition": "Chennai Super Kings",
-          "format": "T20",
-          "team_type": "club"
         }
       ],
       "venues": {
-        "Mangaung Oval, Bloemfontein": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Kingsmead, Durban": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 0,
-          "best": 1,
-          "average": 2.0
-        },
-        "Eden Gardens, Kolkata": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Sawai Mansingh Stadium, Jaipur": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 2,
-          "best": 1,
-          "average": 1.0
-        },
-        "Wankhede Stadium, Mumbai": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
         "Holkar Cricket Stadium, Indore": {
           "runs": 25,
           "innings": 4,
@@ -5183,24 +5130,17 @@
           "average": 8.33
         }
       },
-      "matchups": {
-        "Shakib Al Hasan": {
-          "runs": 0,
-          "balls": 4,
-          "outs": 2,
-          "strike_rate": 0.0
-        }
-      },
+      "matchups": {},
       "career": {
-        "runs": 29,
-        "innings": 14,
-        "outs": 11,
-        "balls": 46,
+        "runs": 25,
+        "innings": 4,
+        "outs": 3,
+        "balls": 28,
         "best": 13,
-        "wickets": 86,
-        "matches": 77,
-        "average": 2.64,
-        "strike_rate": 63.04
+        "wickets": 30,
+        "matches": 31,
+        "average": 8.33,
+        "strike_rate": 89.29
       }
     },
     "Akeal Hosein": {
@@ -7814,7 +7754,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 12,
           "balls": 6,
           "outs": 0,
@@ -8697,7 +8637,7 @@
         }
       },
       "matchups": {
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 6,
           "balls": 14,
           "outs": 4,
@@ -9469,7 +9409,7 @@
           "outs": 0,
           "strike_rate": 120.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 1,
           "balls": 3,
           "outs": 0,
@@ -9529,7 +9469,7 @@
           "outs": 0,
           "strike_rate": 120.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 2,
           "balls": 4,
           "outs": 0,
@@ -10102,10 +10042,10 @@
         },
         "Wankhede Stadium, Mumbai": {
           "runs": 8,
-          "innings": 4,
-          "outs": 4,
+          "innings": 6,
+          "outs": 6,
           "best": 4,
-          "average": 2.0
+          "average": 1.33
         },
         "Brabourne Stadium, Mumbai": {
           "runs": 38,
@@ -10148,6 +10088,34 @@
           "outs": 4,
           "best": 4,
           "average": 3.0
+        },
+        "Mangaung Oval, Bloemfontein": {
+          "runs": 0,
+          "innings": 2,
+          "outs": 2,
+          "best": 0,
+          "average": 0.0
+        },
+        "Kingsmead, Durban": {
+          "runs": 12,
+          "innings": 4,
+          "outs": 0,
+          "best": 5,
+          "average": 12.0
+        },
+        "Eden Gardens, Kolkata": {
+          "runs": 0,
+          "innings": 2,
+          "outs": 2,
+          "best": 0,
+          "average": 0.0
+        },
+        "Sawai Mansingh Stadium, Jaipur": {
+          "runs": 2,
+          "innings": 2,
+          "outs": 2,
+          "best": 1,
+          "average": 1.0
         },
         "Holkar Cricket Stadium, Indore": {
           "runs": 30,
@@ -10268,13 +10236,6 @@
           "best": 1,
           "average": 2.0
         },
-        "Kingsmead, Durban": {
-          "runs": 10,
-          "innings": 2,
-          "outs": 0,
-          "best": 5,
-          "average": 10.0
-        },
         "People First Stadium, Carrara": {
           "runs": 0,
           "innings": 2,
@@ -10354,7 +10315,7 @@
         }
       },
       "matchups": {
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 6,
           "outs": 2,
@@ -10413,6 +10374,12 @@
           "balls": 2,
           "outs": 0,
           "strike_rate": 100.0
+        },
+        "Shakib Al Hasan": {
+          "runs": 0,
+          "balls": 4,
+          "outs": 2,
+          "strike_rate": 0.0
         },
         "Gudakesh Motie": {
           "runs": 2,
@@ -10500,15 +10467,15 @@
         }
       },
       "career": {
-        "runs": 480,
-        "innings": 126,
-        "outs": 72,
-        "balls": 467,
+        "runs": 484,
+        "innings": 136,
+        "outs": 80,
+        "balls": 485,
         "best": 18,
-        "wickets": 588,
-        "matches": 432,
-        "average": 6.67,
-        "strike_rate": 102.78
+        "wickets": 644,
+        "matches": 478,
+        "average": 6.05,
+        "strike_rate": 99.79
       }
     },
     "Arshin Kulkarni": {
@@ -11297,7 +11264,7 @@
           "outs": 0,
           "strike_rate": 166.67
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 10,
           "balls": 8,
           "outs": 2,
@@ -11722,7 +11689,7 @@
           "outs": 1,
           "strike_rate": 0.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 0,
           "balls": 1,
           "outs": 1,
@@ -11814,69 +11781,19 @@
       }
     },
     "Asitha Fernando": {
-      "recent_scores": [
-        {
-          "date": "2024-05-17",
-          "score": 17,
-          "balls": 14,
-          "venue": "P Saravanamuttu Stadium, Colombo",
-          "opposition": "Badureliya Sports Club",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-15",
-          "score": 19,
-          "balls": 20,
-          "venue": "Sinhalese Sports Club Ground",
-          "opposition": "Moors Sports Club",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2024-05-13",
-          "score": 53,
-          "balls": 42,
-          "venue": "Army Ground, Panagoda",
-          "opposition": "Burgher Recreation Club",
-          "format": "T20",
-          "team_type": "club"
-        }
-      ],
-      "venues": {
-        "Army Ground, Panagoda": {
-          "runs": 53,
-          "innings": 1,
-          "outs": 0,
-          "best": 53,
-          "average": 53.0
-        },
-        "Sinhalese Sports Club Ground": {
-          "runs": 19,
-          "innings": 1,
-          "outs": 1,
-          "best": 19,
-          "average": 19.0
-        },
-        "P Saravanamuttu Stadium, Colombo": {
-          "runs": 17,
-          "innings": 1,
-          "outs": 1,
-          "best": 17,
-          "average": 17.0
-        }
-      },
+      "recent_scores": [],
+      "venues": {},
       "matchups": {},
       "career": {
-        "runs": 89,
-        "innings": 3,
-        "outs": 2,
-        "balls": 76,
-        "best": 53,
+        "runs": 0,
+        "innings": 0,
+        "outs": 0,
+        "balls": 0,
+        "best": 0,
         "wickets": 0,
-        "matches": 3,
-        "average": 44.5,
-        "strike_rate": 117.11
+        "matches": 0,
+        "average": 0.0,
+        "strike_rate": 0.0
       }
     },
     "Auqib Nabi": {
@@ -12443,19 +12360,69 @@
       }
     },
     "Avishka Fernando": {
-      "recent_scores": [],
-      "venues": {},
+      "recent_scores": [
+        {
+          "date": "2024-05-17",
+          "score": 17,
+          "balls": 14,
+          "venue": "P Saravanamuttu Stadium, Colombo",
+          "opposition": "Badureliya Sports Club",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2024-05-15",
+          "score": 19,
+          "balls": 20,
+          "venue": "Sinhalese Sports Club Ground",
+          "opposition": "Moors Sports Club",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2024-05-13",
+          "score": 53,
+          "balls": 42,
+          "venue": "Army Ground, Panagoda",
+          "opposition": "Burgher Recreation Club",
+          "format": "T20",
+          "team_type": "club"
+        }
+      ],
+      "venues": {
+        "Army Ground, Panagoda": {
+          "runs": 53,
+          "innings": 1,
+          "outs": 0,
+          "best": 53,
+          "average": 53.0
+        },
+        "Sinhalese Sports Club Ground": {
+          "runs": 19,
+          "innings": 1,
+          "outs": 1,
+          "best": 19,
+          "average": 19.0
+        },
+        "P Saravanamuttu Stadium, Colombo": {
+          "runs": 17,
+          "innings": 1,
+          "outs": 1,
+          "best": 17,
+          "average": 17.0
+        }
+      },
       "matchups": {},
       "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
+        "runs": 89,
+        "innings": 3,
+        "outs": 2,
+        "balls": 76,
+        "best": 53,
         "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
+        "matches": 3,
+        "average": 44.5,
+        "strike_rate": 117.11
       }
     },
     "Axar Patel": {
@@ -12767,7 +12734,7 @@
           "outs": 0,
           "strike_rate": 127.27
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 93,
           "balls": 47,
           "outs": 2,
@@ -13019,7 +12986,7 @@
           "outs": 0,
           "strike_rate": 75.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 5,
           "balls": 4,
           "outs": 0,
@@ -13280,7 +13247,7 @@
           "outs": 0,
           "strike_rate": 60.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 30,
           "balls": 14,
           "outs": 0,
@@ -17175,7 +17142,7 @@
           "outs": 0,
           "strike_rate": 125.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 68,
           "balls": 36,
           "outs": 0,
@@ -19777,7 +19744,7 @@
           "outs": 0,
           "strike_rate": 200.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 2,
           "outs": 0,
@@ -21381,7 +21348,7 @@
           "outs": 2,
           "strike_rate": 65.96
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 84,
           "balls": 47,
           "outs": 0,
@@ -22923,7 +22890,7 @@
           "outs": 2,
           "strike_rate": 190.91
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 16,
           "balls": 22,
           "outs": 0,
@@ -24092,7 +24059,7 @@
           "outs": 2,
           "strike_rate": 200.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 32,
           "balls": 8,
           "outs": 0,
@@ -29153,7 +29120,7 @@
           "outs": 2,
           "strike_rate": 40.0
         },
-        "Suyash Sharma": {
+        "Sandeep Sharma": {
           "runs": 6,
           "balls": 8,
           "outs": 0,
@@ -30012,10 +29979,10 @@
           "strike_rate": 133.33
         },
         "Kuldeep Yadav": {
-          "runs": 96,
-          "balls": 86,
+          "runs": 92,
+          "balls": 80,
           "outs": 1,
-          "strike_rate": 111.63
+          "strike_rate": 115.0
         },
         "Washington Sundar": {
           "runs": 44,
@@ -30065,7 +30032,7 @@
           "outs": 2,
           "strike_rate": 221.21
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 46,
           "balls": 30,
           "outs": 0,
@@ -30082,6 +30049,12 @@
           "balls": 58,
           "outs": 2,
           "strike_rate": 75.86
+        },
+        "Kartik Yadav": {
+          "runs": 4,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 66.67
         },
         "Avesh Khan": {
           "runs": 70,
@@ -31622,7 +31595,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 1,
           "balls": 1,
           "outs": 0,
@@ -31634,7 +31607,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 3,
           "balls": 3,
           "outs": 0,
@@ -32200,7 +32173,7 @@
           "outs": 0,
           "strike_rate": 0.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 2,
           "outs": 0,
@@ -33243,10 +33216,10 @@
           "strike_rate": 113.51
         },
         "Kuldeep Yadav": {
-          "runs": 262,
-          "balls": 180,
+          "runs": 246,
+          "balls": 172,
           "outs": 4,
-          "strike_rate": 145.56
+          "strike_rate": 143.02
         },
         "Riyan Parag": {
           "runs": 10,
@@ -33301,6 +33274,12 @@
           "balls": 19,
           "outs": 0,
           "strike_rate": 105.26
+        },
+        "Kartik Yadav": {
+          "runs": 16,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 200.0
         },
         "Ravi Bishnoi": {
           "runs": 156,
@@ -33506,7 +33485,7 @@
           "outs": 0,
           "strike_rate": 127.27
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 16,
           "balls": 10,
           "outs": 0,
@@ -36415,10 +36394,10 @@
           "strike_rate": 200.0
         },
         "Kuldeep Yadav": {
-          "runs": 142,
-          "balls": 70,
+          "runs": 122,
+          "balls": 58,
           "outs": 4,
-          "strike_rate": 202.86
+          "strike_rate": 210.34
         },
         "Washington Sundar": {
           "runs": 90,
@@ -36444,7 +36423,7 @@
           "outs": 8,
           "strike_rate": 164.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 50,
           "balls": 52,
           "outs": 2,
@@ -36557,6 +36536,12 @@
           "balls": 54,
           "outs": 0,
           "strike_rate": 137.04
+        },
+        "Kartik Yadav": {
+          "runs": 20,
+          "balls": 12,
+          "outs": 0,
+          "strike_rate": 166.67
         },
         "Mustafizur Rahman": {
           "runs": 102,
@@ -36690,7 +36675,7 @@
           "outs": 0,
           "strike_rate": 141.67
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 10,
           "balls": 10,
           "outs": 0,
@@ -42352,7 +42337,7 @@
           "outs": 10,
           "strike_rate": 110.24
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 82,
           "balls": 70,
           "outs": 0,
@@ -43181,7 +43166,7 @@
         }
       },
       "matchups": {
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 8,
           "balls": 16,
           "outs": 0,
@@ -44432,7 +44417,7 @@
           "outs": 0,
           "strike_rate": 172.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 38,
           "balls": 55,
           "outs": 2,
@@ -44450,7 +44435,7 @@
           "outs": 4,
           "strike_rate": 114.29
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 20,
           "balls": 16,
           "outs": 0,
@@ -45446,7 +45431,7 @@
           "outs": 0,
           "strike_rate": 50.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 8,
           "outs": 2,
@@ -46538,7 +46523,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 24,
           "balls": 14,
           "outs": 0,
@@ -46805,19 +46790,103 @@
       }
     },
     "Kartik Yadav": {
-      "recent_scores": [],
-      "venues": {},
-      "matchups": {},
+      "recent_scores": [
+        {
+          "date": "2026-11-24",
+          "score": 3,
+          "balls": 6,
+          "venue": "Wankhede Stadium, Mumbai",
+          "opposition": "Chandigarh",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-20",
+          "score": 0,
+          "balls": 2,
+          "venue": "Bandra Kurla Complex, Mumbai",
+          "opposition": "Bengal",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-18",
+          "score": 0,
+          "balls": 4,
+          "venue": "Wankhede Stadium, Mumbai",
+          "opposition": "Karnataka",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-14",
+          "score": 1,
+          "balls": 9,
+          "venue": "Wankhede Stadium, Mumbai",
+          "opposition": "Jharkhand",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2021-10-05",
+          "score": 0,
+          "balls": 4,
+          "venue": "Sharjah Cricket Stadium",
+          "opposition": "Mumbai Indians",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2021-10-05",
+          "score": 0,
+          "balls": 4,
+          "venue": "Sharjah Cricket Stadium",
+          "opposition": "Mumbai Indians",
+          "format": "T20",
+          "team_type": "club"
+        }
+      ],
+      "venues": {
+        "Sharjah Cricket Stadium": {
+          "runs": 0,
+          "innings": 2,
+          "outs": 0,
+          "best": 0,
+          "average": 0.0
+        },
+        "Wankhede Stadium, Mumbai": {
+          "runs": 4,
+          "innings": 3,
+          "outs": 3,
+          "best": 3,
+          "average": 1.33
+        },
+        "Bandra Kurla Complex, Mumbai": {
+          "runs": 0,
+          "innings": 1,
+          "outs": 1,
+          "best": 0,
+          "average": 0.0
+        }
+      },
+      "matchups": {
+        "Jasprit Bumrah": {
+          "runs": 0,
+          "balls": 2,
+          "outs": 0,
+          "strike_rate": 0.0
+        }
+      },
       "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
-        "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
+        "runs": 4,
+        "innings": 6,
+        "outs": 4,
+        "balls": 29,
+        "best": 3,
+        "wickets": 10,
+        "matches": 12,
+        "average": 1.0,
+        "strike_rate": 13.79
       }
     },
     "Kasun Rajitha": {
@@ -47971,58 +48040,58 @@
           "team_type": "club"
         },
         {
-          "date": "2026-11-24",
+          "date": "2026-11-13",
+          "score": 1,
+          "balls": 4,
+          "venue": "Bay Oval, Mount Maunganui",
+          "opposition": "New Zealand",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-11-13",
+          "score": 1,
+          "balls": 4,
+          "venue": "Bay Oval, Mount Maunganui",
+          "opposition": "New Zealand",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-27",
           "score": 3,
-          "balls": 6,
-          "venue": "Wankhede Stadium, Mumbai",
-          "opposition": "Chandigarh",
+          "balls": 11,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Royal Challengers Bengaluru",
           "format": "T20",
           "team_type": "club"
         },
         {
-          "date": "2026-11-20",
-          "score": 0,
+          "date": "2026-04-27",
+          "score": 3,
+          "balls": 11,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Royal Challengers Bengaluru",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-04-21",
+          "score": 1,
           "balls": 2,
-          "venue": "Bandra Kurla Complex, Mumbai",
-          "opposition": "Bengal",
+          "venue": "Rajiv Gandhi International Stadium, Uppal",
+          "opposition": "Sunrisers Hyderabad",
           "format": "T20",
           "team_type": "club"
         },
         {
-          "date": "2026-11-18",
-          "score": 0,
-          "balls": 4,
-          "venue": "Wankhede Stadium, Mumbai",
-          "opposition": "Karnataka",
+          "date": "2026-04-21",
+          "score": 1,
+          "balls": 2,
+          "venue": "Rajiv Gandhi International Stadium, Uppal",
+          "opposition": "Sunrisers Hyderabad",
           "format": "T20",
           "team_type": "club"
-        },
-        {
-          "date": "2026-11-14",
-          "score": 1,
-          "balls": 9,
-          "venue": "Wankhede Stadium, Mumbai",
-          "opposition": "Jharkhand",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-13",
-          "score": 1,
-          "balls": 4,
-          "venue": "Bay Oval, Mount Maunganui",
-          "opposition": "New Zealand",
-          "format": "ODI",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-11-13",
-          "score": 1,
-          "balls": 4,
-          "venue": "Bay Oval, Mount Maunganui",
-          "opposition": "New Zealand",
-          "format": "ODI",
-          "team_type": "international"
         }
       ],
       "venues": {
@@ -48054,13 +48123,6 @@
           "best": 12,
           "average": 14.0
         },
-        "Sharjah Cricket Stadium": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 0,
-          "best": 0,
-          "average": 0.0
-        },
         "Maharashtra Cricket Association Stadium, Pune": {
           "runs": 58,
           "innings": 4,
@@ -48069,11 +48131,11 @@
           "average": 58.0
         },
         "Wankhede Stadium, Mumbai": {
-          "runs": 106,
-          "innings": 15,
-          "outs": 7,
+          "runs": 102,
+          "innings": 12,
+          "outs": 4,
           "best": 17,
-          "average": 15.14
+          "average": 25.5
         },
         "Dr DY Patil Sports Academy, Navi Mumbai": {
           "runs": 14,
@@ -48322,8 +48384,8 @@
         },
         "Bandra Kurla Complex, Mumbai": {
           "runs": 9,
-          "innings": 2,
-          "outs": 1,
+          "innings": 1,
+          "outs": 0,
           "best": 9,
           "average": 9.0
         }
@@ -48352,12 +48414,6 @@
           "balls": 18,
           "outs": 0,
           "strike_rate": 77.78
-        },
-        "Jasprit Bumrah": {
-          "runs": 4,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 50.0
         },
         "Mohammed Shami": {
           "runs": 6,
@@ -48437,7 +48493,7 @@
           "outs": 0,
           "strike_rate": 0.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 2,
           "outs": 2,
@@ -48478,6 +48534,12 @@
           "balls": 6,
           "outs": 0,
           "strike_rate": 133.33
+        },
+        "Jasprit Bumrah": {
+          "runs": 4,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 66.67
         },
         "Jamie Overton": {
           "runs": 4,
@@ -48589,15 +48651,15 @@
         }
       },
       "career": {
-        "runs": 960,
-        "innings": 191,
-        "outs": 97,
-        "balls": 1519,
+        "runs": 956,
+        "innings": 185,
+        "outs": 93,
+        "balls": 1490,
         "best": 35,
-        "wickets": 841,
-        "matches": 598,
-        "average": 9.9,
-        "strike_rate": 63.2
+        "wickets": 831,
+        "matches": 586,
+        "average": 10.28,
+        "strike_rate": 64.16
       }
     },
     "Kumar Kushagra": {
@@ -53285,11 +53347,11 @@
           "outs": 0,
           "strike_rate": 50.0
         },
-        "Kuldeep Yadav": {
-          "runs": 64,
-          "balls": 54,
-          "outs": 8,
-          "strike_rate": 118.52
+        "Kartik Yadav": {
+          "runs": 4,
+          "balls": 2,
+          "outs": 0,
+          "strike_rate": 200.0
         },
         "Sandeep Sharma": {
           "runs": 8,
@@ -53506,6 +53568,12 @@
           "balls": 2,
           "outs": 0,
           "strike_rate": 100.0
+        },
+        "Kuldeep Yadav": {
+          "runs": 60,
+          "balls": 52,
+          "outs": 8,
+          "strike_rate": 115.38
         },
         "Washington Sundar": {
           "runs": 0,
@@ -54203,7 +54271,7 @@
           "outs": 0,
           "strike_rate": 77.78
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 4,
           "outs": 2,
@@ -55916,7 +55984,7 @@
         }
       },
       "matchups": {
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 12,
           "balls": 8,
           "outs": 2,
@@ -60482,7 +60550,7 @@
           "outs": 4,
           "strike_rate": 72.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 4,
           "outs": 2,
@@ -60910,7 +60978,7 @@
           "outs": 0,
           "strike_rate": 75.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 22,
           "balls": 18,
           "outs": 0,
@@ -61254,7 +61322,7 @@
           "outs": 2,
           "strike_rate": 0.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 1,
           "balls": 2,
           "outs": 0,
@@ -62891,7 +62959,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 4,
           "outs": 0,
@@ -64758,51 +64826,6 @@
     "Nahid Rana": {
       "recent_scores": [
         {
-          "date": "2026-11-24",
-          "score": 18,
-          "balls": 17,
-          "venue": "Daly College Ground, Indore",
-          "opposition": "Tamil Nadu",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-22",
-          "score": 37,
-          "balls": 20,
-          "venue": "Holkar Cricket Stadium, Indore",
-          "opposition": "Haryana",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-20",
-          "score": 40,
-          "balls": 20,
-          "venue": "Daly College Ground, Indore",
-          "opposition": "Saurashtra",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-18",
-          "score": 7,
-          "balls": 7,
-          "venue": "Daly College Ground, Indore",
-          "opposition": "Bihar",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-11-16",
-          "score": 35,
-          "balls": 20,
-          "venue": "Holkar Cricket Stadium, Indore",
-          "opposition": "Punjab",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
           "date": "2026-07-15",
           "score": 0,
           "balls": 5,
@@ -64828,177 +64851,54 @@
           "opposition": "Zimbabwe",
           "format": "ODI",
           "team_type": "international"
+        },
+        {
+          "date": "2026-07-06",
+          "score": 5,
+          "balls": 15,
+          "venue": "Harare Sports Club",
+          "opposition": "Zimbabwe",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-17",
+          "score": 0,
+          "balls": 3,
+          "venue": "Shere Bangla National Stadium, Mirpur",
+          "opposition": "New Zealand",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-17",
+          "score": 0,
+          "balls": 3,
+          "venue": "Shere Bangla National Stadium, Mirpur",
+          "opposition": "New Zealand",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-03-13",
+          "score": 3,
+          "balls": 3,
+          "venue": "Shere Bangla National Stadium, Mirpur",
+          "opposition": "Pakistan",
+          "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-03-13",
+          "score": 3,
+          "balls": 3,
+          "venue": "Shere Bangla National Stadium, Mirpur",
+          "opposition": "Pakistan",
+          "format": "ODI",
+          "team_type": "international"
         }
       ],
       "venues": {
-        "Maharashtra Cricket Association Stadium, Pune": {
-          "runs": 140,
-          "innings": 8,
-          "outs": 8,
-          "best": 34,
-          "average": 17.5
-        },
-        "Wankhede Stadium, Mumbai": {
-          "runs": 1017,
-          "innings": 36,
-          "outs": 34,
-          "best": 74,
-          "average": 29.91
-        },
-        "M Chinnaswamy Stadium, Bengaluru": {
-          "runs": 298,
-          "innings": 13,
-          "outs": 13,
-          "best": 48,
-          "average": 22.92
-        },
-        "Holkar Cricket Stadium, Indore": {
-          "runs": 240,
-          "innings": 8,
-          "outs": 6,
-          "best": 62,
-          "average": 40.0
-        },
-        "Saurashtra Cricket Association Stadium, Rajkot": {
-          "runs": 38,
-          "innings": 2,
-          "outs": 2,
-          "best": 19,
-          "average": 19.0
-        },
-        "Rajiv Gandhi International Stadium, Uppal": {
-          "runs": 274,
-          "innings": 12,
-          "outs": 12,
-          "best": 57,
-          "average": 22.83
-        },
-        "Eden Gardens, Kolkata": {
-          "runs": 1394,
-          "innings": 47,
-          "outs": 44,
-          "best": 85,
-          "average": 31.68
-        },
-        "MA Chidambaram Stadium": {
-          "runs": 456,
-          "innings": 12,
-          "outs": 10,
-          "best": 80,
-          "average": 45.6
-        },
-        "Sawai Mansingh Stadium, Jaipur": {
-          "runs": 387,
-          "innings": 15,
-          "outs": 10,
-          "best": 107,
-          "average": 38.7
-        },
-        "Feroz Shah Kotla, Delhi": {
-          "runs": 77,
-          "innings": 6,
-          "outs": 6,
-          "best": 30,
-          "average": 12.83
-        },
-        "Sheikh Zayed Stadium, Abu Dhabi": {
-          "runs": 436,
-          "innings": 20,
-          "outs": 16,
-          "best": 81,
-          "average": 27.25
-        },
-        "Dubai International Cricket Stadium": {
-          "runs": 330,
-          "innings": 12,
-          "outs": 12,
-          "best": 87,
-          "average": 27.5
-        },
-        "Sharjah Cricket Stadium": {
-          "runs": 302,
-          "innings": 14,
-          "outs": 12,
-          "best": 58,
-          "average": 25.17
-        },
-        "Narendra Modi Stadium, Ahmedabad": {
-          "runs": 122,
-          "innings": 8,
-          "outs": 8,
-          "best": 45,
-          "average": 15.25
-        },
-        "Dr DY Patil Sports Academy, Navi Mumbai": {
-          "runs": 194,
-          "innings": 8,
-          "outs": 8,
-          "best": 43,
-          "average": 24.25
-        },
-        "Brabourne Stadium, Mumbai": {
-          "runs": 204,
-          "innings": 6,
-          "outs": 6,
-          "best": 54,
-          "average": 34.0
-        },
-        "Punjab Cricket Association IS Bindra Stadium, Mohali, Chandigarh": {
-          "runs": 136,
-          "innings": 4,
-          "outs": 3,
-          "best": 71,
-          "average": 45.33
-        },
-        "Arun Jaitley Stadium": {
-          "runs": 350,
-          "innings": 16,
-          "outs": 16,
-          "best": 91,
-          "average": 21.88
-        },
-        "Barsapara Cricket Stadium, Guwahati": {
-          "runs": 178,
-          "innings": 4,
-          "outs": 4,
-          "best": 81,
-          "average": 44.5
-        },
-        "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh": {
-          "runs": 24,
-          "innings": 2,
-          "outs": 2,
-          "best": 12,
-          "average": 12.0
-        },
-        "Bharat Ratna Shri Atal Bihari Vajpayee Ekana Cricket Stadium, Lucknow": {
-          "runs": 30,
-          "innings": 2,
-          "outs": 2,
-          "best": 15,
-          "average": 15.0
-        },
-        "Andhra Cricket Association-Visakhapatnam District Cricket Association Stadium, Visakhapatnam": {
-          "runs": 50,
-          "innings": 2,
-          "outs": 2,
-          "best": 25,
-          "average": 25.0
-        },
-        "Green Park, Kanpur": {
-          "runs": 140,
-          "innings": 2,
-          "outs": 2,
-          "best": 70,
-          "average": 70.0
-        },
-        "R Premadasa Stadium, Colombo": {
-          "runs": 44,
-          "innings": 6,
-          "outs": 6,
-          "best": 9,
-          "average": 7.33
-        },
         "Queens Sports Club, Bulawayo": {
           "runs": 0,
           "innings": 2,
@@ -65034,62 +64934,6 @@
           "best": 5,
           "average": 10.0
         },
-        "Jadavpur University Campus 2nd Ground, Kolkata": {
-          "runs": 10,
-          "innings": 2,
-          "outs": 2,
-          "best": 10,
-          "average": 5.0
-        },
-        "Devineni Venkata Ramana Praneetha Ground, Mulapadu": {
-          "runs": 62,
-          "innings": 3,
-          "outs": 2,
-          "best": 52,
-          "average": 31.0
-        },
-        "Chukkapalli Pitchaiah Cricket Ground, Mulapadu": {
-          "runs": 26,
-          "innings": 2,
-          "outs": 2,
-          "best": 24,
-          "average": 13.0
-        },
-        "Emerald High School Ground, Indore": {
-          "runs": 37,
-          "innings": 2,
-          "outs": 2,
-          "best": 37,
-          "average": 18.5
-        },
-        "CB Patel International Cricket Stadium, Surat": {
-          "runs": 112,
-          "innings": 5,
-          "outs": 4,
-          "best": 66,
-          "average": 28.0
-        },
-        "Lalabhai Contractor Stadium, Surat": {
-          "runs": 46,
-          "innings": 2,
-          "outs": 2,
-          "best": 37,
-          "average": 23.0
-        },
-        "Bandra Kurla Complex, Mumbai": {
-          "runs": 82,
-          "innings": 4,
-          "outs": 3,
-          "best": 60,
-          "average": 27.33
-        },
-        "CH Bansi Lal Cricket Stadium, Lahli, Rohtak": {
-          "runs": 93,
-          "innings": 3,
-          "outs": 2,
-          "best": 50,
-          "average": 46.5
-        },
         "Sylhet International Cricket Stadium": {
           "runs": 2,
           "innings": 2,
@@ -65097,440 +64941,15 @@
           "best": 2,
           "average": 2.0
         },
-        "Abhimanyu Cricket Academy, Dehradun": {
-          "runs": 102,
-          "innings": 3,
-          "outs": 3,
-          "best": 40,
-          "average": 34.0
-        },
         "Zahur Ahmed Chowdhury Stadium, Chattogram": {
           "runs": 1,
           "innings": 2,
           "outs": 2,
           "best": 1,
           "average": 0.5
-        },
-        "Alembic Ground, Vadodara": {
-          "runs": 131,
-          "innings": 2,
-          "outs": 2,
-          "best": 97,
-          "average": 65.5
-        },
-        "Reliance Stadium, Vadodara": {
-          "runs": 81,
-          "innings": 2,
-          "outs": 2,
-          "best": 53,
-          "average": 40.5
-        },
-        "Moti Bagh Stadium, Vadodara": {
-          "runs": 5,
-          "innings": 1,
-          "outs": 1,
-          "best": 5,
-          "average": 5.0
-        },
-        "Daly College Ground, Indore": {
-          "runs": 65,
-          "innings": 3,
-          "outs": 3,
-          "best": 40,
-          "average": 21.67
         }
       },
       "matchups": {
-        "Adam Zampa": {
-          "runs": 30,
-          "balls": 18,
-          "outs": 2,
-          "strike_rate": 166.67
-        },
-        "Kuldeep Yadav": {
-          "runs": 118,
-          "balls": 74,
-          "outs": 1,
-          "strike_rate": 159.46
-        },
-        "Rashid Khan": {
-          "runs": 198,
-          "balls": 164,
-          "outs": 6,
-          "strike_rate": 120.73
-        },
-        "Mustafizur Rahman": {
-          "runs": 34,
-          "balls": 36,
-          "outs": 2,
-          "strike_rate": 94.44
-        },
-        "Bhuvneshwar Kumar": {
-          "runs": 102,
-          "balls": 86,
-          "outs": 4,
-          "strike_rate": 118.6
-        },
-        "Pratyush Kumar": {
-          "runs": 20,
-          "balls": 14,
-          "outs": 0,
-          "strike_rate": 142.86
-        },
-        "Sandeep Sharma": {
-          "runs": 144,
-          "balls": 83,
-          "outs": 1,
-          "strike_rate": 173.49
-        },
-        "Zaman Khan": {
-          "runs": 2,
-          "balls": 2,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Pat Cummins": {
-          "runs": 12,
-          "balls": 12,
-          "outs": 2,
-          "strike_rate": 100.0
-        },
-        "Washington Sundar": {
-          "runs": 85,
-          "balls": 57,
-          "outs": 4,
-          "strike_rate": 149.12
-        },
-        "Mohammad Nabi": {
-          "runs": 30,
-          "balls": 34,
-          "outs": 2,
-          "strike_rate": 88.24
-        },
-        "Mohammed Siraj": {
-          "runs": 70,
-          "balls": 50,
-          "outs": 4,
-          "strike_rate": 140.0
-        },
-        "Rahul Tewatia": {
-          "runs": 39,
-          "balls": 34,
-          "outs": 2,
-          "strike_rate": 114.71
-        },
-        "Shakib Al Hasan": {
-          "runs": 28,
-          "balls": 18,
-          "outs": 1,
-          "strike_rate": 155.56
-        },
-        "Mohammed Shami": {
-          "runs": 62,
-          "balls": 68,
-          "outs": 2,
-          "strike_rate": 91.18
-        },
-        "Shreyas Gopal": {
-          "runs": 27,
-          "balls": 33,
-          "outs": 2,
-          "strike_rate": 81.82
-        },
-        "Ravichandran Ashwin": {
-          "runs": 282,
-          "balls": 142,
-          "outs": 2,
-          "strike_rate": 198.59
-        },
-        "Mujeeb Ur Rahman": {
-          "runs": 2,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 33.33
-        },
-        "Avesh Khan": {
-          "runs": 58,
-          "balls": 46,
-          "outs": 4,
-          "strike_rate": 126.09
-        },
-        "Hardik Pandya": {
-          "runs": 87,
-          "balls": 60,
-          "outs": 5,
-          "strike_rate": 145.0
-        },
-        "Jasprit Bumrah": {
-          "runs": 50,
-          "balls": 56,
-          "outs": 2,
-          "strike_rate": 89.29
-        },
-        "Kagiso Rabada": {
-          "runs": 44,
-          "balls": 48,
-          "outs": 0,
-          "strike_rate": 91.67
-        },
-        "Oshane Thomas": {
-          "runs": 18,
-          "balls": 14,
-          "outs": 0,
-          "strike_rate": 128.57
-        },
-        "Riyan Parag": {
-          "runs": 32,
-          "balls": 14,
-          "outs": 0,
-          "strike_rate": 228.57
-        },
-        "Anrich Nortje": {
-          "runs": 52,
-          "balls": 48,
-          "outs": 2,
-          "strike_rate": 108.33
-        },
-        "Arshdeep Singh": {
-          "runs": 30,
-          "balls": 16,
-          "outs": 2,
-          "strike_rate": 187.5
-        },
-        "Lungi Ngidi": {
-          "runs": 20,
-          "balls": 18,
-          "outs": 2,
-          "strike_rate": 111.11
-        },
-        "T. Natarajan": {
-          "runs": 154,
-          "balls": 96,
-          "outs": 6,
-          "strike_rate": 160.42
-        },
-        "Marco Jansen": {
-          "runs": 104,
-          "balls": 90,
-          "outs": 2,
-          "strike_rate": 115.56
-        },
-        "Rohit Sharma": {
-          "runs": 12,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 200.0
-        },
-        "Josh Hazlewood": {
-          "runs": 26,
-          "balls": 26,
-          "outs": 2,
-          "strike_rate": 100.0
-        },
-        "Ravi Bishnoi": {
-          "runs": 33,
-          "balls": 31,
-          "outs": 2,
-          "strike_rate": 106.45
-        },
-        "Shivam Dube": {
-          "runs": 43,
-          "balls": 22,
-          "outs": 0,
-          "strike_rate": 195.45
-        },
-        "Akash Deep": {
-          "runs": 20,
-          "balls": 8,
-          "outs": 2,
-          "strike_rate": 250.0
-        },
-        "Rovman Powell": {
-          "runs": 18,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 300.0
-        },
-        "Shashank Singh": {
-          "runs": 14,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 175.0
-        },
-        "Mohsin Khan": {
-          "runs": 11,
-          "balls": 15,
-          "outs": 2,
-          "strike_rate": 73.33
-        },
-        "Sikandar Raza": {
-          "runs": 12,
-          "balls": 12,
-          "outs": 2,
-          "strike_rate": 100.0
-        },
-        "Yash Dayal": {
-          "runs": 51,
-          "balls": 42,
-          "outs": 0,
-          "strike_rate": 121.43
-        },
-        "Mukesh Kumar": {
-          "runs": 12,
-          "balls": 14,
-          "outs": 0,
-          "strike_rate": 85.71
-        },
-        "Akash Singh": {
-          "runs": 20,
-          "balls": 10,
-          "outs": 0,
-          "strike_rate": 200.0
-        },
-        "Maheesh Theekshana": {
-          "runs": 36,
-          "balls": 28,
-          "outs": 0,
-          "strike_rate": 128.57
-        },
-        "Vijaykumar Vyshak": {
-          "runs": 85,
-          "balls": 37,
-          "outs": 0,
-          "strike_rate": 229.73
-        },
-        "Josh Little": {
-          "runs": 8,
-          "balls": 6,
-          "outs": 2,
-          "strike_rate": 133.33
-        },
-        "Kartik Tyagi": {
-          "runs": 37,
-          "balls": 19,
-          "outs": 0,
-          "strike_rate": 194.74
-        },
-        "Harpreet Brar": {
-          "runs": 31,
-          "balls": 23,
-          "outs": 0,
-          "strike_rate": 134.78
-        },
-        "Matheesha Pathirana": {
-          "runs": 16,
-          "balls": 22,
-          "outs": 0,
-          "strike_rate": 72.73
-        },
-        "Anshul Kamboj": {
-          "runs": 26,
-          "balls": 20,
-          "outs": 0,
-          "strike_rate": 130.0
-        },
-        "Nuwan Thushara": {
-          "runs": 4,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 66.67
-        },
-        "Jamie Overton": {
-          "runs": 44,
-          "balls": 18,
-          "outs": 0,
-          "strike_rate": 244.44
-        },
-        "Noor Ahmad": {
-          "runs": 24,
-          "balls": 18,
-          "outs": 2,
-          "strike_rate": 133.33
-        },
-        "Arshad Khan": {
-          "runs": 2,
-          "balls": 2,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Tristan Stubbs": {
-          "runs": 10,
-          "balls": 4,
-          "outs": 0,
-          "strike_rate": 250.0
-        },
-        "Mitchell Starc": {
-          "runs": 2,
-          "balls": 4,
-          "outs": 2,
-          "strike_rate": 50.0
-        },
-        "Romario Shepherd": {
-          "runs": 10,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 125.0
-        },
-        "Suyash Sharma": {
-          "runs": 9,
-          "balls": 11,
-          "outs": 0,
-          "strike_rate": 81.82
-        },
-        "Prince Yadav": {
-          "runs": 10,
-          "balls": 10,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Dilshan Madushanka": {
-          "runs": 20,
-          "balls": 18,
-          "outs": 0,
-          "strike_rate": 111.11
-        },
-        "Eshan Malinga": {
-          "runs": 2,
-          "balls": 6,
-          "outs": 2,
-          "strike_rate": 33.33
-        },
-        "Sakib Hussain": {
-          "runs": 26,
-          "balls": 16,
-          "outs": 0,
-          "strike_rate": 162.5
-        },
-        "Shivang Kumar": {
-          "runs": 34,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 425.0
-        },
-        "Brijesh Sharma": {
-          "runs": 8,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 100.0
-        },
-        "Nandre Burger": {
-          "runs": 22,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 366.67
-        },
-        "Gurjapneet Singh": {
-          "runs": 6,
-          "balls": 7,
-          "outs": 0,
-          "strike_rate": 85.71
-        },
-        "Cameron Green": {
-          "runs": 10,
-          "balls": 8,
-          "outs": 2,
-          "strike_rate": 125.0
-        },
         "Blessing Muzarabani": {
           "runs": 8,
           "balls": 16,
@@ -65542,36 +64961,6 @@
           "balls": 4,
           "outs": 0,
           "strike_rate": 100.0
-        },
-        "Jayant Yadav": {
-          "runs": 11,
-          "balls": 13,
-          "outs": 1,
-          "strike_rate": 84.62
-        },
-        "Ashwin Hebbar": {
-          "runs": 5,
-          "balls": 3,
-          "outs": 0,
-          "strike_rate": 166.67
-        },
-        "Abhishek Sharma": {
-          "runs": 8,
-          "balls": 10,
-          "outs": 0,
-          "strike_rate": 80.0
-        },
-        "Ramandeep Singh": {
-          "runs": 8,
-          "balls": 3,
-          "outs": 0,
-          "strike_rate": 266.67
-        },
-        "Arjun Tendulkar": {
-          "runs": 6,
-          "balls": 3,
-          "outs": 0,
-          "strike_rate": 200.0
         },
         "Taskin Ahmed": {
           "runs": 0,
@@ -65591,11 +64980,11 @@
           "outs": 0,
           "strike_rate": 28.57
         },
-        "Ayush Badoni": {
-          "runs": 1,
+        "Shakib Al Hasan": {
+          "runs": 0,
           "balls": 2,
           "outs": 1,
-          "strike_rate": 50.0
+          "strike_rate": 0.0
         },
         "Mohammad Nawaz": {
           "runs": 0,
@@ -65608,36 +64997,18 @@
           "balls": 3,
           "outs": 0,
           "strike_rate": 33.33
-        },
-        "Raghu Sharma": {
-          "runs": 13,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 162.5
-        },
-        "Kanishk Chouhan": {
-          "runs": 13,
-          "balls": 6,
-          "outs": 0,
-          "strike_rate": 216.67
-        },
-        "M. Siddharth": {
-          "runs": 5,
-          "balls": 2,
-          "outs": 0,
-          "strike_rate": 250.0
         }
       },
       "career": {
-        "runs": 7743,
-        "innings": 319,
-        "outs": 279,
-        "balls": 5679,
-        "best": 107,
-        "wickets": 152,
-        "matches": 371,
-        "average": 27.75,
-        "strike_rate": 136.34
+        "runs": 30,
+        "innings": 20,
+        "outs": 5,
+        "balls": 101,
+        "best": 5,
+        "wickets": 108,
+        "matches": 66,
+        "average": 6.0,
+        "strike_rate": 29.7
       }
     },
     "Naim Sheikh": {
@@ -66448,7 +65819,7 @@
           "outs": 2,
           "strike_rate": 185.71
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 28,
           "balls": 22,
           "outs": 2,
@@ -68875,7 +68246,7 @@
           "outs": 2,
           "strike_rate": 33.33
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 24,
           "balls": 8,
           "outs": 0,
@@ -68887,7 +68258,7 @@
           "outs": 0,
           "strike_rate": 0.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 5,
           "balls": 8,
           "outs": 0,
@@ -69573,7 +68944,7 @@
           "outs": 2,
           "strike_rate": 116.67
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 0,
           "balls": 4,
           "outs": 2,
@@ -69591,7 +68962,7 @@
           "outs": 10,
           "strike_rate": 118.75
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 106,
           "balls": 64,
           "outs": 0,
@@ -71527,19 +70898,797 @@
       }
     },
     "Nitish Rana": {
-      "recent_scores": [],
-      "venues": {},
-      "matchups": {},
+      "recent_scores": [
+        {
+          "date": "2026-11-24",
+          "score": 18,
+          "balls": 17,
+          "venue": "Daly College Ground, Indore",
+          "opposition": "Tamil Nadu",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-22",
+          "score": 37,
+          "balls": 20,
+          "venue": "Holkar Cricket Stadium, Indore",
+          "opposition": "Haryana",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-20",
+          "score": 40,
+          "balls": 20,
+          "venue": "Daly College Ground, Indore",
+          "opposition": "Saurashtra",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-18",
+          "score": 7,
+          "balls": 7,
+          "venue": "Daly College Ground, Indore",
+          "opposition": "Bihar",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-11-16",
+          "score": 35,
+          "balls": 20,
+          "venue": "Holkar Cricket Stadium, Indore",
+          "opposition": "Punjab",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-08",
+          "score": 8,
+          "balls": 10,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Kolkata Knight Riders",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-08",
+          "score": 8,
+          "balls": 10,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Kolkata Knight Riders",
+          "format": "T20",
+          "team_type": "club"
+        },
+        {
+          "date": "2026-05-05",
+          "score": 15,
+          "balls": 13,
+          "venue": "Arun Jaitley Stadium",
+          "opposition": "Chennai Super Kings",
+          "format": "T20",
+          "team_type": "club"
+        }
+      ],
+      "venues": {
+        "Maharashtra Cricket Association Stadium, Pune": {
+          "runs": 140,
+          "innings": 8,
+          "outs": 8,
+          "best": 34,
+          "average": 17.5
+        },
+        "Wankhede Stadium, Mumbai": {
+          "runs": 1017,
+          "innings": 36,
+          "outs": 34,
+          "best": 74,
+          "average": 29.91
+        },
+        "M Chinnaswamy Stadium, Bengaluru": {
+          "runs": 298,
+          "innings": 13,
+          "outs": 13,
+          "best": 48,
+          "average": 22.92
+        },
+        "Holkar Cricket Stadium, Indore": {
+          "runs": 240,
+          "innings": 8,
+          "outs": 6,
+          "best": 62,
+          "average": 40.0
+        },
+        "Saurashtra Cricket Association Stadium, Rajkot": {
+          "runs": 38,
+          "innings": 2,
+          "outs": 2,
+          "best": 19,
+          "average": 19.0
+        },
+        "Rajiv Gandhi International Stadium, Uppal": {
+          "runs": 274,
+          "innings": 12,
+          "outs": 12,
+          "best": 57,
+          "average": 22.83
+        },
+        "Eden Gardens, Kolkata": {
+          "runs": 1394,
+          "innings": 47,
+          "outs": 44,
+          "best": 85,
+          "average": 31.68
+        },
+        "MA Chidambaram Stadium": {
+          "runs": 456,
+          "innings": 12,
+          "outs": 10,
+          "best": 80,
+          "average": 45.6
+        },
+        "Sawai Mansingh Stadium, Jaipur": {
+          "runs": 387,
+          "innings": 15,
+          "outs": 10,
+          "best": 107,
+          "average": 38.7
+        },
+        "Feroz Shah Kotla, Delhi": {
+          "runs": 77,
+          "innings": 6,
+          "outs": 6,
+          "best": 30,
+          "average": 12.83
+        },
+        "Sheikh Zayed Stadium, Abu Dhabi": {
+          "runs": 436,
+          "innings": 20,
+          "outs": 16,
+          "best": 81,
+          "average": 27.25
+        },
+        "Dubai International Cricket Stadium": {
+          "runs": 330,
+          "innings": 12,
+          "outs": 12,
+          "best": 87,
+          "average": 27.5
+        },
+        "Sharjah Cricket Stadium": {
+          "runs": 302,
+          "innings": 14,
+          "outs": 12,
+          "best": 58,
+          "average": 25.17
+        },
+        "Narendra Modi Stadium, Ahmedabad": {
+          "runs": 122,
+          "innings": 8,
+          "outs": 8,
+          "best": 45,
+          "average": 15.25
+        },
+        "Dr DY Patil Sports Academy, Navi Mumbai": {
+          "runs": 194,
+          "innings": 8,
+          "outs": 8,
+          "best": 43,
+          "average": 24.25
+        },
+        "Brabourne Stadium, Mumbai": {
+          "runs": 204,
+          "innings": 6,
+          "outs": 6,
+          "best": 54,
+          "average": 34.0
+        },
+        "Punjab Cricket Association IS Bindra Stadium, Mohali, Chandigarh": {
+          "runs": 136,
+          "innings": 4,
+          "outs": 3,
+          "best": 71,
+          "average": 45.33
+        },
+        "Arun Jaitley Stadium": {
+          "runs": 350,
+          "innings": 16,
+          "outs": 16,
+          "best": 91,
+          "average": 21.88
+        },
+        "Barsapara Cricket Stadium, Guwahati": {
+          "runs": 178,
+          "innings": 4,
+          "outs": 4,
+          "best": 81,
+          "average": 44.5
+        },
+        "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh": {
+          "runs": 24,
+          "innings": 2,
+          "outs": 2,
+          "best": 12,
+          "average": 12.0
+        },
+        "Bharat Ratna Shri Atal Bihari Vajpayee Ekana Cricket Stadium, Lucknow": {
+          "runs": 30,
+          "innings": 2,
+          "outs": 2,
+          "best": 15,
+          "average": 15.0
+        },
+        "Andhra Cricket Association-Visakhapatnam District Cricket Association Stadium, Visakhapatnam": {
+          "runs": 50,
+          "innings": 2,
+          "outs": 2,
+          "best": 25,
+          "average": 25.0
+        },
+        "Green Park, Kanpur": {
+          "runs": 140,
+          "innings": 2,
+          "outs": 2,
+          "best": 70,
+          "average": 70.0
+        },
+        "R Premadasa Stadium, Colombo": {
+          "runs": 44,
+          "innings": 6,
+          "outs": 6,
+          "best": 9,
+          "average": 7.33
+        },
+        "Jadavpur University Campus 2nd Ground, Kolkata": {
+          "runs": 10,
+          "innings": 2,
+          "outs": 2,
+          "best": 10,
+          "average": 5.0
+        },
+        "Devineni Venkata Ramana Praneetha Ground, Mulapadu": {
+          "runs": 62,
+          "innings": 3,
+          "outs": 2,
+          "best": 52,
+          "average": 31.0
+        },
+        "Chukkapalli Pitchaiah Cricket Ground, Mulapadu": {
+          "runs": 26,
+          "innings": 2,
+          "outs": 2,
+          "best": 24,
+          "average": 13.0
+        },
+        "Emerald High School Ground, Indore": {
+          "runs": 37,
+          "innings": 2,
+          "outs": 2,
+          "best": 37,
+          "average": 18.5
+        },
+        "CB Patel International Cricket Stadium, Surat": {
+          "runs": 112,
+          "innings": 5,
+          "outs": 4,
+          "best": 66,
+          "average": 28.0
+        },
+        "Lalabhai Contractor Stadium, Surat": {
+          "runs": 46,
+          "innings": 2,
+          "outs": 2,
+          "best": 37,
+          "average": 23.0
+        },
+        "Bandra Kurla Complex, Mumbai": {
+          "runs": 82,
+          "innings": 4,
+          "outs": 3,
+          "best": 60,
+          "average": 27.33
+        },
+        "CH Bansi Lal Cricket Stadium, Lahli, Rohtak": {
+          "runs": 93,
+          "innings": 3,
+          "outs": 2,
+          "best": 50,
+          "average": 46.5
+        },
+        "Abhimanyu Cricket Academy, Dehradun": {
+          "runs": 102,
+          "innings": 3,
+          "outs": 3,
+          "best": 40,
+          "average": 34.0
+        },
+        "Alembic Ground, Vadodara": {
+          "runs": 131,
+          "innings": 2,
+          "outs": 2,
+          "best": 97,
+          "average": 65.5
+        },
+        "Reliance Stadium, Vadodara": {
+          "runs": 81,
+          "innings": 2,
+          "outs": 2,
+          "best": 53,
+          "average": 40.5
+        },
+        "Moti Bagh Stadium, Vadodara": {
+          "runs": 5,
+          "innings": 1,
+          "outs": 1,
+          "best": 5,
+          "average": 5.0
+        },
+        "Daly College Ground, Indore": {
+          "runs": 65,
+          "innings": 3,
+          "outs": 3,
+          "best": 40,
+          "average": 21.67
+        }
+      },
+      "matchups": {
+        "Adam Zampa": {
+          "runs": 30,
+          "balls": 18,
+          "outs": 2,
+          "strike_rate": 166.67
+        },
+        "Kuldeep Yadav": {
+          "runs": 118,
+          "balls": 74,
+          "outs": 1,
+          "strike_rate": 159.46
+        },
+        "Rashid Khan": {
+          "runs": 198,
+          "balls": 164,
+          "outs": 6,
+          "strike_rate": 120.73
+        },
+        "Mustafizur Rahman": {
+          "runs": 34,
+          "balls": 36,
+          "outs": 2,
+          "strike_rate": 94.44
+        },
+        "Bhuvneshwar Kumar": {
+          "runs": 102,
+          "balls": 86,
+          "outs": 4,
+          "strike_rate": 118.6
+        },
+        "Pratyush Kumar": {
+          "runs": 20,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 142.86
+        },
+        "Sandeep Sharma": {
+          "runs": 144,
+          "balls": 83,
+          "outs": 1,
+          "strike_rate": 173.49
+        },
+        "Zaman Khan": {
+          "runs": 2,
+          "balls": 2,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Pat Cummins": {
+          "runs": 12,
+          "balls": 12,
+          "outs": 2,
+          "strike_rate": 100.0
+        },
+        "Washington Sundar": {
+          "runs": 85,
+          "balls": 57,
+          "outs": 4,
+          "strike_rate": 149.12
+        },
+        "Mohammad Nabi": {
+          "runs": 30,
+          "balls": 34,
+          "outs": 2,
+          "strike_rate": 88.24
+        },
+        "Mohammed Siraj": {
+          "runs": 70,
+          "balls": 50,
+          "outs": 4,
+          "strike_rate": 140.0
+        },
+        "Rahul Tewatia": {
+          "runs": 39,
+          "balls": 34,
+          "outs": 2,
+          "strike_rate": 114.71
+        },
+        "Shakib Al Hasan": {
+          "runs": 28,
+          "balls": 16,
+          "outs": 0,
+          "strike_rate": 175.0
+        },
+        "Mohammed Shami": {
+          "runs": 62,
+          "balls": 68,
+          "outs": 2,
+          "strike_rate": 91.18
+        },
+        "Shreyas Gopal": {
+          "runs": 27,
+          "balls": 33,
+          "outs": 2,
+          "strike_rate": 81.82
+        },
+        "Ravichandran Ashwin": {
+          "runs": 282,
+          "balls": 142,
+          "outs": 2,
+          "strike_rate": 198.59
+        },
+        "Mujeeb Ur Rahman": {
+          "runs": 2,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 33.33
+        },
+        "Avesh Khan": {
+          "runs": 58,
+          "balls": 46,
+          "outs": 4,
+          "strike_rate": 126.09
+        },
+        "Hardik Pandya": {
+          "runs": 87,
+          "balls": 60,
+          "outs": 5,
+          "strike_rate": 145.0
+        },
+        "Jasprit Bumrah": {
+          "runs": 50,
+          "balls": 56,
+          "outs": 2,
+          "strike_rate": 89.29
+        },
+        "Kagiso Rabada": {
+          "runs": 44,
+          "balls": 48,
+          "outs": 0,
+          "strike_rate": 91.67
+        },
+        "Oshane Thomas": {
+          "runs": 18,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 128.57
+        },
+        "Riyan Parag": {
+          "runs": 32,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 228.57
+        },
+        "Anrich Nortje": {
+          "runs": 52,
+          "balls": 48,
+          "outs": 2,
+          "strike_rate": 108.33
+        },
+        "Arshdeep Singh": {
+          "runs": 30,
+          "balls": 16,
+          "outs": 2,
+          "strike_rate": 187.5
+        },
+        "Lungi Ngidi": {
+          "runs": 20,
+          "balls": 18,
+          "outs": 2,
+          "strike_rate": 111.11
+        },
+        "T Natarajan": {
+          "runs": 154,
+          "balls": 96,
+          "outs": 6,
+          "strike_rate": 160.42
+        },
+        "Marco Jansen": {
+          "runs": 104,
+          "balls": 90,
+          "outs": 2,
+          "strike_rate": 115.56
+        },
+        "Rohit Sharma": {
+          "runs": 12,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 200.0
+        },
+        "Josh Hazlewood": {
+          "runs": 26,
+          "balls": 26,
+          "outs": 2,
+          "strike_rate": 100.0
+        },
+        "Ravi Bishnoi": {
+          "runs": 33,
+          "balls": 31,
+          "outs": 2,
+          "strike_rate": 106.45
+        },
+        "Shivam Dube": {
+          "runs": 43,
+          "balls": 22,
+          "outs": 0,
+          "strike_rate": 195.45
+        },
+        "Akash Deep": {
+          "runs": 20,
+          "balls": 8,
+          "outs": 2,
+          "strike_rate": 250.0
+        },
+        "Rovman Powell": {
+          "runs": 18,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 300.0
+        },
+        "Shashank Singh": {
+          "runs": 14,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 175.0
+        },
+        "Mohsin Khan": {
+          "runs": 11,
+          "balls": 15,
+          "outs": 2,
+          "strike_rate": 73.33
+        },
+        "Sikandar Raza": {
+          "runs": 12,
+          "balls": 12,
+          "outs": 2,
+          "strike_rate": 100.0
+        },
+        "Yash Dayal": {
+          "runs": 51,
+          "balls": 42,
+          "outs": 0,
+          "strike_rate": 121.43
+        },
+        "Mukesh Kumar": {
+          "runs": 12,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 85.71
+        },
+        "Akash Singh": {
+          "runs": 20,
+          "balls": 10,
+          "outs": 0,
+          "strike_rate": 200.0
+        },
+        "Maheesh Theekshana": {
+          "runs": 36,
+          "balls": 28,
+          "outs": 0,
+          "strike_rate": 128.57
+        },
+        "Vijaykumar Vyshak": {
+          "runs": 85,
+          "balls": 37,
+          "outs": 0,
+          "strike_rate": 229.73
+        },
+        "Josh Little": {
+          "runs": 8,
+          "balls": 6,
+          "outs": 2,
+          "strike_rate": 133.33
+        },
+        "Kartik Tyagi": {
+          "runs": 37,
+          "balls": 19,
+          "outs": 0,
+          "strike_rate": 194.74
+        },
+        "Harpreet Brar": {
+          "runs": 31,
+          "balls": 23,
+          "outs": 0,
+          "strike_rate": 134.78
+        },
+        "Matheesha Pathirana": {
+          "runs": 16,
+          "balls": 22,
+          "outs": 0,
+          "strike_rate": 72.73
+        },
+        "Anshul Kamboj": {
+          "runs": 26,
+          "balls": 20,
+          "outs": 0,
+          "strike_rate": 130.0
+        },
+        "Nuwan Thushara": {
+          "runs": 4,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 66.67
+        },
+        "Jamie Overton": {
+          "runs": 44,
+          "balls": 18,
+          "outs": 0,
+          "strike_rate": 244.44
+        },
+        "Noor Ahmad": {
+          "runs": 24,
+          "balls": 18,
+          "outs": 2,
+          "strike_rate": 133.33
+        },
+        "Arshad Khan": {
+          "runs": 2,
+          "balls": 2,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Tristan Stubbs": {
+          "runs": 10,
+          "balls": 4,
+          "outs": 0,
+          "strike_rate": 250.0
+        },
+        "Mitchell Starc": {
+          "runs": 2,
+          "balls": 4,
+          "outs": 2,
+          "strike_rate": 50.0
+        },
+        "Romario Shepherd": {
+          "runs": 10,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 125.0
+        },
+        "Suyash Sharma": {
+          "runs": 9,
+          "balls": 11,
+          "outs": 0,
+          "strike_rate": 81.82
+        },
+        "Prince Yadav": {
+          "runs": 10,
+          "balls": 10,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Dilshan Madushanka": {
+          "runs": 20,
+          "balls": 18,
+          "outs": 0,
+          "strike_rate": 111.11
+        },
+        "Eshan Malinga": {
+          "runs": 2,
+          "balls": 6,
+          "outs": 2,
+          "strike_rate": 33.33
+        },
+        "Sakib Hussain": {
+          "runs": 26,
+          "balls": 16,
+          "outs": 0,
+          "strike_rate": 162.5
+        },
+        "Shivang Kumar": {
+          "runs": 34,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 425.0
+        },
+        "Brijesh Sharma": {
+          "runs": 8,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 100.0
+        },
+        "Nandre Burger": {
+          "runs": 22,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 366.67
+        },
+        "Gurjapneet Singh": {
+          "runs": 6,
+          "balls": 7,
+          "outs": 0,
+          "strike_rate": 85.71
+        },
+        "Cameron Green": {
+          "runs": 10,
+          "balls": 8,
+          "outs": 2,
+          "strike_rate": 125.0
+        },
+        "Jayant Yadav": {
+          "runs": 11,
+          "balls": 13,
+          "outs": 1,
+          "strike_rate": 84.62
+        },
+        "Ashwin Hebbar": {
+          "runs": 5,
+          "balls": 3,
+          "outs": 0,
+          "strike_rate": 166.67
+        },
+        "Abhishek Sharma": {
+          "runs": 8,
+          "balls": 10,
+          "outs": 0,
+          "strike_rate": 80.0
+        },
+        "Ramandeep Singh": {
+          "runs": 8,
+          "balls": 3,
+          "outs": 0,
+          "strike_rate": 266.67
+        },
+        "Arjun Tendulkar": {
+          "runs": 6,
+          "balls": 3,
+          "outs": 0,
+          "strike_rate": 200.0
+        },
+        "Ayush Badoni": {
+          "runs": 1,
+          "balls": 2,
+          "outs": 1,
+          "strike_rate": 50.0
+        },
+        "Raghu Sharma": {
+          "runs": 13,
+          "balls": 8,
+          "outs": 0,
+          "strike_rate": 162.5
+        },
+        "Kanishk Chouhan": {
+          "runs": 13,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 216.67
+        },
+        "M. Siddharth": {
+          "runs": 5,
+          "balls": 2,
+          "outs": 0,
+          "strike_rate": 250.0
+        }
+      },
       "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
-        "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
+        "runs": 7713,
+        "innings": 299,
+        "outs": 274,
+        "balls": 5578,
+        "best": 107,
+        "wickets": 44,
+        "matches": 305,
+        "average": 28.15,
+        "strike_rate": 138.28
       }
     },
     "Noor Ahmad": {
@@ -73637,7 +73786,7 @@
           "outs": 6,
           "strike_rate": 78.26
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 6,
           "balls": 4,
           "outs": 0,
@@ -75443,7 +75592,7 @@
         }
       },
       "matchups": {
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 10,
           "balls": 4,
           "outs": 0,
@@ -75455,7 +75604,7 @@
           "outs": 2,
           "strike_rate": 107.14
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 30,
           "balls": 26,
           "outs": 0,
@@ -76465,7 +76614,7 @@
           "outs": 2,
           "strike_rate": 128.57
         },
-        "Akash Singh": {
+        "Arshdeep Singh": {
           "runs": 20,
           "balls": 10,
           "outs": 0,
@@ -77018,7 +77167,7 @@
           "outs": 0,
           "strike_rate": 230.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 19,
           "balls": 22,
           "outs": 2,
@@ -77156,7 +77305,7 @@
           "outs": 0,
           "strike_rate": 60.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 9,
           "balls": 6,
           "outs": 1,
@@ -77314,7 +77463,7 @@
         }
       },
       "matchups": {
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 8,
           "balls": 2,
           "outs": 0,
@@ -78173,7 +78322,7 @@
           "outs": 2,
           "strike_rate": 100.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 10,
           "balls": 4,
           "outs": 0,
@@ -78627,24 +78776,6 @@
     "Raghu Sharma": {
       "recent_scores": [
         {
-          "date": "2026-12-20",
-          "score": 22,
-          "balls": 11,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Philippines",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-12-18",
-          "score": 5,
-          "balls": 6,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Thailand",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
           "date": "2026-11-16",
           "score": 0,
           "balls": 3,
@@ -78654,150 +78785,16 @@
           "team_type": "club"
         },
         {
-          "date": "2025-12-13",
-          "score": 24,
-          "balls": 23,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Malaysia",
+          "date": "2021-11-08",
+          "score": 0,
+          "balls": 2,
+          "venue": "Ekana Cricket Stadium B Ground",
+          "opposition": "Maharashtra",
           "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2025-12-13",
-          "score": 24,
-          "balls": 23,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Malaysia",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2025-12-12",
-          "score": 38,
-          "balls": 20,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Indonesia",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2025-12-12",
-          "score": 38,
-          "balls": 20,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Indonesia",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2025-12-11",
-          "score": 8,
-          "balls": 3,
-          "venue": "Terdthai Cricket Ground, Bangkok",
-          "opposition": "Thailand",
-          "format": "T20",
-          "team_type": "international"
+          "team_type": "club"
         }
       ],
       "venues": {
-        "Sardar Patel Stadium, Motera, Ahmedabad": {
-          "runs": 20,
-          "innings": 2,
-          "outs": 2,
-          "best": 10,
-          "average": 10.0
-        },
-        "Brabourne Stadium, Mumbai": {
-          "runs": 10,
-          "innings": 2,
-          "outs": 2,
-          "best": 5,
-          "average": 5.0
-        },
-        "Feroz Shah Kotla, Delhi": {
-          "runs": 28,
-          "innings": 2,
-          "outs": 0,
-          "best": 14,
-          "average": 28.0
-        },
-        "Dr DY Patil Sports Academy, Navi Mumbai": {
-          "runs": 20,
-          "innings": 6,
-          "outs": 2,
-          "best": 10,
-          "average": 10.0
-        },
-        "Wankhede Stadium, Mumbai": {
-          "runs": 46,
-          "innings": 6,
-          "outs": 4,
-          "best": 13,
-          "average": 11.5
-        },
-        "MA Chidambaram Stadium": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 2,
-          "best": 1,
-          "average": 1.0
-        },
-        "Sawai Mansingh Stadium, Jaipur": {
-          "runs": 0,
-          "innings": 4,
-          "outs": 4,
-          "best": 0,
-          "average": 0.0
-        },
-        "Subrata Roy Sahara Stadium, Pune": {
-          "runs": 0,
-          "innings": 4,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Punjab Cricket Association Stadium, Mohali, Chandigarh": {
-          "runs": 4,
-          "innings": 2,
-          "outs": 2,
-          "best": 2,
-          "average": 2.0
-        },
-        "Rajiv Gandhi International Stadium, Uppal": {
-          "runs": 0,
-          "innings": 2,
-          "outs": 2,
-          "best": 0,
-          "average": 0.0
-        },
-        "Maharashtra Cricket Association Stadium, Pune": {
-          "runs": 2,
-          "innings": 8,
-          "outs": 6,
-          "best": 1,
-          "average": 0.33
-        },
-        "Terdthai Cricket Ground, Bangkok": {
-          "runs": 327,
-          "innings": 16,
-          "outs": 7,
-          "best": 39,
-          "average": 46.71
-        },
-        "YSD-UKM Cricket Oval, Bangi": {
-          "runs": 14,
-          "innings": 2,
-          "outs": 0,
-          "best": 7,
-          "average": 14.0
-        },
-        "Melbourne Cricket Ground": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 2,
-          "best": 1,
-          "average": 1.0
-        },
         "Ekana Cricket Stadium B Ground": {
           "runs": 0,
           "innings": 1,
@@ -78815,15 +78812,15 @@
       },
       "matchups": {},
       "career": {
-        "runs": 475,
-        "innings": 62,
-        "outs": 38,
-        "balls": 384,
-        "best": 39,
-        "wickets": 104,
-        "matches": 135,
-        "average": 12.5,
-        "strike_rate": 123.7
+        "runs": 0,
+        "innings": 2,
+        "outs": 1,
+        "balls": 5,
+        "best": 0,
+        "wickets": 6,
+        "matches": 15,
+        "average": 0.0,
+        "strike_rate": 0.0
       }
     },
     "Rahmanullah Gurbaz": {
@@ -79210,7 +79207,7 @@
           "outs": 0,
           "strike_rate": 125.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 14,
           "balls": 16,
           "outs": 2,
@@ -79928,7 +79925,7 @@
           "outs": 2,
           "strike_rate": 180.95
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 82,
           "balls": 46,
           "outs": 0,
@@ -80174,7 +80171,7 @@
           "outs": 0,
           "strike_rate": 66.67
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 3,
           "balls": 4,
           "outs": 0,
@@ -80821,13 +80818,13 @@
           "outs": 1,
           "strike_rate": 122.22
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 1,
           "balls": 2,
           "outs": 0,
           "strike_rate": 50.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 1,
           "balls": 4,
           "outs": 2,
@@ -81495,7 +81492,7 @@
           "outs": 1,
           "strike_rate": 57.14
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 4,
           "balls": 6,
           "outs": 2,
@@ -82106,7 +82103,7 @@
           "outs": 0,
           "strike_rate": 100.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 2,
           "outs": 0,
@@ -82226,7 +82223,7 @@
           "outs": 1,
           "strike_rate": 0.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 1,
           "balls": 4,
           "outs": 1,
@@ -83082,7 +83079,7 @@
           "outs": 0,
           "strike_rate": 75.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 4,
           "outs": 0,
@@ -83407,7 +83404,7 @@
           "outs": 0,
           "strike_rate": 200.0
         },
-        "Kuldeep Yadav": {
+        "Kartik Yadav": {
           "runs": 2,
           "balls": 2,
           "outs": 0,
@@ -84226,7 +84223,7 @@
           "outs": 2,
           "strike_rate": 152.17
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 12,
           "balls": 18,
           "outs": 2,
@@ -84274,7 +84271,7 @@
           "outs": 0,
           "strike_rate": 177.78
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 52,
           "balls": 48,
           "outs": 0,
@@ -85419,7 +85416,7 @@
           "outs": 4,
           "strike_rate": 135.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 2,
           "balls": 4,
           "outs": 0,
@@ -85437,7 +85434,7 @@
           "outs": 0,
           "strike_rate": 145.45
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 138,
           "balls": 76,
           "outs": 4,
@@ -85833,12 +85830,30 @@
     "Rohit Sharma": {
       "recent_scores": [
         {
+          "date": "2026-12-20",
+          "score": 22,
+          "balls": 11,
+          "venue": "Terdthai Cricket Ground, Bangkok",
+          "opposition": "Philippines",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
           "date": "2026-12-19",
           "score": 25,
           "balls": 16,
           "venue": "Narendra Modi Stadium, Ahmedabad",
           "opposition": "Sri Lanka",
           "format": "ODI",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-12-18",
+          "score": 5,
+          "balls": 6,
+          "venue": "Terdthai Cricket Ground, Bangkok",
+          "opposition": "Thailand",
+          "format": "T20",
           "team_type": "international"
         },
         {
@@ -85885,40 +85900,22 @@
           "opposition": "New Zealand",
           "format": "ODI",
           "team_type": "international"
-        },
-        {
-          "date": "2026-11-13",
-          "score": 0,
-          "balls": 1,
-          "venue": "Bay Oval, Mount Maunganui",
-          "opposition": "New Zealand",
-          "format": "ODI",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-11-07",
-          "score": 23,
-          "balls": 28,
-          "venue": "Hnry Stadium, Wellington",
-          "opposition": "New Zealand",
-          "format": "ODI",
-          "team_type": "international"
         }
       ],
       "venues": {
         "Maharashtra Cricket Association Stadium, Pune": {
-          "runs": 866,
-          "innings": 30,
-          "outs": 26,
+          "runs": 868,
+          "innings": 38,
+          "outs": 32,
           "best": 85,
-          "average": 33.31
+          "average": 27.12
         },
         "Wankhede Stadium, Mumbai": {
-          "runs": 5788,
-          "innings": 198,
-          "outs": 172,
+          "runs": 5834,
+          "innings": 204,
+          "outs": 176,
           "best": 105,
-          "average": 33.65
+          "average": 33.15
         },
         "M Chinnaswamy Stadium, Bengaluru": {
           "runs": 1007,
@@ -85935,18 +85932,18 @@
           "average": 41.57
         },
         "Feroz Shah Kotla, Delhi": {
-          "runs": 930,
+          "runs": 958,
           "innings": 28,
           "outs": 26,
           "best": 80,
-          "average": 35.77
+          "average": 36.85
         },
         "Rajiv Gandhi International Stadium, Uppal": {
           "runs": 1374,
-          "innings": 48,
-          "outs": 40,
+          "innings": 50,
+          "outs": 42,
           "best": 76,
-          "average": 34.35
+          "average": 32.71
         },
         "Eden Gardens, Kolkata": {
           "runs": 1932,
@@ -85957,10 +85954,10 @@
         },
         "Sawai Mansingh Stadium, Jaipur": {
           "runs": 698,
-          "innings": 22,
-          "outs": 20,
+          "innings": 26,
+          "outs": 24,
           "best": 141,
-          "average": 34.9
+          "average": 29.08
         },
         "Holkar Cricket Stadium, Indore": {
           "runs": 710,
@@ -85977,11 +85974,11 @@
           "average": 45.44
         },
         "MA Chidambaram Stadium": {
-          "runs": 1024,
-          "innings": 50,
-          "outs": 46,
+          "runs": 1026,
+          "innings": 52,
+          "outs": 48,
           "best": 67,
-          "average": 22.26
+          "average": 21.38
         },
         "Sheikh Zayed Stadium, Abu Dhabi": {
           "runs": 646,
@@ -86012,18 +86009,18 @@
           "average": 26.29
         },
         "Brabourne Stadium, Mumbai": {
-          "runs": 566,
+          "runs": 576,
           "innings": 12,
           "outs": 12,
           "best": 162,
-          "average": 47.17
+          "average": 48.0
         },
         "Dr DY Patil Sports Academy, Navi Mumbai": {
-          "runs": 172,
-          "innings": 18,
+          "runs": 192,
+          "innings": 22,
           "outs": 18,
           "best": 45,
-          "average": 9.56
+          "average": 10.67
         },
         "Narendra Modi Stadium, Ahmedabad": {
           "runs": 769,
@@ -86068,11 +86065,11 @@
           "average": 32.89
         },
         "Punjab Cricket Association Stadium, Mohali, Chandigarh": {
-          "runs": 434,
-          "innings": 12,
-          "outs": 12,
+          "runs": 438,
+          "innings": 14,
+          "outs": 14,
           "best": 83,
-          "average": 36.17
+          "average": 31.29
         },
         "M Chinnaswamy Stadium, Bangalore": {
           "runs": 696,
@@ -86138,11 +86135,11 @@
           "average": 49.75
         },
         "Sardar Patel Stadium, Motera, Ahmedabad": {
-          "runs": 472,
+          "runs": 492,
           "innings": 10,
           "outs": 8,
           "best": 95,
-          "average": 59.0
+          "average": 61.5
         },
         "Vidarbha Cricket Association Stadium, Jamtha, Nagpur": {
           "runs": 788,
@@ -86151,19 +86148,19 @@
           "best": 125,
           "average": 39.4
         },
+        "Subrata Roy Sahara Stadium, Pune": {
+          "runs": 6,
+          "innings": 6,
+          "outs": 4,
+          "best": 3,
+          "average": 1.5
+        },
         "Andhra Cricket Association-Visakhapatnam District Cricket Association Stadium, Visakhapatnam": {
           "runs": 1260,
           "innings": 29,
           "outs": 25,
           "best": 159,
           "average": 50.4
-        },
-        "Subrata Roy Sahara Stadium, Pune": {
-          "runs": 6,
-          "innings": 2,
-          "outs": 2,
-          "best": 3,
-          "average": 3.0
         },
         "Green Park, Kanpur": {
           "runs": 718,
@@ -86299,11 +86296,11 @@
           "average": 88.33
         },
         "Melbourne Cricket Ground": {
-          "runs": 874,
+          "runs": 876,
           "innings": 22,
           "outs": 20,
           "best": 138,
-          "average": 43.7
+          "average": 43.8
         },
         "Perth Stadium": {
           "runs": 46,
@@ -86367,6 +86364,20 @@
           "outs": 4,
           "best": 79,
           "average": 52.5
+        },
+        "Terdthai Cricket Ground, Bangkok": {
+          "runs": 327,
+          "innings": 16,
+          "outs": 7,
+          "best": 39,
+          "average": 46.71
+        },
+        "YSD-UKM Cricket Oval, Bangi": {
+          "runs": 14,
+          "innings": 2,
+          "outs": 0,
+          "best": 7,
+          "average": 14.0
         },
         "Singapore National Cricket Ground": {
           "runs": 262,
@@ -86707,10 +86718,10 @@
           "strike_rate": 200.0
         },
         "Arshdeep Singh": {
-          "runs": 64,
-          "balls": 70,
+          "runs": 122,
+          "balls": 104,
           "outs": 2,
-          "strike_rate": 91.43
+          "strike_rate": 117.31
         },
         "Anrich Nortje": {
           "runs": 120,
@@ -86736,7 +86747,7 @@
           "outs": 14,
           "strike_rate": 131.34
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 10,
           "balls": 10,
           "outs": 0,
@@ -86766,7 +86777,7 @@
           "outs": 0,
           "strike_rate": 58.82
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 34,
           "balls": 18,
           "outs": 2,
@@ -86946,17 +86957,11 @@
           "outs": 0,
           "strike_rate": 140.0
         },
-        "Raghu Sharma": {
+        "Rohit Sharma": {
           "runs": 22,
           "balls": 38,
           "outs": 2,
           "strike_rate": 57.89
-        },
-        "Akash Singh": {
-          "runs": 58,
-          "balls": 34,
-          "outs": 0,
-          "strike_rate": 170.59
         },
         "Taskin Ahmed": {
           "runs": 184,
@@ -87182,15 +87187,15 @@
         }
       },
       "career": {
-        "runs": 46977,
-        "innings": 1424,
-        "outs": 1264,
-        "balls": 42582,
+        "runs": 47452,
+        "innings": 1474,
+        "outs": 1293,
+        "balls": 42961,
         "best": 264,
-        "wickets": 50,
-        "matches": 1428,
-        "average": 37.17,
-        "strike_rate": 110.32
+        "wickets": 148,
+        "matches": 1518,
+        "average": 36.7,
+        "strike_rate": 110.45
       }
     },
     "Romario Shepherd": {
@@ -88857,7 +88862,7 @@
           "outs": 0,
           "strike_rate": 75.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 4,
           "outs": 2,
@@ -89731,7 +89736,7 @@
           "outs": 4,
           "strike_rate": 122.92
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 10,
           "balls": 8,
           "outs": 1,
@@ -89839,7 +89844,7 @@
           "outs": 2,
           "strike_rate": 130.77
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 85,
           "balls": 62,
           "outs": 6,
@@ -89864,10 +89869,10 @@
           "strike_rate": 200.0
         },
         "Kuldeep Yadav": {
-          "runs": 82,
-          "balls": 46,
+          "runs": 62,
+          "balls": 30,
           "outs": 0,
-          "strike_rate": 178.26
+          "strike_rate": 206.67
         },
         "Hardik Pandya": {
           "runs": 104,
@@ -89904,6 +89909,12 @@
           "balls": 2,
           "outs": 2,
           "strike_rate": 0.0
+        },
+        "Kartik Yadav": {
+          "runs": 20,
+          "balls": 16,
+          "outs": 0,
+          "strike_rate": 125.0
         },
         "Adam Zampa": {
           "runs": 68,
@@ -92626,58 +92637,58 @@
           "team_type": "club"
         },
         {
-          "date": "2025-04-09",
-          "score": 6,
-          "balls": 5,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Gujarat Titans",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2025-04-09",
-          "score": 6,
-          "balls": 5,
-          "venue": "Narendra Modi Stadium, Ahmedabad",
-          "opposition": "Gujarat Titans",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2023-05-14",
+          "date": "2026-11-15",
           "score": 0,
-          "balls": 1,
-          "venue": "Sawai Mansingh Stadium, Jaipur",
-          "opposition": "Royal Challengers Bengaluru",
+          "balls": 3,
+          "venue": "Tribhuvan University International Cricket Ground, Kirtipur",
+          "opposition": "Chitwan Rhinos",
           "format": "T20",
           "team_type": "club"
         },
         {
-          "date": "2023-05-14",
-          "score": 0,
-          "balls": 1,
-          "venue": "Sawai Mansingh Stadium, Jaipur",
-          "opposition": "Royal Challengers Bengaluru",
+          "date": "2026-04-05",
+          "score": 3,
+          "balls": 7,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
         },
         {
-          "date": "2023-05-05",
-          "score": 2,
-          "balls": 5,
-          "venue": "Sawai Mansingh Stadium, Jaipur",
-          "opposition": "Gujarat Titans",
+          "date": "2026-04-05",
+          "score": 3,
+          "balls": 7,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
         },
         {
-          "date": "2023-05-05",
-          "score": 2,
-          "balls": 5,
-          "venue": "Sawai Mansingh Stadium, Jaipur",
-          "opposition": "Gujarat Titans",
+          "date": "2026-04-03",
+          "score": 21,
+          "balls": 16,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
           "format": "T20",
-          "team_type": "club"
+          "team_type": "international"
+        },
+        {
+          "date": "2026-04-03",
+          "score": 21,
+          "balls": 16,
+          "venue": "Reforma Athletic Club, Naucalpan",
+          "opposition": "Brazil",
+          "format": "T20",
+          "team_type": "international"
+        },
+        {
+          "date": "2026-03-15",
+          "score": 3,
+          "balls": 3,
+          "venue": "Jimmy Powell Oval, Cayman Islands",
+          "opposition": "Suriname",
+          "format": "T20",
+          "team_type": "international"
         }
       ],
       "venues": {
@@ -92786,12 +92797,54 @@
           "best": 1,
           "average": 2.0
         },
+        "Jimmy Powell Oval, Cayman Islands": {
+          "runs": 6,
+          "innings": 6,
+          "outs": 4,
+          "best": 3,
+          "average": 1.5
+        },
+        "Reforma Athletic Club, Naucalpan": {
+          "runs": 48,
+          "innings": 4,
+          "outs": 4,
+          "best": 21,
+          "average": 12.0
+        },
+        "Galle International Stadium": {
+          "runs": 8,
+          "innings": 2,
+          "outs": 2,
+          "best": 4,
+          "average": 4.0
+        },
+        "Guanggong International Cricket Stadium": {
+          "runs": 2,
+          "innings": 2,
+          "outs": 2,
+          "best": 1,
+          "average": 1.0
+        },
+        "Sylhet International Cricket Stadium": {
+          "runs": 6,
+          "innings": 4,
+          "outs": 4,
+          "best": 2,
+          "average": 1.5
+        },
         "Harare Sports Club": {
           "runs": 2,
           "innings": 2,
           "outs": 0,
           "best": 1,
           "average": 2.0
+        },
+        "Brabourne Stadium, Mumbai": {
+          "runs": 8,
+          "innings": 2,
+          "outs": 2,
+          "best": 4,
+          "average": 4.0
         },
         "Jadavpur University Campus 2nd Ground, Kolkata": {
           "runs": 6,
@@ -92827,6 +92880,13 @@
           "outs": 0,
           "best": 17,
           "average": 17.0
+        },
+        "Tribhuvan University International Cricket Ground, Kirtipur": {
+          "runs": 0,
+          "innings": 1,
+          "outs": 1,
+          "best": 0,
+          "average": 0.0
         }
       },
       "matchups": {
@@ -92902,7 +92962,7 @@
           "outs": 0,
           "strike_rate": 0.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 3,
           "outs": 0,
@@ -92922,15 +92982,15 @@
         }
       },
       "career": {
-        "runs": 162,
-        "innings": 62,
-        "outs": 13,
-        "balls": 182,
-        "best": 17,
-        "wickets": 332,
-        "matches": 318,
-        "average": 12.46,
-        "strike_rate": 89.01
+        "runs": 240,
+        "innings": 83,
+        "outs": 32,
+        "balls": 283,
+        "best": 21,
+        "wickets": 358,
+        "matches": 347,
+        "average": 7.5,
+        "strike_rate": 84.81
       }
     },
     "Sanju Samson": {
@@ -96375,7 +96435,7 @@
           "outs": 3,
           "strike_rate": 70.37
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 4,
           "balls": 6,
           "outs": 0,
@@ -96399,11 +96459,11 @@
           "outs": 4,
           "strike_rate": 50.0
         },
-        "Akash Singh": {
+        "Arshdeep Singh": {
           "runs": 12,
-          "balls": 6,
-          "outs": 2,
-          "strike_rate": 200.0
+          "balls": 10,
+          "outs": 4,
+          "strike_rate": 120.0
         },
         "Mohammed Shami": {
           "runs": 44,
@@ -96476,12 +96536,6 @@
           "balls": 100,
           "outs": 0,
           "strike_rate": 80.0
-        },
-        "Arshdeep Singh": {
-          "runs": 0,
-          "balls": 4,
-          "outs": 2,
-          "strike_rate": 0.0
         },
         "Shadab Khan": {
           "runs": 82,
@@ -97669,7 +97723,7 @@
           "outs": 0,
           "strike_rate": 241.67
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 48,
           "balls": 28,
           "outs": 0,
@@ -98493,7 +98547,7 @@
           "outs": 0,
           "strike_rate": 60.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 86,
           "balls": 44,
           "outs": 2,
@@ -98560,10 +98614,10 @@
           "strike_rate": 187.5
         },
         "Kuldeep Yadav": {
-          "runs": 14,
-          "balls": 22,
-          "outs": 2,
-          "strike_rate": 63.64
+          "runs": 10,
+          "balls": 14,
+          "outs": 0,
+          "strike_rate": 71.43
         },
         "Josh Little": {
           "runs": 6,
@@ -98606,6 +98660,12 @@
           "balls": 36,
           "outs": 0,
           "strike_rate": 177.78
+        },
+        "Kartik Yadav": {
+          "runs": 4,
+          "balls": 8,
+          "outs": 2,
+          "strike_rate": 50.0
         },
         "Sikandar Raza": {
           "runs": 26,
@@ -98901,7 +98961,7 @@
           "outs": 0,
           "strike_rate": 200.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 11,
           "balls": 4,
           "outs": 0,
@@ -99860,7 +99920,7 @@
           "outs": 2,
           "strike_rate": 0.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 24,
           "balls": 8,
           "outs": 0,
@@ -100527,7 +100587,7 @@
           "outs": 6,
           "strike_rate": 90.2
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 88,
           "balls": 60,
           "outs": 2,
@@ -101133,7 +101193,7 @@
           "outs": 0,
           "strike_rate": 75.86
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 5,
           "balls": 2,
           "outs": 0,
@@ -101857,7 +101917,7 @@
           "outs": 2,
           "strike_rate": 210.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 144,
           "balls": 101,
           "outs": 0,
@@ -103050,7 +103110,7 @@
           "outs": 0,
           "strike_rate": 0.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 2,
           "balls": 2,
           "outs": 0,
@@ -105922,17 +105982,17 @@
           "outs": 0,
           "strike_rate": 50.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 21,
           "balls": 10,
           "outs": 0,
           "strike_rate": 210.0
         },
         "Kuldeep Yadav": {
-          "runs": 132,
-          "balls": 90,
+          "runs": 124,
+          "balls": 84,
           "outs": 2,
-          "strike_rate": 146.67
+          "strike_rate": 147.62
         },
         "Kagiso Rabada": {
           "runs": 288,
@@ -105952,7 +106012,7 @@
           "outs": 1,
           "strike_rate": 136.84
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 52,
           "balls": 46,
           "outs": 0,
@@ -106005,6 +106065,12 @@
           "balls": 4,
           "outs": 0,
           "strike_rate": 0.0
+        },
+        "Kartik Yadav": {
+          "runs": 8,
+          "balls": 6,
+          "outs": 0,
+          "strike_rate": 133.33
         },
         "Akash Deep": {
           "runs": 96,
@@ -106762,159 +106828,31 @@
           "opposition": "Saurashtra",
           "format": "T20",
           "team_type": "club"
-        },
-        {
-          "date": "2026-11-15",
-          "score": 0,
-          "balls": 3,
-          "venue": "Tribhuvan University International Cricket Ground, Kirtipur",
-          "opposition": "Chitwan Rhinos",
-          "format": "T20",
-          "team_type": "club"
-        },
-        {
-          "date": "2026-04-05",
-          "score": 3,
-          "balls": 7,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-04-05",
-          "score": 3,
-          "balls": 7,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-04-03",
-          "score": 21,
-          "balls": 16,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-04-03",
-          "score": 21,
-          "balls": 16,
-          "venue": "Reforma Athletic Club, Naucalpan",
-          "opposition": "Brazil",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-03-15",
-          "score": 3,
-          "balls": 3,
-          "venue": "Jimmy Powell Oval, Cayman Islands",
-          "opposition": "Suriname",
-          "format": "T20",
-          "team_type": "international"
-        },
-        {
-          "date": "2026-03-15",
-          "score": 3,
-          "balls": 3,
-          "venue": "Jimmy Powell Oval, Cayman Islands",
-          "opposition": "Suriname",
-          "format": "T20",
-          "team_type": "international"
         }
       ],
       "venues": {
-        "Jimmy Powell Oval, Cayman Islands": {
-          "runs": 6,
-          "innings": 6,
-          "outs": 4,
-          "best": 3,
-          "average": 1.5
-        },
-        "Reforma Athletic Club, Naucalpan": {
-          "runs": 48,
-          "innings": 4,
-          "outs": 4,
-          "best": 21,
-          "average": 12.0
-        },
-        "Galle International Stadium": {
-          "runs": 8,
-          "innings": 2,
-          "outs": 2,
-          "best": 4,
-          "average": 4.0
-        },
-        "Guanggong International Cricket Stadium": {
-          "runs": 2,
-          "innings": 2,
-          "outs": 2,
-          "best": 1,
-          "average": 1.0
-        },
-        "Sylhet International Cricket Stadium": {
-          "runs": 6,
-          "innings": 4,
-          "outs": 4,
-          "best": 2,
-          "average": 1.5
-        },
-        "Brabourne Stadium, Mumbai": {
-          "runs": 8,
-          "innings": 2,
-          "outs": 2,
-          "best": 4,
-          "average": 4.0
-        },
         "Daly College Ground, Indore": {
           "runs": 5,
           "innings": 1,
           "outs": 1,
           "best": 5,
           "average": 5.0
-        },
-        "Tribhuvan University International Cricket Ground, Kirtipur": {
-          "runs": 0,
-          "innings": 1,
-          "outs": 1,
-          "best": 0,
-          "average": 0.0
         }
       },
       "matchups": {},
       "career": {
-        "runs": 83,
-        "innings": 22,
-        "outs": 20,
-        "balls": 107,
-        "best": 21,
-        "wickets": 104,
-        "matches": 119,
-        "average": 4.15,
-        "strike_rate": 77.57
+        "runs": 5,
+        "innings": 1,
+        "outs": 1,
+        "balls": 6,
+        "best": 5,
+        "wickets": 78,
+        "matches": 90,
+        "average": 5.0,
+        "strike_rate": 83.33
       }
     },
     "T Natarajan": {
-      "recent_scores": [],
-      "venues": {},
-      "matchups": {},
-      "career": {
-        "runs": 0,
-        "innings": 0,
-        "outs": 0,
-        "balls": 0,
-        "best": 0,
-        "wickets": 0,
-        "matches": 0,
-        "average": 0.0,
-        "strike_rate": 0.0
-      }
-    },
-    "T. Natarajan": {
       "recent_scores": [
         {
           "date": "2026-04-11",
@@ -107011,6 +106949,22 @@
         "matches": 175,
         "average": 8.0,
         "strike_rate": 57.14
+      }
+    },
+    "T. Natarajan": {
+      "recent_scores": [],
+      "venues": {},
+      "matchups": {},
+      "career": {
+        "runs": 0,
+        "innings": 0,
+        "outs": 0,
+        "balls": 0,
+        "best": 0,
+        "wickets": 0,
+        "matches": 0,
+        "average": 0.0,
+        "strike_rate": 0.0
       }
     },
     "Tabraiz Shamsi": {
@@ -111573,7 +111527,7 @@
           "outs": 0,
           "strike_rate": 182.35
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 22,
           "balls": 18,
           "outs": 0,
@@ -114864,7 +114818,7 @@
           "outs": 0,
           "strike_rate": 350.0
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 28,
           "balls": 20,
           "outs": 0,
@@ -115798,7 +115752,7 @@
           "outs": 2,
           "strike_rate": 150.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 8,
           "balls": 8,
           "outs": 0,
@@ -118148,7 +118102,7 @@
           "outs": 2,
           "strike_rate": 0.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 0,
           "balls": 2,
           "outs": 0,
@@ -119741,7 +119695,7 @@
           "outs": 14,
           "strike_rate": 156.67
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 132,
           "balls": 70,
           "outs": 2,
@@ -119771,7 +119725,7 @@
           "outs": 2,
           "strike_rate": 117.19
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 32,
           "balls": 20,
           "outs": 2,
@@ -119862,10 +119816,10 @@
           "strike_rate": 168.18
         },
         "Arshdeep Singh": {
-          "runs": 218,
-          "balls": 130,
+          "runs": 242,
+          "balls": 142,
           "outs": 4,
-          "strike_rate": 167.69
+          "strike_rate": 170.42
         },
         "Ravi Bishnoi": {
           "runs": 74,
@@ -119946,10 +119900,10 @@
           "strike_rate": 98.46
         },
         "Akash Singh": {
-          "runs": 64,
-          "balls": 38,
+          "runs": 40,
+          "balls": 26,
           "outs": 2,
-          "strike_rate": 168.42
+          "strike_rate": 153.85
         },
         "Suyash Sharma": {
           "runs": 40,
@@ -120113,23 +120067,17 @@
           "outs": 2,
           "strike_rate": 33.33
         },
-        "Raghu Sharma": {
-          "runs": 92,
-          "balls": 68,
+        "Rohit Sharma": {
+          "runs": 110,
+          "balls": 76,
           "outs": 2,
-          "strike_rate": 135.29
+          "strike_rate": 144.74
         },
         "Pratyush Kumar": {
           "runs": 138,
           "balls": 116,
           "outs": 2,
           "strike_rate": 118.97
-        },
-        "Rohit Sharma": {
-          "runs": 18,
-          "balls": 8,
-          "outs": 0,
-          "strike_rate": 225.0
         },
         "Jayant Yadav": {
           "runs": 16,
@@ -120672,7 +120620,7 @@
           "outs": 0,
           "strike_rate": 275.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 9,
           "balls": 4,
           "outs": 0,
@@ -121282,7 +121230,7 @@
           "outs": 6,
           "strike_rate": 114.29
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 44,
           "balls": 30,
           "outs": 4,
@@ -123515,7 +123463,7 @@
           "outs": 0,
           "strike_rate": 200.0
         },
-        "T. Natarajan": {
+        "T Natarajan": {
           "runs": 20,
           "balls": 20,
           "outs": 2,
@@ -123623,7 +123571,7 @@
           "outs": 6,
           "strike_rate": 113.1
         },
-        "Nahid Rana": {
+        "Nitish Rana": {
           "runs": 52,
           "balls": 12,
           "outs": 0,

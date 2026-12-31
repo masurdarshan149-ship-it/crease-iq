@@ -1231,6 +1231,7 @@
     return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
   }
   function initHeroCards() {
+    window.matchView?.init({ teamStyle, badgeHTML, rollTo, canMove });
     for (const [kind, root, nodes] of [["first", "#result", ["#r-verdict", "#result .r-winner", "#r-situation"]],
                                       ["chase", "#chase-result", ["#c-verdict", "#chase-result .r-winner", "#c-equation"]]]) {
       const r = $(root); if (!r || r.querySelector(".rhero")) continue;
@@ -1354,7 +1355,10 @@
   function applySimple() {
     for (const kind of Object.keys(RTABS)) { const root = $(RTABS[kind].root); if (root) root.classList.toggle("simple", simpleView); paintStrip(kind); }
   }
-  function setStrip(kind, field, val) { STRIP[kind][field] = val; paintStrip(kind); }
+  // the chase is won, lost or tied: "on track for", "momentum" and "next over" are about a chase still going on, so none
+  // of them stays up, and one that arrives late is not put back (31 Dec 2026)
+  const chaseOver = () => !!state.lastChase && state.lastChase.status !== "live";
+  function setStrip(kind, field, val) { STRIP[kind][field] = kind === "chase" && chaseOver() ? null : val; paintStrip(kind); }
   // a whole number that changed counts from the old value to the new one. The strip is redrawn several times per
   // answer, so the count carries on in the new element. Words and dashes just appear.
   const ROLL = new Map();
@@ -1375,6 +1379,7 @@
   }
   function paintStrip(kind) {
     const el = $(`#${kind}-strip`); if (!el) return;
+    const over = kind === "chase" && chaseOver(); if (over) STRIP.chase = {};
     const s = STRIP[kind]; const chips = [];
     const sign = (n) => `${n >= 0 ? "+" : "−"}${Math.abs(n)}`;
     if (s.par) {
@@ -1392,9 +1397,10 @@
       chips.push(`<button type="button" class="rchip ${n.r50 === 0 ? "ok" : n.r50 == null ? "bad" : ""}" data-go-tab="next"><small>${esc(n.span)} for 50/50</small>
         <b data-roll="need">${n.r50 == null ? "–" : n.r50 === 0 ? "any" : n.r50}</b><em>${n.r50 == null ? "long shot" : n.r50 === 0 ? "ahead even on a maiden" : "runs, no wicket"}</em></button>`);
     }
-    el.innerHTML = `<div class="rchips">${chips.join("") || `<span class="muted small">Key numbers appear here as the match goes on.</span>`}</div>
+    el.innerHTML = `<div class="rchips">${chips.join("") || over ? chips.join("") : `<span class="muted small">Key numbers appear here as the match goes on.</span>`}</div>
       <div class="seg-tabs small rview"><button type="button" data-view-mode="simple" class="${simpleView ? "active" : ""}">Simple</button><button type="button" data-view-mode="detailed" class="${simpleView ? "" : "active"}">Detailed</button></div>
-      ${simpleView ? `<button type="button" class="rmore" data-view-mode="detailed">See the full analysis <span>par by wickets · players · ${kind === "first" ? "projection" : "next over"} · why</span><i aria-hidden="true">→</i></button>` : ""}`;
+      ${simpleView && over ? `<button type="button" class="rmore" data-go-tab="next">See how the chase went <span>the win chance from start to finish</span><i aria-hidden="true">→</i></button>`
+        : simpleView ? `<button type="button" class="rmore" data-view-mode="detailed">See the full analysis <span>par by wickets · players · ${kind === "first" ? "projection" : "next over"} · why</span><i aria-hidden="true">→</i></button>` : ""}`;
     el.querySelectorAll("[data-roll]").forEach((b) => rollTo(b, `${kind}:${b.dataset.roll}`, b.textContent));
     markEmptyTabs(kind);
   }
@@ -1888,6 +1894,23 @@
     return true;
   }
   let predictSeq = 0;
+  // an answer on its way: after a third of a second the button (when it was pressed) and the empty result card say so, so
+  // a slow one never looks stuck. The first answer after opening is the slow one: the models are still being loaded.
+  let workId = 0, answered = false;
+  function working(answer, pressed) {
+    const id = ++workId, btn = $("#predict-btn"), card = $("#result-empty");
+    if (!btn.querySelector(".work-sign")) btn.insertAdjacentHTML("beforeend", '<span class="work-sign"><i class="work-ring" aria-hidden="true"></i>Working it out…</span>');
+    if (!card.querySelector(".work-sign")) card.insertAdjacentHTML("beforeend", '<div class="work-sign" role="status"><i class="work-ring" aria-hidden="true"></i><h2>Working out the answer…</h2><p class="muted" hidden>The first one after opening the app can take a few seconds.</p></div>');
+    const slow = card.querySelector(".work-sign p"); slow.hidden = true;
+    const start = setTimeout(() => { if (id === workId) { if (pressed) btn.classList.add("is-working"); card.classList.add("is-working"); } }, 350);
+    const more = setTimeout(() => { if (id === workId && !answered) slow.hidden = false; }, 1500);
+    const over = (ok) => {
+      clearTimeout(start); clearTimeout(more); if (ok) answered = true;
+      if (id === workId) { btn.classList.remove("is-working"); card.classList.remove("is-working"); }  // (a newer one is still on its way: it says so until that is in)
+    };
+    answer.then(() => over(true), () => over(false));
+    return answer;
+  }
   async function predict(save = true, record = true) {
     showError("");
     if (state.batting === state.chasing) { showError("Pick two different teams."); hideOldResult(); return; }
@@ -1898,7 +1921,7 @@
     const btn = $("#predict-btn"); btn.disabled = save;
     const at = { runs: state.runs, wickets: state.wickets, balls: state.balls, t: Date.now(), tap: first.tap }; first.tap = false;  // the score this prediction is for
     try {
-      const r = await api("/api/predict", payload(save));
+      const r = await working(api("/api/predict", payload(save)), save);
       if (record) recordFirstPoint(r, at, seq === predictSeq, match);  // "what if" previews don't go on the innings chart
       if (seq !== predictSeq) { if (record) redrawLate("first", r); return; }  // a newer ball was tapped while this was on its way: show only the latest
       renderResult(r); renderFirstWorm(r); state.lastResult = r; state.resultFor = matchKey();
@@ -2097,6 +2120,7 @@
     paintBlend("#r-blend-note", r.blend, r.chasing_team);
     paintNote("#r-data-note", r.data_note);
     paintBadge($("#r-badge"), winnerCode); setHero("first", winnerCode, winPct);
+    window.matchView?.face("first", r, { bat: battingInt, chase: chasingInt });  // web/match-view.js
     $("#r-winner").textContent = r.winner; paintOver("#r-trust", r.after_result);
     const fmt = r.input.format.toUpperCase();
     $("#r-situation").textContent = `${r.batting_team} ${r.input.runs}/${r.input.wickets} after ${oversText(Math.round(Math.floor(r.input.overs) * 6 + Math.round((r.input.overs % 1) * 10)))} overs · ${fmt} · par ${r.input.par}`;
@@ -2516,6 +2540,7 @@
 
   function renderPar(kind) {
     const box = $(`#${kind}-pargrid`); const d = PG[kind]?.data; if (!box || !d) return;
+    if (kind === "chase" && chaseOver()) { box.hidden = true; return; }
     box.hidden = false;
     box.querySelectorAll(`[data-par-even="${kind}"] [data-even]`).forEach((b) => b.classList.toggle("active", (b.dataset.even === "1") === pgEven[kind]));
     const brk = kind === "first" && d.kind === "chase";  // first innings over: this is the chase still to come
@@ -3303,7 +3328,7 @@
       // the chase is over: its result goes to this match's saves in History (and comes off again if the last ball is undone)
       const over = flowFacts().chaseOver, note = over ? "note" : chase.ended && at.balls > 0 ? "undo" : undefined;
       chase.ended = over;
-      const r = await api("/api/chase", { ...body, chase_end: note });
+      const r = await working(api("/api/chase", { ...body, chase_end: note }), save);
       // timeline: one point per ball count, in ball order; going back (undo) removes later points
       if (seq !== chase.seq && !lateIsOld(chase.timeline, at, chase.balls, match)) return;
       chase.timeline = putPoint(chase.timeline, at, r.chase_pct, seq === chase.seq);
@@ -3521,6 +3546,7 @@
     const winnerCode = r.winner === r.chasing_team ? r.chasing_code : r.winner === r.batting_team ? r.batting_code : null;
     if (winnerCode) paintBadge($("#c-badge"), winnerCode); $("#c-badge").hidden = !winnerCode;
     setHero("chase", winnerCode, r.status === "live" ? (winnerCode === r.chasing_code ? chaseInt : batInt) : null);
+    window.matchView?.face("chase", r, { bat: batInt, chase: chaseInt }); window.matchView?.ground(r, chase.timeline);
     $("#c-winner").textContent = r.status === "live" ? r.winner : r.verdict;
     const fading = r.status === "live" && r.fade && Math.abs(r.chase_pct - r.fade.chase_model) >= 1 ? r.fade : null;  // a full point or more
     paintBlend("#c-blend-note", r.status === "live" ? r.blend : null, r.chasing_team, fading);
@@ -3566,14 +3592,14 @@
       renderMissing("#c-missing", r, r);
       $("#c-model").innerHTML = `Live chase model (<b>${esc(r.model_label)}</b>)${r.test_accuracy ? `, right <b>${(r.test_accuracy * 100).toFixed(1)}%</b> of the time across unseen 2025–26 chases` : ""}. <a href="#accuracy">See chase accuracy →</a>`;
     } else {
-      $("#c-factors").innerHTML = ""; $("#c-missing").hidden = true; $("#c-model").innerHTML = `Press <b>New chase</b> to start another one.`;
+      paintStrip("chase"); $("#c-factors").innerHTML = ""; $("#c-missing").hidden = true; $("#c-model").innerHTML = `Press <b>New chase</b> to start another one.`;
     }
   }
 
   // an answer that came after a newer one can still settle an earlier over: draw the line and the par bars again, or a
   // wicket mark stays missing until the next ball (28 Dec 2026)
   function redrawLate(kind, r) {
-    if (kind === "first") renderFirstWorm(r); else renderWorm(r);
+    if (kind === "first") renderFirstWorm(r); else { renderWorm(r); window.matchView?.ground(state.lastChase, chase.timeline); }
     if (kind === "first" ? state.lastFirst : state.lastChase) renderPar(kind);
   }
 

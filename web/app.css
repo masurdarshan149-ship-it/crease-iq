@@ -4025,3 +4025,15 @@ html.m-phone .hist-more .link-btn { display: inline-flex; align-items: center; m
 
 /* what a pitch report means for the match */
 .pr-notes { margin: 8px 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }
+
+/* "Working it out…" on the button and the empty result card while a slow answer is on its way (app.js: working) */
+.work-sign { display: none; align-items: center; justify-content: center; gap: 10px; }
+.is-working > :not(.work-sign) { display: none !important; }
+.predict-btn.is-working { opacity: .85; } .is-working > .work-sign { display: inline-flex; }
+.result-empty.is-working > .work-sign { display: flex; flex-direction: column; }
+.work-ring { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; animation: spin .8s linear infinite; }
+.result-empty .work-ring { width: 44px; height: 44px; border-width: 4px; color: var(--accent); }
+.result-empty .work-sign p { margin: 0; }
+
+/* the chase ground's grass (match-view.css) */
+.cg { --cg-tint: #6f7f3f; } html[data-theme="dark"] .cg { --cg-tint: #a3b066; }
