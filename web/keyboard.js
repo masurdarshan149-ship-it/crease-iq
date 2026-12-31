@@ -1,4 +1,4 @@
-// Keyboard navigation: command palette ( / or Ctrl+Shift+K ), scoring keys during a live chase or Match mode,
+// Keyboard navigation: command palette ( / or Ctrl+Shift+K ), scoring keys in the first innings, a live chase or Match mode,
 // G-then-letter page jumps, ? for the shortcut list, a skip link. Every command presses or fills one of the app's own
 // controls (nothing new is calculated or saved). Scoring keys are off while typing, and a held or double-tapped key
 // scores once.
@@ -118,7 +118,7 @@
     <div class="kx-cols">
       <section><h3>Anywhere</h3><table>${row("/", "Open the command palette")}${row("Ctrl Shift K", "Command palette (also)")}${row("?", "This list")}${row("Esc", "Close a panel or window")}${row("Tab", "Move between buttons and boxes")}</table>
         <h3>Go to (press G, then)</h3><table>${row("G H", "Home")}${row("G P", "Predict")}${row("G F", "First innings")}${row("G C", "Live chase")}${row("G A", "Accuracy")}${row("G R", "Replay")}${row("G Y", "History")}${row("G D", "Data")}</table></section>
-      <section><h3>Scoring (live chase or Match mode)</h3><table>${row("0", "Dot ball (also .)")}${row("1", "1 run")}${row("2", "2 runs")}${row("3", "3 runs")}${row("4", "Four")}${row("6", "Six")}${row("W", "Wicket")}${row("E", "Wide (+1)")}${row("N", "No-ball (+1)")}${row("M", "More: runs with a wide, no-ball or wicket, byes")}${row("U", "Undo last ball (also Ctrl Z)")}</table>
+      <section><h3>Scoring (first innings, live chase or Match mode)</h3><table>${row("0", "Dot ball (also .)")}${row("1", "1 run")}${row("2", "2 runs")}${row("3", "3 runs")}${row("4", "Four")}${row("6", "Six")}${row("W", "Wicket")}${row("E", "Wide (+1)")}${row("N", "No-ball (+1)")}${row("M", "More: runs with a wide, no-ball or wicket, byes")}${row("U", "Undo last ball (also Ctrl Z)")}</table>
         <p class="kx-small">Scoring keys do nothing while you're typing in a box, and holding a key down scores it only once.</p></section>
     </div>`;
   document.body.append(help);
@@ -141,11 +141,15 @@
   const BALL = { 0: "0", ".": "0", 1: "1", 2: "2", 3: "3", 4: "4", 6: "6", w: "W", e: "wd", n: "nb", u: "undo" };
   const NAME = { 0: "Dot ball", 1: "1 run", 2: "2 runs", 3: "3 runs", 4: "Four", 6: "Six", W: "Wicket", wd: "Wide", nb: "No-ball", undo: "Undone" };
   const GO = { h: () => go("#home"), p: () => go("#predict"), f: () => stage("first"), c: () => stage("chase"), a: () => go("#accuracy"), r: () => go("#replay"), y: () => go("#history"), d: () => go("#data") };
-  let gWait = 0, lastBall = 0;
+  let gWait = 0, lastBall = 0, lastKey = "";
   const typing = (t) => !!t && (t.isContentEditable || !!t.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])"));
   const blocked = () => pal.open || help.open || !!$("dialog[open]:not(.kx-pal):not(.kx-help)") || !!$("#opening[open]");
   const matchMode = () => { const m = $(".mm"); return m && !m.hidden; };
   const chaseOn = () => { const s = $("#chase-step"); return !!s && !s.hidden && s.offsetParent !== null && location.hash.startsWith("#predict"); };
+  const firstOn = () => { const s = $("#first-ball-pad"); return !!s && s.offsetParent !== null && location.hash.startsWith("#predict"); };
+  // the buttons the keys press: Match mode, the live chase, or the first innings (null: nothing to score on this page)
+  const pad = () => (matchMode() ? { box: ".mm", ball: "mm-ball" } : chaseOn() ? { box: "#chase-step", ball: "ball" } : firstOn() ? { box: "#first-ball-pad", ball: "fball" } : null);
+  const score = () => ["", "c-"].map((p) => ["runs", "wickets", "overs"].map((x) => $(`#${p}${x}-input`)?.value).join("/")).join(" ");
 
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.isComposing) return;
@@ -166,20 +170,21 @@
     gWait = 0;
     if (low === "g" && !matchMode()) { gWait = Date.now(); return; }
     // scoring
-    if (low === "m" && !ctrlZ && !e.repeat && (matchMode() || chaseOn())) {  // opens "More"; Tab and Enter pick the ball
-      e.preventDefault(); const pad = matchMode() ? ".mm" : "#chase-step"; $(`${pad} [data-more]`)?.click();
-      if ($(`${pad} [data-more]`)?.getAttribute("aria-expanded") === "true") $(`${pad} .bm-ball`)?.focus({ preventScroll: true }); return;
+    if (low === "m" && !ctrlZ && !e.repeat && pad()) {  // opens "More"; Tab and Enter pick the ball
+      e.preventDefault(); const { box } = pad(); $(`${box} [data-more]`)?.click();
+      if ($(`${box} [data-more]`)?.getAttribute("aria-expanded") === "true") $(`${box} .bm-ball`)?.focus({ preventScroll: true }); return;
     }
     const ball = ctrlZ ? "undo" : BALL[low];
-    if (!ball || !(matchMode() || chaseOn())) return;
+    const on = ball && pad();
+    if (!on) return;
     e.preventDefault();
     if (e.repeat) return;                                  // holding a key down scores once
-    if (Date.now() - lastBall < 350) return;               // a quick double tap scores once
-    lastBall = Date.now();
-    const btn = matchMode() ? $(`.mm [data-mm-ball="${ball}"]`) : $(`#chase-step [data-ball="${ball}"]`);
+    if (ball === lastKey && Date.now() - lastBall < 350) return;  // the same key twice by accident scores once; 1 then 2 are two balls
+    lastBall = Date.now(); lastKey = ball;
+    const btn = $(`${on.box} [data-${on.ball}="${ball}"]`);
     if (!btn) return;
-    btn.click();
-    say(ball === "undo" ? "Last ball undone" : `${NAME[ball]} added · U to undo`);
+    const was = score(); btn.click();
+    if (score() !== was) say(ball === "undo" ? "Last ball undone" : `${NAME[ball]} added · U to undo`);
   });
 
   // ---------- look
