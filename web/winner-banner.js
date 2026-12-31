@@ -124,40 +124,71 @@ if(back>.5)r=r*.62+c.a*vec3(.03,.025,.01);gl_FragColor=vec4(r,c.a);}`;
     const small = w < 460, y = small ? 29 : 32, b = Math.min(w * (small ? .33 : .3), h * .415), s = b * (small ? .6 : .64), gap = small ? w * .075 : Math.min(78, w * .09);
     return [["side", w / 2 - b / 2 - gap - s, y, s, s * 2], ["main", w / 2 - b / 2, y, b, b * 2], ["side", w / 2 + b / 2 + gap, y, s, s * 2]];
   };
+  // The loom bends the cloth. It works out of sight, there is one for the whole page, and it is put away when the banners hang still.
+  // What you see is an ordinary picture, so nothing goes blank when the browser takes the graphics back (it may, at any time)
+  let loom = null, noLoom = 0;
+  function getLoom() {
+    if (loom && !loom.g.isContextLost()) return loom; loom = null; if (noLoom > 2) return null;  // three times lost: no more tries on this page
+    try {
+      const c = document.createElement("canvas"), g = c.getContext("webgl", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!g) { noLoom = 9; return null; }
+      const P = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, FS]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); g.attachShader(P, o); } g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) { noLoom = 9; return null; } g.useProgram(P);
+      const X = 72, Y = 120, v = [], ix = []; for (let j = 0; j <= Y; j++) for (let i = 0; i <= X; i++) { v.push(i / X, j / Y); if (i < X && j < Y) { const n = j * (X + 1) + i; ix.push(n, n + 1, n + X + 1, n + 1, n + X + 2, n + X + 1); } }
+      g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.STATIC_DRAW); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), g.STATIC_DRAW);
+      const a = g.getAttribLocation(P, "a"); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+      const me = { c, g, n: ix.length, u: {}, tex: {}, by: null }; for (const n of ["T", "open", "sway", "shade", "roll", "own", "box", "view"]) me.u[n] = g.getUniformLocation(P, n);
+      c.addEventListener("webglcontextlost", () => { if (loom !== me) return; loom = null; noLoom++; const by = me.by; if (by?.el.isConnected) by.draw(by.ms); });  // taken back halfway: the same moment, drawn without it
+      return (loom = me);
+    } catch { noLoom = 9; return null; }
+  }
+  function putAway(by) { if (loom && loom.by === by) { const g = loom.g; loom = null; g.getExtension("WEBGL_lose_context")?.loseContext(); } }
+  function hung(src) {  // the same banner with its folds painted on, for when there is no loom
+    const [c, x] = sheet(src.width, src.height); x.drawImage(src, 0, 0); x.globalCompositeOperation = "source-atop";
+    const g = x.createLinearGradient(0, 0, src.width, 0); for (let i = 0; i <= 24; i++) { const v = Math.sin(i / 24 * 10.5 + 2.2) * .7 + Math.sin(i / 24 * 19 + 1) * .3; g.addColorStop(i / 24, v > 0 ? `rgba(255,250,235,${(v * .15).toFixed(3)})` : `rgba(30,18,10,${(-v * .3).toFixed(3)})`); } x.fillStyle = g; x.fillRect(0, 0, src.width, src.height); return c;
+  }
   class Scene {
     constructor(el) {
-      this.el = el; this.wall = document.createElement("canvas"); this.cloth = document.createElement("canvas"); el.replaceChildren(this.wall, this.cloth); for (const c of [this.wall, this.cloth]) c.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
-      const g = this.gl = this.cloth.getContext("webgl", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!g) { this.flat = {}; return; }
-      const P = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, FS]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); g.attachShader(P, o); } g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) { console.error(g.getProgramInfoLog(P)); this.gl = null; return; } g.useProgram(P);
-      const X = 72, Y = 120, v = [], ix = []; for (let j = 0; j <= Y; j++) for (let i = 0; i <= X; i++) { v.push(i / X, j / Y); if (i < X && j < Y) { const n = j * (X + 1) + i; ix.push(n, n + 1, n + X + 1, n + 1, n + X + 2, n + X + 1); } } this.n = ix.length;
-      g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.STATIC_DRAW); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), g.STATIC_DRAW);
-      const a = g.getAttribLocation(P, "a"); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); this.u = {}; for (const n of ["T", "open", "sway", "shade", "roll", "own", "box", "view"]) this.u[n] = g.getUniformLocation(P, n); this.tex = {};
+      this.el = el; this.wall = document.createElement("canvas"); this.cloth = document.createElement("canvas"); el.replaceChildren(this.wall, this.cloth);
+      for (const c of [this.wall, this.cloth]) { c.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; c.addEventListener("contextrestored", () => { if (this.team && this.el.isConnected) { const ms = this.ms; if (this.fit()) this.draw(ms ?? END); } }); }  // the page's own pictures can be taken back too: painted again
     }
-    dress(team) {
-      const g = this.gl; if (!g) { if (this.flat) for (const kind of ["main", "side"]) this.flat[kind] = banner(team, kind === "main"); return; }
-      for (const kind of ["main", "side"]) {
-        if (this.tex[kind]) g.deleteTexture(this.tex[kind]); const t = this.tex[kind] = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, banner(team, kind === "main")); g.generateMipmap(g.TEXTURE_2D);
-        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); for (const w of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w, g.CLAMP_TO_EDGE); const q = g.getExtension("EXT_texture_filter_anisotropic"); if (q) g.texParameterf(g.TEXTURE_2D, q.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-      }
-    }
+    dress(team) { this.team = team; this.flat = null; if (loom?.by === this) loom.by = null; }
     fit() {
       const d = Math.min(2.5, Math.max(1.5, devicePixelRatio || 1)), w = this.w = this.el.clientWidth, h = this.h = this.el.clientHeight; if (!w) return false;
-      for (const c of [this.wall, this.cloth]) { c.width = Math.round(w * d); c.height = Math.round(h * d); } this.gl?.viewport(0, 0, this.cloth.width, this.cloth.height); this.at = places(w, h);
+      for (const c of [this.wall, this.cloth]) { c.width = Math.round(w * d); c.height = Math.round(h * d); } this.at = places(w, h);
       const x = this.wall.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); wall(x, w, h, this.at.map((b) => b.slice(1, 4))); return true;
     }
     draw(ms) {
-      const g = this.gl; this.ms = ms; if (!this.at) return;
-      if (!g) { const x = this.flat && this.cloth.getContext("2d"); if (x) { const d = this.cloth.width / this.w; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, this.w, this.h); for (const [kind, left, y, w, len] of this.at) x.drawImage(this.flat[kind], left, y - w * .034, w, len); } return; } g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.uniform2f(this.u.view, this.w, this.h);
+      this.ms = ms; if (!this.at) return; const x = this.cloth.getContext("2d"), L = getLoom(), ok = L && this.weave(L, ms) && !L.g.isContextLost();
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cloth.width, this.cloth.height); if (ok) x.drawImage(L.c, 0, 0); else this.plain(x, ms);
+    }
+    when(ms, i) { const wait = i === 1 ? 250 : 650 + i * 90, k = clamp((ms - wait) / (i === 1 ? 1500 : 1300)); return [k >= 1 ? 1.01 : .035 + .975 * (k < .5 ? 2 * k * k : 1 - (1 - k) ** 2 * 2), Math.max(0, ms - wait - 1200) / 1000]; }
+    plain(x, ms) {
+      if (!this.flat) { this.flat = {}; for (const kind of ["main", "side"]) this.flat[kind] = hung(banner(this.team, kind === "main")); }
+      const d = this.cloth.width / this.w; x.setTransform(d, 0, 0, d, 0, 0);
+      this.at.forEach(([kind, left, y, w, len], i) => { const [open] = this.when(ms, i), top = y - w * .034; x.save(); x.beginPath(); x.rect(left - 40, top - 10, w + 80, open >= 1 ? len + 60 : 10 + len * open); x.clip(); x.shadowColor = "rgba(66,44,14,.4)"; x.shadowBlur = 14 * d; x.shadowOffsetX = 6 * d; x.shadowOffsetY = 9 * d; x.drawImage(this.flat[kind], left, top, w, len); x.restore(); });
+    }
+    weave(L, ms) {
+      const { g, u, tex, c } = L;
+      if (L.by !== this) {
+        L.by = this;
+        for (const kind of ["main", "side"]) {
+          if (tex[kind]) g.deleteTexture(tex[kind]); const t = tex[kind] = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, banner(this.team, kind === "main")); g.generateMipmap(g.TEXTURE_2D);
+          g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); for (const w of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w, g.CLAMP_TO_EDGE); const q = g.getExtension("EXT_texture_filter_anisotropic"); if (q) g.texParameterf(g.TEXTURE_2D, q.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+        }
+      }
+      if (c.width !== this.cloth.width || c.height !== this.cloth.height) { c.width = this.cloth.width; c.height = this.cloth.height; } g.viewport(0, 0, c.width, c.height);
+      g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.uniform2f(u.view, this.w, this.h);
       const s = Math.min(ms, END) / 1000, rest = END / 1000, slow = 4, T = s < rest - slow ? s : (rest - slow) + (s - rest + slow) - (s - rest + slow) ** 2 / (2 * slow);  // time itself runs down, so it comes to rest instead of stopping
       this.at.forEach(([kind, left, y, w, len], i) => {
-        const wait = i === 1 ? 250 : 650 + i * 90, k = clamp((ms - wait) / (i === 1 ? 1500 : 1300)), open = k >= 1 ? 1.01 : .035 + .975 * (k < .5 ? 2 * k * k : 1 - (1 - k) ** 2 * 2), after = Math.max(0, ms - wait - 1200) / 1000;
-        g.bindTexture(g.TEXTURE_2D, this.tex[kind]); g.uniform1f(this.u.T, T * 1.25 + i * 1.9); g.uniform1f(this.u.open, open); g.uniform1f(this.u.roll, .016 + .036 * Math.sqrt(Math.max(0, 1.01 - open))); g.uniform1f(this.u.sway, both(after * 1.6) * (.16 + 1.15 * Math.exp(-after * .75))); g.uniform1f(this.u.own, [2.2, 0, 4.1][i]); g.uniform4f(this.u.box, left, y - w * .034, w, len);
-        for (const shade of [1, 0]) { g.uniform1f(this.u.shade, shade); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0); }
+        const [open, after] = this.when(ms, i);
+        g.bindTexture(g.TEXTURE_2D, tex[kind]); g.uniform1f(u.T, T * 1.25 + i * 1.9); g.uniform1f(u.open, open); g.uniform1f(u.roll, .016 + .036 * Math.sqrt(Math.max(0, 1.01 - open))); g.uniform1f(u.sway, both(after * 1.6) * (.16 + 1.15 * Math.exp(-after * .75))); g.uniform1f(u.own, [2.2, 0, 4.1][i]); g.uniform4f(u.box, left, y - w * .034, w, len);
+        for (const shade of [1, 0]) { g.uniform1f(u.shade, shade); g.drawElements(g.TRIANGLES, L.n, g.UNSIGNED_SHORT, 0); }
       });
+      return true;
     }
+    rest() { clearTimeout(this.idle); this.idle = setTimeout(() => putAway(this), 1500); }  // hanging still: the graphics go back to the computer
     play(move) {
-      const run = this.run = {}; if (!this.fit()) return; if (!move) { this.draw(END); return; }
-      const t0 = performance.now(), step = (t) => { if (this.run !== run || !this.el.isConnected) return; this.draw(Math.max(0, t - t0)); if (this.ms < END) requestAnimationFrame(step); }; this.draw(0); requestAnimationFrame(step);
+      const run = this.run = {}; clearTimeout(this.idle); if (!this.fit()) return; if (!move) { this.draw(END); this.rest(); return; }
+      const t0 = performance.now(), step = (t) => { if (this.run !== run || !this.el.isConnected) return; this.draw(Math.max(0, t - t0)); if (this.ms < END) requestAnimationFrame(step); else this.rest(); }; this.draw(0); requestAnimationFrame(step);
     }
   }
   const pics = {};
@@ -168,6 +199,6 @@ if(back>.5)r=r*.62+c.a*vec3(.03,.025,.01);gl_FragColor=vec4(r,c.a);}`;
     try { await document.fonts?.load("800 176px 'Big Shoulders Display'"); } catch { /* the plain face */ }
     if (el._ask !== ask) return; s.dress(t); s.play(move);
   }
-  function drop(el) { el._ask = null; const s = el._banner; el._banner = null; if (s) { s.run = null; s.gl?.getExtension("WEBGL_lose_context")?.loseContext(); } }
-  window.winnerBanner = { show, drop, END, again: (el) => el._banner?.play(true), still: (el, ms = END) => { const s = el._banner; if (s) { s.run = null; if (s.fit()) s.draw(ms); } } };
+  function drop(el) { el._ask = null; const s = el._banner; el._banner = null; if (s) { s.run = null; clearTimeout(s.idle); putAway(s); } }
+  window.winnerBanner = { show, drop, END, again: (el) => el._banner?.play(true), still: (el, ms = END) => { const s = el._banner; if (s) { s.run = null; if (s.fit()) { s.draw(ms); s.rest(); } } } };
 })();

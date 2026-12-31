@@ -349,7 +349,7 @@
     state.mode = mode; store.set("mode", mode);
     document.documentElement.dataset.mode = mode;
     $$(".mode-switch button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
-    $("#predict-eyebrow").textContent = mode === "ipl" ? "IPL 2027 · T20 & ODI" : "International cricket · T20 & ODI";
+    $("#predict-eyebrow").textContent = mode === "ipl" ? "IPL 2027 · T20" : "International cricket · T20 & ODI";
     applyPhotos();
     loadTopTeams(mode); renderScorecard();
     if (rp.started) { rp.picked = false; if (location.hash === "#replay") openReplay(); }
@@ -1741,25 +1741,6 @@
       ${n ? `<p class="xp-bal">${balance}${n < 11 ? ` · <b>${11 - n} more to pick</b>` : ""}</p>` : ""}`;
   }
   // drag a player by the ⠿ handle (mouse, pen or finger) to a new batting position
-  // The real "Predict winner" button sits below both XI lists; while it's further down the page, a small floating
-  // copy stays in the corner. Pressing it is the same as pressing the real one.
-  function bindPredictShortcut() {
-    const btns = { pre: $("#preview-btn"), go: $("#predict-btn") }; if (!btns.go) return;
-    const realNow = () => (state.before ? btns.pre : btns.go);
-    const fab = document.createElement("button");
-    fab.type = "button"; fab.className = "fab-predict"; fab.hidden = true;
-    fab.innerHTML = `<span>Predict winner</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>`;
-    fab.addEventListener("click", () => realNow().click());
-    document.body.append(fab);
-    const update = () => {  // cheap (one position read), so it runs straight on each scroll
-      const real = realNow(), onPredict = !$("#view-predict").hidden && real.offsetParent !== null && !real.disabled;
-      fab.hidden = !(onPredict && real.getBoundingClientRect().top > innerHeight - 40);
-    };
-    const later = update;
-    addEventListener("scroll", later, { passive: true }); addEventListener("resize", later); addEventListener("hashchange", () => setTimeout(update, 50));
-    new MutationObserver(later).observe($("#view-predict"), { attributes: true, subtree: true, attributeFilter: ["hidden", "disabled"] });
-    update();
-  }
   // Nothing in the page moves until you let go: the row follows the pointer and the others slide aside (moving the
   // row itself mid-drag can make a touch browser drop the gesture, leaving it stuck).
   function bindXIOrderDrag() {
@@ -2215,7 +2196,6 @@
     });
     $$("[data-suggest-xi]").forEach((b) => b.addEventListener("click", () => suggestXI(b.dataset.suggestXi)));
     bindXIOrderDrag();
-    bindPredictShortcut();
     bindShare();
     $$("[data-reset-xi]").forEach((b) => b.addEventListener("click", () => { const code = b.dataset.resetXi === "bat" ? state.batting : state.chasing; if (savedOf("xi", code)) keepSaved("xi", code, null); resetXI(b.dataset.resetXi, false); livePredict(); toast(`${b.textContent} selected`); }));
     $("#swap-btn").addEventListener("click", () => {
@@ -3414,11 +3394,8 @@
     const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / N;
     const at = (i, v) => { const r = (R * Math.max(3, Math.min(100, v))) / 100; return `${(C + r * Math.cos(ang(i))).toFixed(1)},${(C + r * Math.sin(ang(i))).toFixed(1)}`; };
     const shape = (pick) => cmp.axes.map((ax, i) => at(i, pick(ax))).join(" ");
-    // each side in its own team colour; when the two are too close to tell apart (two reds, navy v black) the second
-    // side takes its other colour, and when that is no better a clear blue or gold. Its line is dashed as well.
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    const far = (a, b) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot((p[0] - q[0]) * 0.8, (p[1] - q[1]) * 1.2, (p[2] - q[2]) * 0.6) > 105; };
-    const colA = sa.c1; const colB = [sb.c1, sb.c2, "#3f8fd6", "#d99a00"].find((c) => far(colA, c)) || "#3f8fd6";
+    const colA = sa.c1, colB = sb.c1;  // already told apart (renderMatchPreview); B's line is dashed as well
     const DOTS = { "slight edge": 1, "clear edge": 2, "big edge": 3 };
     const side = (ax) => (ax.ahead === "bat" ? { t: A, c: colA, code: sa.code } : ax.ahead === "chase" ? { t: B, c: colB, code: sb.code } : null);
     const onto = (c) => { const [r, g, b] = rgb(c); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#1d1d1a" : "#ffffff"; };
@@ -3458,7 +3435,9 @@
   function renderMatchPreview(r) {
     const box = $("#mp-body");
     if (!r.available) { box.innerHTML = `<p class="muted">${esc(r.reason || "No preview for this match setup.")}</p>`; return; }
-    const A = r.bat, B = r.chase; const sa = teamStyle(A.code), sb = teamStyle(B.code);
+    const A = r.bat, B = r.chase;
+    // one colour a team all through the preview: the same two the result card uses (two reds: the second side takes its other colour)
+    const [sa, sb] = window.matchView.colours(teamStyle(A.code), teamStyle(B.code)).map(([c1], i) => ({ ...teamStyle([A, B][i].code), c1 }));
     const v = venue(); const h = r.history || {}; const f = r.first; const c = r.chase_at; const rec = r.record;
     const pct = (x) => (x == null ? "–" : `${Math.round(x)}%`);
     const { bat: aPct, chase: bPct } = whole(B.win); const lead = r.favourite.pct;
@@ -3713,7 +3692,6 @@
     if (stage !== "first") document.dispatchEvent(new Event("crease:result-cleared"));  // web/explain.js: first-innings only
     paintStage(stage);
     $("#predict-btn span").textContent = stage === "chase" ? "Update chase & save" : "Predict winner";
-    if ($(".fab-predict span")) $(".fab-predict span").textContent = { pre: "Preview the match", first: "Predict winner", chase: "Update chase" }[stage];
     $("#empty-how").innerHTML = stage === "pre" ? "Fill in the steps and press <b>Preview the match</b>. The preview opens below them." : "Fill in the steps and press <b>Predict winner</b>.";
     markTabs();
     $("#predict-title").textContent = stage === "chase" ? "Will they chase it down?" : "Who's going to win?";
@@ -4356,6 +4334,7 @@
     const panel = $("#innings-trial");
     if (PUBLIC || !panel) return;
     panel.hidden = false;
+    const fold = $(".rw-toggle", panel); fold.onclick = () => fold.setAttribute("aria-expanded", String(panel.classList.toggle("open")));
     const body = $("#innings-trial-body");
     let rw;
     try { rw = await window.__creaseGet("/api/real-world"); }
@@ -5765,10 +5744,14 @@
         ${m.note ? `<span class="rp-item-note">${esc(m.note)}</span>` : ""}
         <span class="rp-item-res">${esc(m.result)}${m.venue ? ` · ${esc(m.venue)}` : ""}</span>
       </button>`).join("") : recentHTML ? "" : `<div class="empty">No match found. Try a team name or a year.</div>`);
+    // beside the list there's room for a match: the newest one, until you choose (a phone has the list first)
+    const known = (t) => teamStyle(t).code in TEAM_STYLE;  // two sides you can pick in the app, before a smaller nation's match
+    const newest = res.matches.find((m) => known(m.bat) && known(m.chase)) || res.matches[0];
+    if (newest && !rp.q && !rp.sort && rp.auto !== false && rp.data?.id !== newest.id && innerWidth > 1020) loadReplayMatch(newest.id, true);
   }
   function showRecentResult(i) {  // a CricketData result: there's nothing to replay yet, so say what we know
     const m = (rp.recent || [])[i]; if (!m) return;
-    rp.selection = null;
+    rp.selection = null; rp.auto = false;
     pauseReplay(); rp.data = null;
     $$("#rp-list .rp-item").forEach((x) => x.classList.toggle("on", x.dataset.rpRecent === String(i)));
     $("#rp-stage").innerHTML = `
@@ -5829,7 +5812,7 @@
   // "How did the model do lately?": its innings-break call on the last 5 matches of a kind, shown in the Replay panel.
   // Matches in the ball-by-ball data cost nothing; newer ones come from CricketData (about 10 calls each, once).
   async function showLast5(kind, fetchNow = false) {
-    const selection = rp.selection = {};
+    const selection = rp.selection = {}; rp.auto = false;
     pauseReplay(); rp.data = null;
     $$("[data-last5]").forEach((b) => b.classList.toggle("on", b.dataset.last5 === kind));
     $$("#rp-list .rp-item").forEach((b) => b.classList.remove("on"));
@@ -5903,8 +5886,8 @@
     });
     if (fetchNow) toast(r.note || "Done");
   }
-  async function loadReplayMatch(id) {
-    const selection = rp.selection = {};
+  async function loadReplayMatch(id, auto = false) {  // auto: opened by the page itself, so it stands at the result and doesn't play
+    const selection = rp.selection = {}; rp.auto = auto;
     pauseReplay();
     const stage = $("#rp-stage");
     stage.innerHTML = skel("Loading the match…", "rows", 3);
@@ -5961,7 +5944,7 @@
         <span><b>${esc(t.to)}</b> gain · ${t.inn === 1 ? "1st innings" : "chase"}, over ${esc(t.over)}<small>${esc(t.text)}</small></span></button>`).join("")}</div>` : "";
     bindReplaySave("archive", d);
     drawReplay();
-    if (NO_MOTION) { rp.t = d.points.length - 1; drawReplay(); paintReplayControls(); } else playReplay();
+    if (NO_MOTION || auto) { rp.t = d.points.length - 1; drawReplay(); paintReplayControls(); } else playReplay();
     if (window.matchMedia("(max-width: 1020px)").matches) stage.scrollIntoView({ behavior: NO_MOTION ? "auto" : "smooth", block: "start" });
   }
   function playReplay() {
@@ -6135,15 +6118,12 @@
       <div class="row-between"><div><p class="eyebrow">Tuning</p><h2 id="tuning-title">Adjust the look and the predictions</h2></div></div>
       <div class="tuning-grid">
         <div>
-          <h3 class="sub">Look &amp; motion <button type="button" class="chip-btn" data-tune-reset="look">Reset</button></h3>
+          <h3 class="sub">Look <button type="button" class="chip-btn" data-tune-reset="look">Reset</button></h3>
           ${sliderRow("lk-blur", "Glass blur", LOOK.blur, 0, 200, 5, "%", "How much the glass panels blur what's behind them")}
           ${sliderRow("lk-tint", "Glass tint", LOOK.tint, 30, 170, 5, "%", "Lower = clearer glass (more photo shows through)")}
           ${sliderRow("lk-glow", "Background glow", LOOK.glow, 0, 200, 5, "%", "The soft olive and clay glow behind the page")}
           ${sliderRow("lk-sat", "Photo colour", LOOK.sat, 50, 160, 5, "%", "Saturation of every photo")}
           ${sliderRow("lk-bri", "Photo brightness", LOOK.bri, 70, 130, 5, "%")}
-          <div class="tune-row"><span>Motion</span><span class="tune-seg" id="lk-motion">
-            ${[["full", "Full"], ["calm", "Calm"], ["off", "Off"]].map(([k, l]) => `<button type="button" data-motion="${k}" class="${LOOK.motion === k ? "active" : ""}">${l}</button>`).join("")}</span><span></span>
-            <small>Calm: no spotlight, shine, colour wash or tilt. Off: nothing moves.</small></div>
         </div>
         <div>
           <h3 class="sub">Pitch (change to par) <button type="button" class="chip-btn" data-tune-reset="pitch">Reset</button></h3>
@@ -6170,11 +6150,6 @@
     for (const [id, key] of [["lk-blur", "blur"], ["lk-tint", "tint"], ["lk-glow", "glow"], ["lk-sat", "sat"], ["lk-bri", "bri"]]) {
       $(`#${id}`).addEventListener("input", (e) => { LOOK[key] = Number(e.target.value); $(`#${id}-out`).textContent = `${LOOK[key]}%`; applyLook(); store.set("look", LOOK); });
     }
-    $("#lk-motion").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-motion]"); if (!b) return;
-      LOOK.motion = b.dataset.motion; store.set("look", LOOK); applyLook();
-      $$("#lk-motion button").forEach((x) => x.classList.toggle("active", x === b));
-    });
     // predictions: saved when you let go of a slider
     const units = { pitch: "%", dew: " pts", suggest: "%" };
     $$('#tuning input[id^="st-"]').forEach((inp) => {
@@ -6193,7 +6168,7 @@
     });
     $$("[data-tune-reset]").forEach((b) => b.addEventListener("click", async () => {
       const what = b.dataset.tuneReset;
-      if (what === "look") { LOOK = { ...LOOK_DEFAULTS }; store.set("look", LOOK); applyLook(); }
+      if (what === "look") { LOOK = { ...LOOK_DEFAULTS, motion: LOOK.motion }; store.set("look", LOOK); applyLook(); }
       else { try { SETTINGS = await api("/api/settings", { reset: what }); await loadSettings(); } catch (err) { toast(err.message); return; } }
       renderTuning(); toast("Back to the defaults");
     }));
@@ -7098,7 +7073,7 @@
     const run = async (extra = {}) => {
       const url = $("#lc-url").value.trim();
       if (!url) { toast("Paste the match link first."); return; }
-      lastUrl = url;
+      lastUrl = url; rp.auto = false;
       pauseReplay(); rp.data = null;
       msg(`<div class="rp-wait"><span class="spinner" aria-hidden="true"></span>${extra.fetch ? "Getting the scorecard from CricketData…" : extra.look ? "Looking for the match on CricketData…" : "Reading the link…"}</div>`);
       let r;
@@ -7523,9 +7498,8 @@
   (function motionSwitch() {
     const root = document.documentElement;
     const paint = () => document.querySelectorAll("[data-motion]").forEach((b) => b.classList.toggle("active",
-      (b.dataset.motion === "full") === root.classList.contains("full-motion")));
+      b.dataset.motion === (LOOK.motion === "off" ? "off" : root.classList.contains("full-motion") ? "full" : "calm")));
     paint();
-    // one setting for both switches: the Data page's Calm / Full and the Look panel's Full / Calm / Off
     if (root.classList.contains("full-motion") && LOOK.motion === "calm") { LOOK.motion = "full"; store.set("look", LOOK); applyLook(); }
     document.addEventListener("click", (e) => {
       const b = e.target.closest?.("[data-motion]"); if (!b) return;
@@ -7534,7 +7508,6 @@
       root.classList.toggle("no-motion", !full && SYSTEM_STILL);  // Full also wins over the computer's setting
       if (full && glassWaitsForFull) initGlass(true);  // and brings back the glass that was left off at the start
       LOOK.motion = b.dataset.motion; store.set("look", LOOK); applyLook();
-      $$("#lk-motion button").forEach((x) => x.classList.toggle("active", x.dataset.motion === LOOK.motion));
       paint();
     });
   })();
@@ -7561,12 +7534,7 @@
         button.classList.toggle("active", selected);
         button.setAttribute("aria-pressed", String(selected));
       }
-      $("#opening-note").textContent = descriptions[quality] + " It plays each time the app opens; press Skip to close it.";
-      // last play on this device: frames, hitches and the screen it played on (for checking smoothness)
-      let s = null; try { s = JSON.parse(localStorage.getItem("cwp.introStats")); } catch {}
-      let line = $("#opening-stats");
-      if (!line) { line = document.createElement("p"); line.id = "opening-stats"; line.className = "muted small"; $("#opening-note").after(line); }
-      line.textContent = s ? `Last opening (${s.at}): ${s.frames} frames, ${s.late} hitch${s.late === 1 ? "" : "es"}, slowest ${s.worstMs} ms, steady ${s.medianMs} ms · ${s.height}p on ${s.screen}${s.canvas ? ` (drawn ${s.canvas})` : ""} · ${s.path === "thread" ? "background" : "page"} drawing${s.holdMs ? ` · held ${s.holdMs} ms` : ""}${s.lateAt?.length ? ` · at ${s.lateAt.join(", ")}` : ""}` : "";
+      $("#opening-note").textContent = descriptions[quality] + " It plays each time the app opens.";
     }
     group.addEventListener("click", (event) => {
       const button = event.target.closest("[data-quality]");
@@ -7576,11 +7544,7 @@
       paint();
       toast(store.get("openingQuality", null) === value ? "Opening quality saved on this device" : "Your browser couldn't save this setting");
     });
-    document.addEventListener("click", (event) => {
-      if (event.target.closest?.('[data-motion], [data-tune-reset="look"]')) paint();
-    });
     window.addEventListener("storage", (event) => { if (event.key === "cwp.openingQuality") paint(); });
-    document.addEventListener("crease:intro-stats", paint);
     paint();
   })();
 

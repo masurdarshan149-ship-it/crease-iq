@@ -18,7 +18,7 @@
 .ff-side.ff-a, .ff-pct.ff-a { --ink-on: var(--at); left: 18px; } .ff-side.ff-b, .ff-pct.ff-b { --ink-on: var(--bt); right: 18px; }
 .ff-side { top: 16px; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; } .ff-side.ff-b { align-items: flex-end; text-align: right; }
 .ff-side b { margin-top: 5px; font: 800 1.6rem/1 var(--display); letter-spacing: .01em; } .ff-side small { font: 600 .84rem/1.25 var(--font); font-variant-numeric: tabular-nums; }
-html .ff-side .ff-crest .team-badge.lg { width: 60px; height: 60px; margin: 0; border-radius: 18px; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .55); }
+html .ff-side .ff-crest .team-badge.lg { width: 60px; height: 60px; margin: 0; border-radius: 18px; box-shadow: 0 0 0 3px #fffdf6, 0 8px 14px -5px rgba(0, 0, 0, .55); }  /* the white edge keeps a blue badge off a blue side */
 .ff-side:not(.ff-ahead) .team-badge.lg::before { content: none !important; }  /* the strong-pick burst belongs to the side that's ahead */
 .ff-pct { bottom: 12px; font: 800 4.5rem/.92 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; transform: scale(.56); transition: transform .6s cubic-bezier(.22, 1.1, .36, 1); }
 .ff-pct.ff-a { transform-origin: 0 100%; } .ff-pct.ff-b { transform-origin: 100% 100%; }

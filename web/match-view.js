@@ -184,7 +184,7 @@
       }
       if (p.out) {  // the letter stands clear of the bars beside it; wickets close together step outward
         const near = one ? Math.max(...list.filter((q) => q.to > mid - max * 0.022 && q.from < mid + max * 0.022).map(peak)) : top;
-        step = (mid - before) / max < 0.03 ? (step + 1) % 2 : 0; before = mid; const [x, y] = at(R + near + 9 + step * 12, mid, max).split(" ");
+        step = (mid - before) / max < 0.03 ? (step + 1) % 2 : 0; before = mid; const [x, y] = at(R + near + 9 + step * 12 + (p.out > 1 ? 7 * Math.abs(Math.sin((2 * Math.PI * mid) / max)) : 0), mid, max).split(" ");
         tags += `<text class="cg-w" x="${x}" y="${(+y + 4.5).toFixed(1)}">${p.out > 1 ? p.out : ""}W</text>`;
       }
     }

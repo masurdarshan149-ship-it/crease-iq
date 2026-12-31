@@ -55,7 +55,7 @@ html.m2 :is(details > summary) { min-height: 44px; } html.m2 :is(.set-result, .h
 html.m2 .tune-row { min-height: 44px; } html.m2 .foot-grid a:not(.brand) { display: flex; align-items: center; min-height: 44px; } html.m2 .foot-grid a.desk-only { display: none; }
 html.m2 .predict-btn { bottom: calc(72px + env(safe-area-inset-bottom)); }
 html.m2 .shell { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-html.m2 #pcd-x, html.m2 #lk-motion button, html.m2 .mode-switch button, html.m2 .ax-small #ax-min, html.m2 .ax-num button { min-width: 44px; min-height: 44px; }
+html.m2 #pcd-x, html.m2 .mode-switch button, html.m2 .ax-small #ax-min, html.m2 .ax-num button { min-width: 44px; min-height: 44px; }
 html.m2 #auto-toggle { position: relative; } html.m2 #auto-toggle::before { content: ""; position: absolute; inset: -8px -4px; }  /* the switch keeps its size; the area around it counts as a tap too */
 html.m2 .animation-settings .motion-panel { padding-inline: 16px; }  /* its text touched the edge of the card */
 @media (max-width: 350px) { html.m2 .xp-list li { gap: 4px; } html.m2 .xp-move { gap: 0; } html.m2 .xp-move button, html.m2 .xp-x { min-width: 32px; width: 32px; } }  /* the smallest phones: the row spilled over the edge */
@@ -70,7 +70,7 @@ html.m2 .scoreboard > *, html.m2 .scoreboard input { min-width: 0; } html.m2 .sc
   html.m2-chase :is(#predict-form > :is(.m-modes, .m-phead, .stage-toggle), #chase-hero, #chase-result > .prob, #chase-step > .step-head, #chase-step > .m-next, #predict-form .step .m-next) { display: none !important; }
   /* order: problem message, score + chance + buttons, save, details, setup, players to watch */
   html.m2-chase #predict-form > * { order: 5; margin-top: 0; margin-bottom: 0; }
-  html.m2-chase #predict-form > #form-error { order: 0; } html.m2-chase #predict-form > #chase-step { order: 1; } html.m2-chase #predict-form > #predict-btn { order: 2; position: relative; bottom: auto; }
+  html.m2-chase #predict-form > #form-error { order: 0; } html.m2-chase #predict-form > #chase-step { order: 1; } html.m2-chase #predict-form > .go-bar > #predict-btn { order: 2; margin: 0; position: relative; bottom: auto; }
   html.m2-chase #result-panel { order: 3; position: relative; top: auto; } html.m2-chase #predict-form > :is(.m2-setup, .step:not(#chase-step)) { order: 4; }
   html.m2-chase #predict-form > .m2-watch { order: 6; } html.m2-chase #predict-form > #mw-panel { order: 7; } html.m2-chase:not(.m2-watch-open) #mw-panel { display: none; }
   html.m2-chase #predict-form > .step:not(#chase-step) .step-num { display: none; }  /* 1, 2, 4 read like a missing step */

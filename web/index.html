@@ -237,7 +237,7 @@
       <div class="page-head">
         <div class="page-head-bg photo-slot" data-photo="crowd" aria-hidden="true"></div>
         <div>
-          <span class="chip-label" id="predict-eyebrow">IPL 2027 · T20 &amp; ODI</span>
+          <span class="chip-label" id="predict-eyebrow">IPL 2027 · T20</span>
           <h1 id="predict-title">Who's going to win?</h1>
           <p class="lede" id="predict-lede">Pick the teams, the ground and both XIs, then press <b>Preview the match</b>. The model learned from thousands of real matches.</p>
         </div>
@@ -604,6 +604,7 @@
             </details>
           </div>
 
+          <div class="go-bar">
           <button type="submit" class="predict-btn" id="predict-btn">
             <span>Predict winner</span>
             <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -612,6 +613,7 @@
             <span>Preview the match <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
             <small>Both innings, the winner and the upset chance</small>
           </button>
+          </div>
           <p class="form-error" id="form-error" role="alert" hidden></p>
         </form>
 
@@ -876,13 +878,13 @@
         <p class="lede" id="acc-lede">Every model is tested on recent matches it never saw while learning.</p>
       </div>
       <section class="panel section acc-health" id="acc-health" hidden aria-labelledby="health-title"></section>
-      <section class="panel section" id="innings-trial" hidden>
-        <h2>Real-world record</h2>
+      <div id="acc-body"><div class="loading skel cards" role="status" aria-label="Loading the report…"><span class="sk-label">Loading the report…</span><i></i><i></i><i></i></div></div>
+      <section class="panel section honesty" id="acc-honesty" hidden aria-label="How honest are the percentages"></section>
+      <section class="panel section" id="innings-trial" hidden aria-labelledby="rw-title">
+        <h2 id="rw-title"><button type="button" class="rw-toggle" aria-expanded="false" aria-controls="innings-trial-body"><span>Real-world record<small>The technical tables: every locked call and how it was scored</small></span><i aria-hidden="true"></i></button></h2>
         <p class="muted">Your first prediction of each real match (before the match, and at the innings break) is locked with the XIs, score, conditions and model versions, then scored when the result arrives. Predicting again never changes it.</p>
         <div id="innings-trial-body" aria-live="polite"><div class="loading skel lines" role="status" aria-label="Loading the record…"><span class="sk-label">Loading the record…</span><i></i><i></i><i></i></div></div>
       </section>
-      <div id="acc-body"><div class="loading skel cards" role="status" aria-label="Loading the report…"><span class="sk-label">Loading the report…</span><i></i><i></i><i></i></div></div>
-      <section class="panel section honesty" id="acc-honesty" hidden aria-label="How honest are the percentages"></section>
     </section>
 
     <!-- ============================== HISTORY ============================== -->
@@ -946,8 +948,8 @@
       <section class="panel animation-settings" aria-labelledby="motion-title">
         <div class="motion-panel">
         <div><h2 id="motion-title" class="sub" style="margin:0">Animations</h2>
-          <p class="muted small" style="margin:4px 0 0"><b>Calm</b> keeps the page still when you're not using it: a cooler, quieter laptop. <b>Full</b> brings back the drifting glows and moving light.</p></div>
-        <div class="seg-tabs small" data-motion-mode><button type="button" data-motion="calm">Calm</button><button type="button" data-motion="full">Full</button></div>
+          <p class="muted small" style="margin:4px 0 0"><b>Calm</b> keeps the page still when you're not using it: a cooler, quieter laptop. <b>Full</b> brings back the drifting glows and moving light. <b>Off</b>: nothing moves.</p></div>
+        <div class="seg-tabs small" data-motion-mode><button type="button" data-motion="calm">Calm</button><button type="button" data-motion="full">Full</button><button type="button" data-motion="off">Off</button></div>
         </div>
         <div class="motion-panel" id="opening-settings">
           <div>

@@ -65,7 +65,7 @@
   function paintWatchPanel() {
     const host = $("#predict-btn"); if (!host) return;
     let box = $("#mw-panel");
-    if (!box) { box = document.createElement("section"); box.id = "mw-panel"; box.className = "mw-panel"; host.before(box); }
+    if (!box) { box = document.createElement("section"); box.id = "mw-panel"; box.className = "mw-panel"; (host.closest(".go-bar") || host).before(box); }
     const w = M.watch;
     if (!w && M.watchFor) {  // being fetched for the new match, or the check failed
       box.hidden = false;
