@@ -255,7 +255,10 @@ def mark_late(out: list[dict[str, Any]], live: list[dict[str, Any]]) -> None:
     the record keep the last call from before the result, never a try-out (an innings-break save with a total the match
     never had: 22, 290 and 399 were typed for a match that ended 133/9). Known by the save's own mark (own_result.py),
     or by when the result reached the app: its CricketData scorecard, a finished live chase, you entering it, or two
-    days gone by. Saves from before LATE_FROM are never touched."""
+    days gone by. Saves from before LATE_FROM are never touched.
+    One kind made later does stand for its match: the innings break typed in after it, when no innings break was saved
+    before the result (the user's choice, 1 Jan 2027). Only with the match's real first-innings score, only when the app
+    left the result out of that very call (the save's own mark), and the first such save, so trying again can't change it."""
     from . import live_results
 
     groups: dict[str, list[dict[str, Any]]] = {}
@@ -290,8 +293,20 @@ def mark_late(out: list[dict[str, Any]], live: list[dict[str, Any]]) -> None:
                 real = totals.get((e["match_date"], "odi" if str(e.get("format") or "").upper() == "ODI" else "t20",
                                    ml_model._team_key(str(e.get("batting_first_team") or "")), ml_model._team_key(str(e.get("chasing_team") or ""))))
         first = min((t[:16] for t in came_in if t), default=None)
+        def at_break(e: dict[str, Any]) -> bool:
+            runs = _runs(e.get("first_innings_score"))
+            return (e.get("type") != "chase" and e.get("stage") == "innings_break" and e["outcome"]["status"] in ("right", "wrong")
+                    and runs is not None and (real is None or abs(runs - int(real)) <= TYPING_SLIP))
+
+        in_time = lambda e: not e.get("after_result") and not (first and str(e.get("timestamp") or "")[:16] > first)  # noqa: E731
+        later = ([] if any(at_break(e) and in_time(e) for e in saves)
+                 else [e for e in new if at_break(e) and e.get("after_result") == e["match_date"]])
+        stands = min(later, key=lambda e: str(e.get("timestamp") or ""), default=None)
         for e in new:
             marked = e.pop("after_result", None)
+            if e is stands:
+                e["added_later"] = True  # (its card says so)
+                continue
             made, played, status = _d(e.get("timestamp")), _d(e["match_date"]), e["outcome"]["status"]
             if status not in ("waiting", "unmatched") and (
                     marked == e["match_date"] or (first and str(e.get("timestamp") or "")[:16] > first)
@@ -302,6 +317,8 @@ def mark_late(out: list[dict[str, Any]], live: list[dict[str, Any]]) -> None:
         if real is not None and any(e.get("after_result") for e in new):
             for e in new:
                 runs = _runs(e.get("first_innings_score"))
+                if e["outcome"]["status"] == "late" and runs is not None and abs(runs - int(real)) > TYPING_SLIP:
+                    e["other_score"] = True  # (not the real first innings: its card says nothing about it)
                 if (e["outcome"]["status"] in ("right", "wrong") and e.get("stage") == "innings_break" and runs is not None
                         and abs(runs - int(real)) > TYPING_SLIP):
                     e["outcome"] = {**e["outcome"], "status": "tryout"}

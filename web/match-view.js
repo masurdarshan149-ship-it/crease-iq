@@ -80,7 +80,14 @@
     el.style.setProperty("--p", to);
     if (live) count(el, kind, to);
     else { el._run = {}; shown[kind] = null; el._now = null; $(".ff-pct.ff-a", el).textContent = won === "a" ? "Won" : won === "tie" ? "Tied" : ""; $(".ff-pct.ff-b", el).textContent = won === "b" ? "Won" : won === "tie" ? "Tied" : ""; }
-    el.setAttribute("aria-label", live ? `${r.batting_team} ${chance.bat}%, ${r.chasing_team} ${chance.chase}%` : r.verdict || "Result");
+    const words = live ? `${r.batting_team} ${chance.bat}%, ${r.chasing_team} ${chance.chase}%` : r.verdict || "Result"; el.setAttribute("aria-label", words);
+    const side = (code, c) => { const [top, , ink] = shades(c); return { code: app.teamStyle(code).code, colour: top, ink, logo: (app.badgeHTML(code).match(/--logo:url\('([^']+)'\)/) || [])[1] || "" }; };  // the win pie (win-pie.js) shows this card's own numbers and colours
+    const own = (code) => side(code, rgb(app.teamStyle(code).c1));  // as on the newer phone screen's bar
+    const margin = (x) => {  // how a finished chase was won
+      const q = x.equation || {}, left = 10 - Number(q.wickets), runs = Number(q.target) - 1 - Number(q.runs);
+      return x.status === "won" && left > 0 ? `by ${left} wkt${left === 1 ? "" : "s"}` : x.status === "lost" && runs > 0 ? `by ${runs} run${runs === 1 ? "" : "s"}` : "";
+    };
+    window.winPie?.set(kind, { a: side(r.batting_code, a), b: side(r.chasing_code, b), phone: { a: own(r.batting_code), b: own(r.chasing_code) }, chance: to, end: live ? "" : won === "tie" ? "tie" : "won", by: margin(r), words }, app.canMove);
   }
 
   // ---- B: the chase over by over. One bar an over (5 balls in The Hundred): what was scored in it, a red ball for each wicket,

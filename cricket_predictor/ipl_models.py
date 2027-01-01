@@ -25,6 +25,7 @@ from .once import locked_cache
 FOLDER = Path(__file__).resolve().parents[1] / "data" / "ml" / "ipl"
 PAR_PATH = FOLDER / "par.json"
 MODELS = {name: FOLDER / f"{name}_model.joblib" for name in ("win", "chase", "score")}
+BREAK_PATH = FOLDER / "break_model.joblib"  # learned only from innings breaks (scripts/train_ipl_break_model.py); optional
 LEVEL_WINDOW = 50  # "IPL scoring now" is the average of this many full first innings
 
 
@@ -115,6 +116,14 @@ def _reader(path: Path):
 
 
 _BUNDLES = {name: _reader(path) for name, path in MODELS.items()}
+_break_bundle = _reader(BREAK_PATH)
+
+
+def break_model() -> dict[str, Any] | None:
+    """The model for the IPL's innings break (31 Dec 2026), or None: then the page shows what it showed without it.
+    On ten seasons, each unseen, averaging it in made the % more honest in nine (log loss 0.6035 to 0.5967, 649 matches;
+    right picks 67.0% to 67.6%, not proven): experiments/batch25_break_and_ipl/REPORT.md."""
+    return _break_bundle() if ready() else None
 
 
 def bundle(name: str) -> dict[str, Any] | None:
@@ -211,5 +220,5 @@ def answer(name: str, shared: dict[str, Any], rows: list[dict[str, Any]], derive
 
 def reload() -> None:
     _par.cache_clear()
-    for read in _BUNDLES.values():
+    for read in (*_BUNDLES.values(), _break_bundle):
         read.cache_clear()

@@ -784,19 +784,23 @@ def _model_stamp(shown: str | None = None, mode: str = "") -> dict[str, Any] | N
     return {k: v for k, v in out.items() if v} or None
 
 
-def _why_record(result, dew_info: dict[str, Any] | None, own_bat: float, bat_pct: float) -> dict[str, Any] | None:
+def _why_record(result, dew_info: dict[str, Any] | None, own_bat: float, bat_pct: float, blend: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """What moved this prediction, kept with the save so History can show what the model leaned on when it was wrong.
     All numbers are percentage points toward the team batting first, the same steps as "Why this prediction":
     the three measured factors (each re-run with that factor neutral), how they combine, your dew call, and the
-    averaging with the chase model at the innings break. They add up to the percentage shown."""
+    averaging with the chase model at the innings break (then, in the IPL, with its innings-break model). They add up
+    to the percentage shown."""
     factors = (result.details or {}).get("factors")
     if not factors:
         return None
     dew = -float((dew_info or {}).get("chase_pts") or 0)  # dew moves the chasing side; here toward batting first
     model = own_bat - dew  # the win model's own number, before the dew call
+    two = 100 - (blend["first_innings"] + blend["chase_model"]) / 2 if (blend or {}).get("break_model") is not None else bat_pct
     out = {"factors": {k: round(float(v), 1) for k, v in factors.items()},
            "combine": round(model - 50 - sum(float(v) for v in factors.values()), 1),
-           "dew": round(dew, 1), "blend": round(bat_pct - own_bat, 1), "shown": round(bat_pct, 1)}
+           "dew": round(dew, 1), "blend": round(two - own_bat, 1), "shown": round(bat_pct, 1)}
+    if two != bat_pct:
+        out["break_model"] = round(bat_pct - two, 1)
     return out
 
 
@@ -1024,9 +1028,20 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
             result.confidence = round(abs(after - 50) * 2, 2)
             blend = {"first_innings": round(first_chase, 2), "chase_model": round(opening, 2), "chasing_pct": round(after, 2),
                      "gone_by": chase_fade.gone_by(FORMAT_MAX_BALLS[fmt])}
+            own_break = ml_model.ipl_break_probability(context)  # the IPL's innings-break model, when both numbers are typed
+            if own_break is not None:
+                own_chase = round(_dew_shift(1 - own_break, settings.dew_shift(dew_key) or 0.0) * 100, 2)
+                after = round((after + own_chase) / 2, 2)
+                result.chasing_win_probability = after
+                result.batting_first_win_probability = round(100 - after, 2)
+                result.predicted_winner = result.chasing_team if after >= 50 else result.batting_first_team
+                result.confidence = round(abs(after - 50) * 2, 2)
+                blend.update(chasing_pct=round(after, 2), break_model=own_chase)
             result.explanation = [*(result.explanation or []),
                                   f"At the innings break this is the average of the first-innings model ({result.chasing_team} "
-                                  f"{first_chase:.1f}%) and the live chase model before the first ball ({opening:.1f}%)."]
+                                  f"{first_chase:.1f}%) and the live chase model before the first ball ({opening:.1f}%)"
+                                  + (f", then averaged with the IPL innings-break model ({own_chase:.1f}%), which reads the powerplay "
+                                     "score and late wickets you typed." if own_break is not None else ".")]
         except Exception:  # noqa: BLE001 - the first-innings model's own number still stands
             logging.getLogger(__name__).warning("Could not average with the chase model", exc_info=True)
     bat_pct = result.batting_first_win_probability
@@ -1055,7 +1070,7 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
                  "forecast": _forecast_record(pre, context, stage),  # (History: the score it expected v the score they made)
                  "preview_call": pre,
                  "no_call_pct": _no_call_pct(app, payload, "first"),  # (History: did your call help the pick?)
-                 "why": _why_record(result, dew_info, own_bat, bat_pct),  # (History: what it leaned on if wrong)
+                 "why": _why_record(result, dew_info, own_bat, bat_pct, blend),  # (History: what it leaned on if wrong)
                  "models": _model_stamp((result.details or {}).get("model_version"), mode),  # (History shows and filters by it)
                  "mode": mode, "venue": (app._venue_bank(mode).get(str(payload.get("venue") or "")) or {}).get("name"),
                  "wickets": context.wickets_lost, "overs": context.overs_faced,
@@ -1094,22 +1109,25 @@ def predict(app: ModuleType, payload: dict[str, Any]) -> dict[str, Any]:
         "input": {"runs": form["first_innings_score"], "wickets": form["wickets_lost"], "overs": form["overs_faced"],
                   "format": fmt, "par": round(context.pitch_report.average_first_innings_score)},
         "projection": _projection(context),
-        **({"why_record": _why_record(result, dew_info, own_bat, bat_pct)} if payload.get("_why") else {}),
+        **({"why_record": _why_record(result, dew_info, own_bat, bat_pct, blend)} if payload.get("_why") else {}),
         "conditions": {"pitch": pitch_info, "dew": dew_info},
         "agree": agree,
         "blend": blend,
         "data_note": stand_in_note(fmt, result.batting_first_team, result.chasing_team),
-        "inputs_used": _inputs_used(payload, result, mode, fmt, stage, pitch_info),
+        "inputs_used": _inputs_used(payload, result, mode, fmt, stage, pitch_info, blend),
         "record": record,
     }
 
 
-def _inputs_used(payload: dict[str, Any], result, mode: str, fmt: str, stage: str, pitch_info) -> dict[str, Any]:
+def _inputs_used(payload: dict[str, Any], result, mode: str, fmt: str, stage: str, pitch_info, blend: dict[str, Any] | None = None) -> dict[str, Any]:
     """Batch 18F: which model made the number and which of your inputs it used, ignored or didn't have, from the same
     rules predict() follows (nothing is re-run). The new T20I model reads powerplay runs and late wickets (men's T20
-    internationals at the innings break); every other model and stage ignores them."""
+    internationals at the innings break), and so does the IPL's innings-break model, when both are typed; every other
+    model and stage ignores them."""
     d = result.details or {}
     new_model = d.get("model_version") == "trial_t20i"
+    break_used = (blend or {}).get("break_model") is not None
+    ipl_break = mode == "ipl" and stage == "innings_break" and ipl_models.break_model() is not None  # (it needs both numbers)
     engine = d.get("engine") or ("ml" if "ML" in str(result.model_used) else "formula")
     used, ignored, missing = [], [], []
     used.append("score, wickets and overs" if stage != "pre_match" else "teams and ground (before the first ball)")
@@ -1128,7 +1146,9 @@ def _inputs_used(payload: dict[str, Any], result, mode: str, fmt: str, stage: st
         used.append("dew call")
     for key, label in (("powerplay_runs", "powerplay runs"), ("late_wickets", "late wickets")):
         if payload.get(key) not in (None, ""):
-            (used if new_model else ignored).append(label)
+            (used if new_model or (ipl_break and break_used) else ignored).append(label if not ipl_break or break_used else f"{label} (the IPL needs both numbers)")
+        elif ipl_break:
+            missing.append(f"{label} (the IPL innings-break model needs both numbers)")
         elif new_model:
             missing.append(f"{label} (counted as typical)")
     if stage == "mid_innings" and any(c.get("name") for c in (payload.get("batting_crease") or []) if isinstance(c, dict)):

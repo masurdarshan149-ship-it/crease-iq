@@ -308,7 +308,7 @@ def _points(e: dict[str, Any], status: str, winner: str, margin: str, facts: dic
 
     stage, score = e.get("stage"), str(e.get("first_innings_score") or "").split("/")[0]
     why = e.get("why") or {}
-    pushes = {**(why.get("factors") or {}), "dew": why.get("dew"), "blend": why.get("blend"), "tilt": why.get("tilt")}
+    pushes = {**(why.get("factors") or {}), "dew": why.get("dew"), "blend": why.get("blend"), "tilt": why.get("tilt"), "break_model": why.get("break_model")}
     for name, value in pushes.items():
         v = float(value or 0)
         if abs(v) < SMALL:
@@ -319,7 +319,7 @@ def _points(e: dict[str, Any], status: str, winner: str, margin: str, facts: dic
             line = f"{what} looked {'like a good score' if v > 0 else 'like a low score'} to the model: {n} toward {team}."
         else:
             label = {"team_ratings": "The team ratings", "playing_xi": "The playing XIs", "innings_details": "The innings details you typed",
-                     "dew": "Your dew call", "blend": "The chase model",
+                     "dew": "Your dew call", "blend": "The chase model", "break_model": "The IPL innings-break model",
                      "tilt": "Recent league results (chasing sides winning more)"}.get(name)
             if not label:
                 continue

@@ -253,7 +253,17 @@
     box.value = text || ""; $("#pr-pic").value = ""; $("#pr-status").textContent = "";
     $("#pr-out").innerHTML = ""; $("#pr-out").hidden = true;
   }
+  // the two typed first-innings numbers belong to one match too (a corrected ground keeps them: the score stays as well)
+  let fiFor = null;  // the match they were typed for
+  const fiMatch = () => [state.mode, state.format, [state.batting, state.chasing].sort().join("+")].join("|");
+  function putFiTyped(pp, late) {
+    for (const [id, val] of [["#fi-pp", pp], ["#fi-late", late]]) {
+      const el = $(id); if (el) el.value = val == null || val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0));
+    }
+    fiFor = fiMatch(); renderFiTyped();
+  }
   function freshConditions(quiet = false) {
+    if (state.config && fiFor !== fiMatch() && ($("#fi-pp")?.value || $("#fi-late")?.value)) putFiTyped(null, null);
     if (!state.config || condFor === condMatch()) return;
     const old = state.pitch !== "balanced" || state.dew !== "none" || state.pitchReport;
     state.pitch = "balanced"; state.dew = "none"; state.pitchReport = null;
@@ -570,7 +580,7 @@
       renderCrease(); if (side === "chase") predictChase(false); else livePredict();
     }));
   }
-  // the two optional innings-break numbers for the new T20I model at the innings break (cricket_predictor/first_innings.py); empty = not typed
+  // the two optional innings-break numbers for the new T20I model and the IPL's innings-break model (it needs both) (cricket_predictor/first_innings.py); empty = not typed
   function fiTyped() {
     const v = (id) => { const t = $(id)?.value ?? ""; return t === "" ? null : Math.max(0, parseInt(t, 10) || 0); };
     return { powerplay_runs: v("#fi-pp"), late_wickets: v("#fi-late") };
@@ -579,8 +589,11 @@
     const t = fiTyped(); const n = (t.powerplay_runs !== null) + (t.late_wickets !== null);
     const sum = $("#fi-typed-sum"); if (sum) sum.textContent = n ? `${n} of 2 typed` : "Not typed";
   }
-  ["#fi-pp", "#fi-late"].forEach((id) => $(id)?.addEventListener("input", renderFiTyped));
-  $("#fi-clear")?.addEventListener("click", () => { $("#fi-pp").value = ""; $("#fi-late").value = ""; renderFiTyped(); });
+  ["#fi-pp", "#fi-late"].forEach((id) => $(id)?.addEventListener("input", () => { fiFor = fiMatch(); renderFiTyped(); }));
+  // in the IPL they are part of the innings-break number, so an answer on the page follows them like any other box
+  const fiChanged = () => { if (state.mode === "ipl") livePredict(); };
+  ["#fi-pp", "#fi-late"].forEach((id) => $(id)?.addEventListener("change", fiChanged));
+  $("#fi-clear")?.addEventListener("click", () => { putFiTyped(null, null); fiChanged(); });
   const xiPayload = () => (freshConditions(), {
     pitch: state.pitch, dew: state.dew, pitch_report: state.pitchReport || null, par_by_report: reportsPar() || undefined,
     batting_crease: creaseOf("bat"), chasing_crease: creaseOf("chase"), ...fiTyped(),
@@ -2082,7 +2095,7 @@
     let el = at.parentElement.querySelector(".over-note");
     if (!day) { el?.remove(); return; }
     if (!el) { el = document.createElement("p"); el.className = "sure-note over-note"; at.after(el); }
-    el.textContent = "The result of this match is already in. It was left out here, so this is what the model said before it. A save made now is not counted in your record.";
+    el.textContent = "The result of this match is already in. It was left out here, so this is what the model said before it. A save made now counts only if it is the innings break and you had not saved one before the result.";
   }
 
   function renderResult(r) {
@@ -3502,7 +3515,7 @@
   function paintBlend(sel, b, chasing, fading) {
     const el = $(sel); if (!el) return;
     el.hidden = !b && !fading;
-    el.textContent = b ? `Average of the two models: first-innings ${chasing} ${b.first_innings.toFixed(0)}%, live chase ${b.chase_model.toFixed(0)}%. It fades out over the first ${b.gone_by} of the chase, then the chase model stands alone.`
+    el.textContent = b ? `Average of the ${b.break_model != null ? "first " : ""}two models: first-innings ${chasing} ${b.first_innings.toFixed(0)}%, live chase ${b.chase_model.toFixed(0)}%${b.break_model != null ? `; then averaged with the IPL innings-break model (${b.break_model.toFixed(0)}%), which reads the innings details you typed` : ""}. It fades out over the first ${b.gone_by} of the chase, then the chase model stands alone.`
       : fading ? `Part of the innings-break average is still in this number (gone by ${fading.gone_by}). The chase model alone: ${chasing} ${whole(fading.chase_model, true).chase}%.` : "";
   }
   // how the first innings ended, when the chase target came from it (Live chase before the first ball shows the same
@@ -3722,7 +3735,7 @@
       chase.target = 0;
       state.sheet = { bat: "", chase: "" }; carryXIs();  // they aren't announced for this match yet
       Object.assign(state, { runs: 0, wickets: 0, balls: 0, awaitingScore: false }); first.undo = []; first.timeline = []; first.loadedKey = firstKey();
-      saveFirst(); startNewChase(); syncScore(); clearResult();
+      putFiTyped(null, null); saveFirst(); startNewChase(); syncScore(); clearResult();
       if (was) toastUndo("New match: 0/0", was);
     }
     setStage("pre");
@@ -3731,10 +3744,10 @@
   function keepMatch() {
     const key = matchKey(), stage = stageNow(), answered = state.hasResult;
     const s = { runs: state.runs, wickets: state.wickets, balls: state.balls, awaitingScore: state.awaitingScore, xi: { ...state.xi }, impact: { ...state.impact }, order: { ...state.order }, sheet: { ...state.sheet } };
-    const { target, runs, wickets, balls, timeline, undo, matchId } = chase, line = first.timeline, steps = first.undo;
+    const { target, runs, wickets, balls, timeline, undo, matchId } = chase, line = first.timeline, steps = first.undo, typed = fiTyped();
     return () => {
       if (matchKey() !== key) { toast("The teams have changed, so that score can't come back here."); return; }
-      Object.assign(state, s); Object.assign(chase, { target, runs, wickets, balls, timeline, undo, matchId });
+      Object.assign(state, s); Object.assign(chase, { target, runs, wickets, balls, timeline, undo, matchId }); putFiTyped(typed.powerplay_runs, typed.late_wickets);
       for (const x of ["bat", "chase"]) xiBase[xiKey(x === "bat" ? state.batting : state.chasing)] = xiSig(x);  // put back, not a new choice of yours
       first.timeline = line; first.undo = steps; first.loadedKey = firstKey(); saveFirst(); saveChase();
       renderXI(); syncScore(); syncChase(); setStage(stage === "pre" ? "first" : stage);
@@ -3768,6 +3781,7 @@
     ff.classList.toggle("ready", f.firstDone && !state.awaitingScore && !scoreProblem("first"));
     // the chase
     const left = maxBalls() - chase.balls; const need = chase.target - chase.runs;
+    fc.hidden = false;
     if (f.chaseOver) {
       const tie = !f.chaseWon && chase.runs === chase.target - 1;
       fc.innerHTML = `<span><b>${tie ? "Scores level: a tie" : `${esc(f.chaseWon ? f.B : f.A)} won`}.</b> ${f.chaseWon ? `${esc(f.B)} chased ${chase.target} with ${left} ball${left === 1 ? "" : "s"} left` : tie ? "" : `${esc(f.B)} finished ${chase.target - 1 - chase.runs} run${chase.target - 1 - chase.runs === 1 ? "" : "s"} short`}</span>
@@ -3779,6 +3793,7 @@
       fc.innerHTML = `<span>${esc(f.B)} need <b>${chase.target}</b>. Tap a button for every ball.</span>${f.firstDone && chase.target !== f.target
         ? `<button type="button" class="chip-btn" data-flow="use-target">Use ${esc(f.A)}${/s$/.test(f.A) ? "'" : "'s"} ${state.runs}: target ${f.target}</button>` : ""}`;
     } else fc.innerHTML = `<span>${esc(f.B)} need <b>${need}</b> off ${left} ball${left === 1 ? "" : "s"} with ${10 - chase.wickets} wicket${chase.wickets === 9 ? "" : "s"} in hand.</span>`;
+    if (chase.target && !f.chaseOver && !fc.querySelector("button")) fc.hidden = true;  // runs, balls and wickets left: the win card and the chart say it
     fc.classList.toggle("ready", f.chaseOver);
   }
   document.addEventListener("click", (e) => {
@@ -4761,8 +4776,7 @@
     state.pitchReport = s.pitch_report ? String(s.pitch_report).slice(0, 600) : null;  // never a report left from another match
     showPitchReport(state.pitchReport);
     // the two typed first-innings details: put back exactly (0 stays 0), empty when the save had none
-    const putFi = (id, val) => { const el = $(id); if (el) el.value = val == null || val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0)); };
-    putFi("#fi-pp", s.powerplay_runs); putFi("#fi-late", s.late_wickets); renderFiTyped();
+    putFiTyped(s.powerplay_runs, s.late_wickets);
     state.oldMatch = h.timestamp ? Date.now() - new Date(String(h.timestamp).replace(" ", "T")).getTime() > 36 * 36e5 : !!h.stage;  // an older match, or one from Replay: its XIs are never saved as the team's
     for (const x of ["bat", "chase"]) { xiBase[xiKey(x === "bat" ? bat : chs)] = xiSig(x); state.gone[x] = []; }  // from a save: not a new choice of yours
     fillSelects(); renderCountries(); syncConditions(); syncPar(); renderXI();
@@ -5433,6 +5447,16 @@
       title: `${right} of ${n} matches called right`,
       alt: `Track record card: ${right} of ${n} matches called right.`, file: `${SHARE_BRAND.name} track record`.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
   }
+  // the innings break typed in after the match stands for it when none was saved before the result (tracking.mark_late), and
+  // its card says so. One that can't stand (the app didn't leave the result out of it) gets a line: had it the winner?
+  function lateBreak(g, m) {
+    if (m.added_later) return `<span class="late-break">Innings break added after the match. Its result was not used for this call.</span>`;
+    if (m.type !== "chase" && m.stage === "innings_break" && !leftOut(m)) return "";
+    const h = g.find((x) => x.type !== "chase" && x.stage === "innings_break" && x.outcome?.status === "late" && !x.other_score && !x.is_practice);
+    const won = h?.outcome.winner; if (!won || won === "Tie") return "";
+    const ok = won === h.predicted_winner;
+    return `<span class="late-break"><b>${esc(saveWhen(h))}</b> · ${esc(h.predicted_winner)} ${savedPct(h)}%, <b class="${ok ? "ok" : "no"}">${ok ? "correct" : "wrong"}</b>. Added after the match, so not counted.</span>`;
+  }
   function historyCard(g) {
     const m = mainSave(g);
     let card = historyItem(m);
@@ -5449,6 +5473,7 @@
       const lp = savedPct(lockedSave);
       card = card.replace('<div class="hist-actions">', `<span class="rw-lock">${ui("lock")}<b>Real-world record</b> · the ${esc(String(lockedSave.timestamp).slice(11, 16))} call is locked (${esc(lockedSave.predicted_winner)} ${lp}%)${g.length > 1 ? "; later saves don't change it" : ""}</span><div class="hist-actions">`);
     }
+    const late = lateBreak(g, m); if (late) card = card.replace('<div class="hist-actions">', (x) => late + x);
     if (g.length < 2) return card;
     // the card's own Delete removes only the save it shows, so it says so (the others have their own × in the list)
     card = card.replace(/title="Delete this prediction" aria-label="Delete this prediction"([\s\S]*?)<\/svg>Delete</, `title="Delete only the save shown on this card; the others stay" aria-label="Delete only the save shown on this card"$1</svg>Delete this save<`);
@@ -5463,7 +5488,7 @@
   // ---- the round icon on a finished match card: what the model said, what went as it said, and how the match went
   // (/api/history/details; the words are made in match_story.py). A side panel on wide screens, a sheet on phones.
   const WHY_LABEL = { score_vs_par: "Score v par", team_ratings: "Team ratings", playing_xi: "Playing XIs",
-    innings_details: "Innings details you typed", combine: "How they combine", dew: "Your dew call", blend: "Averaged with the chase model" };
+    innings_details: "Innings details you typed", combine: "How they combine", dew: "Your dew call", blend: "Averaged with the chase model", break_model: "Averaged with the IPL innings-break model" };
   const detailsButton = (h) => (["right", "wrong", "no_result", "finished", "late", "tryout"].includes(h.outcome?.status)
     ? `<button type="button" class="hist-info" data-md="${esc(h.match_key || "")}" data-mdts="${esc(h.timestamp)}" data-mdauto="${h.auto ? 1 : ""}"
         title="Match details: what went right and wrong" aria-label="Match details: what went right and wrong, ${esc(h.batting_first_team)} v ${esc(h.chasing_team)}">
@@ -5471,7 +5496,7 @@
   function whyStepsHTML(d) {  // the steps that made the prediction, saved with it, each in points toward a team
     const w = d.why; if (!w || !w.factors) return "";
     const [bat, chase] = d.title, picked = d.pick;
-    const steps = [...Object.entries(w.factors), ["combine", w.combine], ["dew", w.dew], ["blend", w.blend]]
+    const steps = [...Object.entries(w.factors), ["combine", w.combine], ["dew", w.dew], ["blend", w.blend], ["break_model", w.break_model]]
       .map(([k, v]) => [k, Number(v) || 0]).filter(([, v]) => Math.abs(v) >= 0.5);
     if (!steps.length) return "";
     const max = Math.max(...steps.map(([, v]) => Math.abs(v))), toward = (v) => (v > 0 ? bat : chase);

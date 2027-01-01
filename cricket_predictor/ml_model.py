@@ -795,6 +795,35 @@ def _challenger_row(context: MatchContext, built: Any = None) -> tuple[dict[str,
     return bundle, row
 
 
+def ipl_break_probability(context: MatchContext) -> float | None:
+    """The IPL innings-break model's batting-first chance, or None: not an IPL innings break, one of the two numbers
+    (powerplay score, late wickets) not typed, or no such model. It was tested with both typed, so it never guesses one."""
+    from . import chase_model, first_innings, v1_ratings
+
+    typed = getattr(context, "first_innings", None) or {}
+    if context.format != "t20" or typed.get("powerplay") is None or typed.get("late_wickets") is None:
+        return None
+    built, bundle = build_features(context), ipl_models.break_model()
+    if built is None or not bundle or not ipl_models.is_ipl(built[0]) or not v1_ratings.is_available():
+        return None
+    row = dict(built[0])
+    if row["balls_left_frac"] > 0 and row["wickets"] < 10:
+        return None
+    loaded, sides = _load(), []
+    for team in (context.batting_first_team, context.chasing_team):
+        sides.append([_resolve_id(p.name, "t20", loaded, _team_key(team.name)) for p in team.players])
+    row.update(v1_ratings.for_xis(*sides, "t20"))
+    row.update(first_innings.features("t20", typed["powerplay"], typed["late_wickets"], bundle.get("fi_norms")))
+    # a past match looked at again: the copy that never saw it (as chase_model.held_out_for)
+    parts = (bundle["held_out"] if chase_model._HELD_OUT.get() else bundle)["parts"]
+    import pandas as pd
+
+    X = pd.DataFrame([row])[bundle["features"]]
+    trees = sum(float(p["model"].predict_proba(X)[0, 1]) for p in parts) / len(parts)
+    line = sum(float(p["logreg"].predict_proba(X)[0, 1]) for p in parts) / len(parts)
+    return min(0.99, max(0.01, average_models(trees, line, float(row.get("runs_vs_par") or 0.0))))
+
+
 # Far above par the trees have seen almost nothing and stay flat (about 80% for 320 and for 450), which held the average
 # under 90%. From FAR_PAR[0] to FAR_PAR[1] runs above par the logistic half takes over. Picked on 2024, better on unseen
 # 2025 to Nov 2026 (IPL, T20 internationals; first innings and chase; no pick at the break changed for the IPL):

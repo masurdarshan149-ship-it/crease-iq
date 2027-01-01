@@ -2871,6 +2871,7 @@ html[data-theme="dark"] svg.cq { --ball: #e2604e; --pitch: #9fb56f; --gold: #e6b
 .pitch-check { display: block; font-size: 0.85rem; margin-top: 3px; color: var(--faint); }
 .pitch-check.pc-right b { color: var(--good); }
 .pitch-check.pc-wrong b { color: var(--bad); }
+.hist-main .late-break { display: block; margin-top: 3px; } .late-break b { color: var(--ink, inherit); } .late-break b.ok { color: var(--good); } .late-break b.no { color: var(--bad); }
 
 /* ---- team sheet reader (Playing XIs) */
 .xi-read { margin: 8px 0; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--glass); }
@@ -3191,7 +3192,7 @@ html.m-phone #acc-body > .m-fold { margin: 10px 0; }
 /* ---- phone: History as short cards; tap one to see its details and buttons */
 html.m-phone .hist-item { padding: 12px 14px; cursor: pointer; }
 html.m-phone .hist-item .hist-main strong { font-size: 0.98rem; line-height: 1.2; }
-html.m-phone .hist-item:not(.m-open) .hist-main > span:not(.outcome),
+html.m-phone .hist-item:not(.m-open) .hist-main > span:not(.outcome, .late-break),
 html.m-phone .hist-item:not(.m-open) .hist-actions { display: none; }
 html.m-phone .hist-item:not(.m-open) .outcome { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; margin-top: 3px; }
 html.m-phone .hist-item .hist-pct { font-family: var(--display); }
